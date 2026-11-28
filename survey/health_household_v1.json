@@ -1,0 +1,80 @@
+{
+  "id": "health_household_v1",
+  "version": 1,
+  "title": { "en": "Household health survey", "hi": "घरेलू स्वास्थ्य सर्वे" },
+  "questions": [
+    { "id": "respondent_name", "type": "text", "required": true,
+      "label": { "en": "Respondent's name", "hi": "उत्तरदाता का नाम" } },
+    { "id": "respondent_age", "type": "int", "required": true, "min": 15, "max": 100,
+      "label": { "en": "Respondent's age", "hi": "उत्तरदाता की उम्र" } },
+    { "id": "household_size", "type": "int", "required": true, "min": 1, "max": 30,
+      "label": { "en": "People living in the household", "hi": "घर में कितने लोग रहते हैं" } },
+    { "id": "children_under_5", "type": "int", "required": true, "min": 0, "max": 15,
+      "label": { "en": "Children under 5", "hi": "5 साल से छोटे बच्चे" } },
+    { "id": "children_in_school", "type": "int", "required": true, "min": 0, "max": 15,
+      "label": { "en": "Children going to school", "hi": "स्कूल जाने वाले बच्चे" } },
+    { "id": "eldest_child_age", "type": "int", "required": false, "min": 0, "max": 80,
+      "label": { "en": "Age of eldest child", "hi": "सबसे बड़े बच्चे की उम्र" } },
+    { "id": "main_income_source", "type": "choice", "required": true,
+      "label": { "en": "Main source of income", "hi": "कमाई का मुख्य ज़रिया" },
+      "choices": [
+        { "code": "farming", "en": "Farming", "hi": "खेती", "aliases": ["kheti", "kisani", "fasal", "farming", "agriculture"] },
+        { "code": "daily_wage", "en": "Daily wage labour", "hi": "दिहाड़ी मज़दूरी", "aliases": ["mazdoori", "majdoori", "dihadi", "labour", "kooli"] },
+        { "code": "salaried", "en": "Salaried job", "hi": "नौकरी", "aliases": ["naukri", "job", "salary", "tankhwah"] },
+        { "code": "own_business", "en": "Own business", "hi": "अपना काम/दुकान", "aliases": ["dukaan", "dhandha", "business", "vyapar"] },
+        { "code": "other", "en": "Other", "hi": "अन्य", "aliases": ["aur", "other"] }
+      ] },
+    { "id": "monthly_income_inr", "type": "int", "required": true, "min": 0, "max": 500000,
+      "label": { "en": "Monthly household income (₹)", "hi": "घर की महीने की कमाई (₹)" } },
+    { "id": "drinking_water_source", "type": "choice", "required": true,
+      "label": { "en": "Main source of drinking water", "hi": "पीने के पानी का मुख्य स्रोत" },
+      "choices": [
+        { "code": "piped", "en": "Piped tap", "hi": "नल", "aliases": ["nal", "tap", "pipeline", "supply"] },
+        { "code": "handpump", "en": "Handpump / tubewell", "hi": "हैंडपंप / ट्यूबवेल", "aliases": ["handpump", "hand pump", "borewell", "tubewell", "boring"] },
+        { "code": "well", "en": "Well", "hi": "कुआँ", "aliases": ["kuan", "kuaan", "kuwa", "well"] },
+        { "code": "tanker", "en": "Tanker", "hi": "टैंकर", "aliases": ["tanker"] },
+        { "code": "surface", "en": "River / pond", "hi": "नदी / तालाब", "aliases": ["nadi", "talab", "pond", "river"] },
+        { "code": "bottled", "en": "Bottled / RO", "hi": "बोतल / आरओ", "aliases": ["bottle", "ro", "filter", "jar"] }
+      ] },
+    { "id": "toilet_facility", "type": "choice", "required": true,
+      "label": { "en": "Toilet facility", "hi": "शौचालय की सुविधा" },
+      "choices": [
+        { "code": "own", "en": "Own toilet", "hi": "अपना शौचालय", "aliases": ["apna", "ghar mein", "own", "toilet hai"] },
+        { "code": "shared", "en": "Shared / community", "hi": "साझा / सामुदायिक", "aliases": ["shared", "community", "sulabh", "sarvajanik"] },
+        { "code": "open", "en": "Open defecation", "hi": "खुले में", "aliases": ["khule mein", "bahar", "khet mein", "open"] }
+      ] },
+    { "id": "cooking_fuel", "type": "choice", "required": true,
+      "label": { "en": "Main cooking fuel", "hi": "खाना पकाने का मुख्य ईंधन" },
+      "choices": [
+        { "code": "lpg", "en": "LPG gas", "hi": "एलपीजी गैस", "aliases": ["gas", "lpg", "cylinder", "ujjwala"] },
+        { "code": "wood", "en": "Firewood", "hi": "लकड़ी", "aliases": ["lakdi", "lakadi", "chulha", "wood"] },
+        { "code": "dung", "en": "Dung cakes", "hi": "उपले", "aliases": ["upla", "uple", "gobar", "kanda"] },
+        { "code": "kerosene", "en": "Kerosene", "hi": "मिट्टी का तेल", "aliases": ["kerosene", "mitti ka tel", "ghasleti"] },
+        { "code": "electric", "en": "Electric", "hi": "बिजली", "aliases": ["induction", "bijli", "electric"] }
+      ] },
+    { "id": "illness_last_30_days", "type": "yes_no", "required": true,
+      "label": { "en": "Anyone ill in the last 30 days?", "hi": "पिछले 30 दिनों में कोई बीमार हुआ?" } },
+    { "id": "illness_details", "type": "text", "required": true, "showIf": "answers.illness_last_30_days == true",
+      "label": { "en": "Who was ill, and with what?", "hi": "कौन बीमार हुआ, क्या बीमारी थी?" } },
+    { "id": "child_vaccination_card", "type": "choice", "required": true, "showIf": "answers.children_under_5 > 0",
+      "label": { "en": "Vaccination card for children under 5", "hi": "5 साल से छोटे बच्चों का टीकाकरण कार्ड" },
+      "choices": [
+        { "code": "seen", "en": "Yes, seen", "hi": "हाँ, देखा", "aliases": ["dikhaya", "card hai dekha", "seen"] },
+        { "code": "not_seen", "en": "Yes, not shown", "hi": "हाँ, दिखाया नहीं", "aliases": ["hai par", "nahi dikhaya", "ghar pe hai"] },
+        { "code": "none", "en": "No card", "hi": "कार्ड नहीं", "aliases": ["nahi hai", "no card", "koi card nahi"] }
+      ] },
+    { "id": "health_insurance", "type": "yes_no", "required": true,
+      "label": { "en": "Any health insurance (e.g. Ayushman card)?", "hi": "कोई स्वास्थ्य बीमा (जैसे आयुष्मान कार्ड)?" } }
+  ],
+  "consistency": [
+    { "id": "kids_exceed_household",
+      "when": "answers.children_under_5 + answers.children_in_school >= answers.household_size",
+      "message": { "en": "Children are more than or equal to household size. Please check.", "hi": "बच्चों की संख्या घर के लोगों से ज़्यादा या बराबर है। दोबारा पूछें।" } },
+    { "id": "eldest_child_vs_age",
+      "when": "answers.respondent_age - answers.eldest_child_age < 12",
+      "message": { "en": "Eldest child's age looks too close to the respondent's age. Please check.", "hi": "सबसे बड़े बच्चे की उम्र उत्तरदाता के बहुत करीब है। दोबारा पूछें।" } },
+    { "id": "salaried_zero_income",
+      "when": "answers.main_income_source == 'salaried' && answers.monthly_income_inr == 0",
+      "message": { "en": "Salaried job but zero income. Please check.", "hi": "नौकरी है पर कमाई शून्य? दोबारा पूछें।" } }
+  ]
+}
