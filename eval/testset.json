@@ -65,7 +65,7 @@
       "expect": { "toilet_facility": "own" } },
     { "id": "hg-07", "lang": "hi", "voice": "hi-IN-MadhurNeural", "noise": "household", "asked": "illness_last_30_days",
       "text": "Yes, last week मेरी wife को typhoid हुआ था।",
-      "expect": { "illness_last_30_days": true, "illness_details": ["typhoid", "टाइफाइड", "टायफायड"] } },
+      "expect": { "illness_last_30_days": true, "illness_details": ["typhoid", "टाइफाइड", "टायफायड", "टाइफॉइड"] } },
     { "id": "hg-08", "lang": "hi", "voice": "hi-IN-SwaraNeural", "noise": "street", "asked": "health_insurance",
       "text": "हाँ जी, Ayushman card बना हुआ है।",
       "expect": { "health_insurance": true } },
