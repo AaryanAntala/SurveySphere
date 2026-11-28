@@ -6,6 +6,7 @@ import { providerStatus } from './providers.js'
 import { createSessions, type TurnInput } from './sessions.js'
 import { createStore, type Store } from './store/db.js'
 import { loadSurveys } from './surveys.js'
+import { speak } from './tts.js'
 import { ApiError } from './types.js'
 import type { Extractor } from './extract/index.js'
 import type { transcribe } from './stt/index.js'
@@ -88,8 +89,17 @@ export function createApp(opts: AppOptions = {}) {
     res.type('audio/webm').set('Cache-Control', 'private, max-age=86400').send(clip)
   })
 
-  // Export (N6) and server TTS land in their own PRs. Until then TTS says "no key" and the client speaks.
-  app.post('/api/tts', (_req, res) => res.status(404).json({ error: { code: 'tts_unavailable', message: 'TTS key not set' } }))
+  // 404 when no TTS key or the provider fails: the client then uses speechSynthesis.
+  app.post(
+    '/api/tts',
+    wrap(async (req, res) => {
+      const text = typeof req.body?.text === 'string' ? req.body.text.trim() : ''
+      if (!text) throw new ApiError(400, 'bad_text', 'text is required')
+      const out = await speak(text, typeof req.body?.language === 'string' ? req.body.language : 'hi')
+      if (!out) throw new ApiError(404, 'tts_unavailable', 'TTS key not set')
+      res.type(out.mime).send(out.audio)
+    }),
+  )
 
   app.use('/api', (_req, res) => res.status(404).json({ error: { code: 'not_found', message: 'No such route' } }))
 
