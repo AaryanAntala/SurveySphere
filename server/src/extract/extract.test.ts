@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { loadSurveys } from '../surveys.js'
+import { verifyUpdates } from '../sessions.js'
+import { extract, extractionSchema, extractWith, parseExtraction, systemPrompt } from './index.js'
+
+const survey = loadSurveys().health_household_v1
+const input = { survey, answers: {}, transcript: 'meri umar chauntis saal hai', language: 'hi' }
+const llm = (name: string, ready: boolean, run: (signal: AbortSignal) => Promise<any>) => ({
+  name,
+  ready: () => ready,
+  run: (_i: unknown, signal: AbortSignal) => run(signal),
+})
+
+test('schema is strict-mode shaped and lists every question id', () => {
+  const s = extractionSchema(survey)
+  assert.equal(s.additionalProperties, false)
+  assert.deepEqual(s.properties.updates.items.properties.questionId.enum, survey.questions.map((q) => q.id))
+  assert.deepEqual([...s.properties.updates.items.required].sort(), Object.keys(s.properties.updates.items.properties).sort())
+})
+
+test('system prompt carries the questionnaire and the evidence rule', () => {
+  const p = systemPrompt(survey)
+  for (const q of survey.questions) assert.ok(p.includes(q.id))
+  assert.match(p, /copied exactly/)
+  assert.match(p, /RESPONDENT/)
+})
+
+test('parse tolerates junk and maps "none" to no command', () => {
+  assert.deepEqual(parseExtraction('{"updates":[{"questionId":"respondent_age","value":"34","evidence":"34","confidence":0.9}],"command":"none","unrelated":false}'), {
+    updates: [{ questionId: 'respondent_age', value: '34', evidence: '34', confidence: 0.9 }],
+    command: null,
+    unrelated: false,
+  })
+  assert.deepEqual(parseExtraction({ updates: [null, { questionId: 3 }], command: 'rm -rf' }), { updates: [], command: null, unrelated: false })
+  assert.throws(() => parseExtraction('not json'))
+})
+
+test('falls through errors and timeouts to the next provider', async () => {
+  const hang = (signal: AbortSignal) => new Promise((_r, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+  const r = await extractWith(
+    [
+      llm('claude', true, async () => Promise.reject(new Error('529'))),
+      llm('gemini', true, hang),
+      llm('groq', true, async () => parseExtraction('{"updates":[],"command":"finish","unrelated":false}')),
+    ],
+    input,
+    50,
+  )
+  assert.equal(r.provider, 'groq')
+  assert.equal(r.command, 'finish')
+})
+
+test('model output still has to pass server evidence checks', () => {
+  const fromModel = parseExtraction({
+    updates: [
+      { questionId: 'respondent_age', value: '34', evidence: 'chauntis saal', confidence: 0.9 },
+      { questionId: 'household_size', value: '5', evidence: 'paanch log', confidence: 0.9 },
+    ],
+    command: 'none',
+    unrelated: false,
+  })
+  const kept = verifyUpdates(survey, input.transcript, fromModel.updates)
+  assert.deepEqual(kept.map((u) => [u.questionId, u.value]), [['respondent_age', 34]])
+})
+
+test('no keys: no network, ends at the rule extractor or an empty result', async () => {
+  for (const k of ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY']) delete process.env[k]
+  const r = await extract(input)
+  assert.ok(r)
+  assert.ok(r.provider === 'rules' || r.provider === null)
+  assert.ok(Array.isArray(r.updates))
+})
