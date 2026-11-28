@@ -163,19 +163,17 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
 
       let transcript = input.transcript?.trim() ?? ''
       let sttProvider: string | null = null
-      let clipId: string | undefined
-      if (input.audio?.data.length) {
-        clipId = store.saveClip(input.audio.data)
-        if (!transcript) {
-          const stt = await transcribe(input.audio.data, input.audio.mime, session.language).catch(() => null)
-          if (stt?.text.trim()) {
-            transcript = stt.text.trim()
-            sttProvider = stt.provider
-          }
+      if (input.audio?.data.length && !transcript) {
+        const stt = await transcribe(input.audio.data, input.audio.mime, session.language).catch(() => null)
+        if (stt?.text.trim()) {
+          transcript = stt.text.trim()
+          sttProvider = stt.provider
         }
       }
+      // No words, no clip: audio from a failed turn is never kept.
       if (!transcript) throw new ApiError(422, 'no_transcript', 'Could not hear anything. Please try again, or type the answer.')
       if (input.transcript?.trim()) sttProvider = 'browser'
+      const clipId = input.audio?.data.length ? store.saveClip(input.audio.data) : undefined
 
       session.turns += 1
       const askedQuestionId = survey.questions.some((q) => q.id === input.askedQuestionId) ? input.askedQuestionId : undefined
