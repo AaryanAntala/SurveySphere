@@ -1,0 +1,30 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --prefix server && npm ci --prefix web
+      - run: npm --prefix server run typecheck
+      - run: npm --prefix server test
+      - run: npm --prefix web run build
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start with no .env (judges' setup)
+        run: docker compose up --build -d
+      - name: Home and health respond
+        run: |
+          for i in $(seq 1 30); do curl -fsS localhost:3000/api/health && break; sleep 2; done
+          curl -fsS localhost:3000/api/health | grep '"ok":true'
+          curl -fsS localhost:3000/ | grep -i "Survey Bol"
+      - if: always()
+        run: docker compose logs && docker compose down -v

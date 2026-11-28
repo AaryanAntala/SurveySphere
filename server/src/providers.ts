@@ -1,0 +1,22 @@
+// Which providers have keys. A missing key never crashes the app: it shows "key not set".
+export type Provider = { name: string; ready: boolean }
+
+const has = (k: string) => Boolean(process.env[k]?.trim())
+
+export function providerStatus(): Record<'stt' | 'llm' | 'tts', Provider[]> {
+  return {
+    stt: [
+      { name: 'sarvam', ready: has('SARVAM_API_KEY') },
+      { name: 'groq-whisper', ready: has('GROQ_API_KEY') },
+      { name: 'gemini', ready: has('GEMINI_API_KEY') },
+      { name: 'local-gpu', ready: has('LOCAL_STT_URL') },
+    ],
+    llm: [
+      { name: 'claude', ready: has('ANTHROPIC_API_KEY') },
+      { name: 'gemini', ready: has('GEMINI_API_KEY') },
+      { name: 'groq', ready: has('GROQ_API_KEY') },
+      { name: 'rules', ready: true },
+    ],
+    tts: [{ name: 'sarvam', ready: has('SARVAM_API_KEY') }],
+  }
+}

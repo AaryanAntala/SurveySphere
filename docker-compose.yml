@@ -1,0 +1,15 @@
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    # Keys are optional: the app starts without a .env file.
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - data:/data
+  # K3 (Kanav) adds an optional `gpu-stt` service here under `profiles: ["gpu"]`.
+
+volumes:
+  data:
