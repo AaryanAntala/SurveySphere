@@ -67,6 +67,20 @@ test('number words map to the right digits', () => {
     assert.equal(age(w), v, w)
 })
 
+test('everyday words do not fill unrelated fields or fire commands', () => {
+  assert.deepEqual(values(run('haan, pichhle mahine 3 baar bukhar aaya', 'illness_last_30_days')),
+    { illness_last_30_days: true, illness_details: 'pichhle mahine 3 baar bukhar aaya' }) // not income ₹3
+  assert.equal(values(run('2023 mein operation hua tha', 'illness_details')).monthly_income_inr, undefined)
+  const gas = run('pet mein gas ki problem thi', 'illness_details')
+  assert.equal(values(gas).illness_details, 'pet mein gas ki problem thi') // not cooking fuel = LPG
+  assert.equal(gas.updates.find((u) => u.questionId === 'cooking_fuel')?.confidence ?? 0, 0)
+  assert.equal(run('next month se salary badhegi').command, null)
+  assert.equal(run('beti ne school finish kiya').command, null)
+  const t0 = performance.now()
+  run(`5${' '.repeat(20000)}x`, 'children_under_5')
+  assert.ok(performance.now() - t0 < 200, 'padded input must stay fast')
+})
+
 test('commands, confirm and chatter', () => {
   assert.equal(run('agla sawaal').command, 'next')
   assert.equal(run('ठीक है, ख़त्म करो').command, 'finish')

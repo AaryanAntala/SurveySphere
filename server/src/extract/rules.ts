@@ -21,13 +21,18 @@ export type Extraction = { updates: Update[]; command: 'next' | 'finish' | 'conf
 
 type Norm = { text: string; map: number[] } // map[i] = index in the original of normalised char i
 
-// Lowercase, drop the Devanagari nukta (ज़ = ज), chandrabindu becomes anusvara (हाँ = हां).
+// Lowercase, drop the Devanagari nukta (ज़ = ज), chandrabindu becomes anusvara (हाँ = हां),
+// and any whitespace run becomes one space (keeps the regexes below linear on padded input).
 function normalize(s: string): Norm {
   let text = ''
   const map: number[] = []
   for (let i = 0; i < s.length; i++) {
-    for (const c of s[i].normalize('NFD').toLowerCase()) {
+    for (let c of s[i].normalize('NFD').toLowerCase()) {
       if (c === '़') continue
+      if (/\s/.test(c)) {
+        if (text.endsWith(' ')) continue
+        c = ' '
+      }
       text += c === 'ँ' ? 'ं' : c
       map.push(i)
     }
@@ -151,7 +156,8 @@ const KW = {
   ),
   eldest: wordRe(['bada', 'badi', 'bade', 'बड़ा', 'बड़ी', 'बड़े', 'sabse', 'सबसे', 'eldest', 'oldest', 'elder', 'ಹಿರಿಯ', 'மூத்த']),
   income: wordRe(['income', 'इनकम', 'kamai', 'कमाई', 'kamata', 'kamate', 'salary', 'सैलरी', 'सैनरी', 'tankhwah', 'तनख्वाह', 'rupaye', 'rupees', 'rupay',
-    'रुपये', 'रुपए', 'rs', 'mahina', 'mahine', 'महीना', 'महीने', 'month', 'मंथ', 'monthly', 'मंथली', 'ರೂಪಾಯಿ', 'ரூபாய்', 'ಸಂಬಳ', 'சம்பளம்']),
+    'रुपये', 'रुपए', 'rs', 'ರೂಪಾಯಿ', 'ரூபாய்', 'ಸಂಬಳ', 'சம்பளம்']),
+  month: wordRe(['mahina', 'mahine', 'महीना', 'महीने', 'month', 'मंथ', 'monthly', 'मंथली', 'ತಿಂಗಳ', 'மாதம்']), // income only with a sum ≥ 100
   household: wordRe(['log', 'लोग', 'members', 'member', 'मेंबर', 'मेंबर्स', 'sadasya', 'सदस्य', 'family', 'फैमिली', 'parivar', 'परिवार', 'people', 'jan',
     'जन', 'ಜನ', 'பேர்']),
   age: wordRe(['saal', 'sal', 'साल', 'years', 'year', 'age', 'एज', 'umar', 'umr', 'उम्र', 'उमर', 'varsh', 'वर्ष', 'ವರ್ಷ', 'வயது', 'ईयर्स']),
@@ -161,8 +167,8 @@ const KW = {
 const YES = wordRe(['haan', 'han', 'haa', 'हां', 'हाँ', 'हा', 'yes', 'येस', 'यस', 'ji haan', 'जी हां', 'bilkul', 'बिल्कुल', 'ಹೌದು', 'ஆமாம்', 'ஆம்', 'ஆமா'], 'u')
 const NO = wordRe(['nahi', 'nahin', 'nhi', 'no', 'na', 'नहीं', 'नही', 'ना', 'नो', 'ಇಲ್ಲ', 'இல்லை'], 'u')
 const COMMANDS: [Extraction['command'], RegExp][] = [
-  ['next', wordRe(['agla sawal', 'agla sawaal', 'अगला सवाल', 'next question', 'next'], 'u')],
-  ['finish', wordRe(['khatam karo', 'ख़त्म करो', 'खत्म करो', 'खतम करो', 'finish', 'interview khatam'], 'u')],
+  ['next', wordRe(['agla sawal', 'agla sawaal', 'अगला सवाल', 'next question', 'next sawaal', 'agla question'], 'u')],
+  ['finish', wordRe(['khatam karo', 'ख़त्म करो', 'खत्म करो', 'खतम करो', 'finish karo', 'interview khatam', 'interview finish'], 'u')],
   ['undo', wordRe(['undo', 'wapas lo', 'वापस लो'], 'u')],
 ]
 const CONFIRM_ONLY = new RegExp(`^(?:\\s|[,.!।]|${words(['haan', 'han', 'हां', 'yes', 'ji', 'जी', 'sahi hai', 'सही है', 'theek hai', 'ठीक है', 'confirm', 'ok'])})+$`, 'u')
@@ -170,7 +176,7 @@ const NAME_KW = new RegExp(`(?<!${L})(?:${words(['naam', 'नाम', 'name is',
 const NAME_STOP = new Set(['hai', 'है', 'aur', 'और', 'and', 'ji', 'जी', 'hoon', 'हूं'].map(norm))
 
 // Generic words that also appear as choice aliases; matched only when that question was asked.
-const WEAK_ALIASES = new Set(['aur', 'other', 'apna', 'bahar', 'open', 'hai par', 'nahi hai', 'ghar mein', 'ghar pe hai', 'supply', 'अन्य', 'घर में'].map(norm))
+const WEAK_ALIASES = new Set(['aur', 'other', 'apna', 'bahar', 'open', 'hai par', 'nahi hai', 'ghar mein', 'ghar pe hai', 'supply', 'अन्य', 'घर में', 'well', 'ro', 'gas', 'tap', 'seen', 'filter', 'boring', 'bijli', 'electric', 'बिजली', 'गैस'].map(norm))
 // Hindi spellings STT returns for the survey's romanized aliases (the survey file stays the contract).
 const EXTRA_ALIASES: Record<string, string[]> = {
   'main_income_source:salaried': ['जॉब', 'सैलरी', 'नौकरी', 'factory', 'फैक्ट्री', 'office', 'ऑफिस'],
@@ -239,7 +245,8 @@ export function extractRules(survey: Survey, transcript: string, askedQuestionId
       }
     }
     if (best) {
-      add(q, best.c.code, best.start, best.end, q.id === asked?.id ? 0.75 : 0.6, best.c.code)
+      // A choice for a question nobody asked stays below 0.6, so the UI shows it amber and re-asks.
+      add(q, best.c.code, best.start, best.end, q.id === asked?.id ? 0.75 : 0.55, best.c.code)
       taken.push([best.start, best.end])
     }
   }
@@ -277,7 +284,8 @@ export function extractRules(survey: Survey, transcript: string, askedQuestionId
     }
     const marker = [...text.matchAll(KW.under5)].map((m) => [cs + m.index!, cs + m.index! + m[0].length])
     const nums = numbers(tokens(n.text, cs, ce)).filter((x) => !marker.some(([s, e]) => x.start >= s && x.end <= e))
-    const big = nums.some((x) => x.value >= 1000)
+    const isYear = (v: number) => v >= 1900 && v <= 2100 // "2023 mein bimar hua" is a year, not income
+    const big = nums.some((x) => x.value >= 1000 && !isYear(x.value)) || (has(KW.month) && nums.some((x) => x.value >= 100))
     const target = has(KW.school) ? 'children_in_school'
       : marker.length ? 'children_under_5'
       : has(KW.eldest) && nums.length ? 'eldest_child_age'
@@ -295,8 +303,8 @@ export function extractRules(survey: Survey, transcript: string, askedQuestionId
       add(q, 0, cs, ce, 0.7) // "under five koi bachcha nahi" -> 0
   }
 
-  // A text question that was asked and nothing else claimed: keep the whole answer.
-  if (asked?.type === 'text' && !updates.size && !command && transcript.trim()) add(asked, transcript.trim(), 0, n.text.length, 0.6)
+  // A text question that was asked and nothing confident claimed: keep the whole answer.
+  if (asked?.type === 'text' && ![...updates.values()].some((u) => u.confidence >= 0.6) && !command && transcript.trim()) add(asked, transcript.trim(), 0, n.text.length, 0.6)
 
   const list = [...updates.values()]
   return { updates: list, command, unrelated: !list.length && !command }
