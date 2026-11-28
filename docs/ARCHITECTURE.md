@@ -7,8 +7,8 @@
    │  hold-to-talk → Opus clip (or Web Speech transcript when no STT key)
    ▼
  Node server (Express, TS)  ── same container serves the built web app + /api
-   ├─ STT chain:   Sarvam Saaras → Groq Whisper → LOCAL_STT_URL (Kanav GPU) → none
-   ├─ Extraction:  Claude claude-haiku-5-5 → Groq LLM → rule extractor (no key)
+   ├─ STT chain:   Sarvam Saaras → Groq Whisper → Gemini (audio) → LOCAL_STT_URL (Kanav GPU) → none
+   ├─ Extraction:  Claude claude-haiku-5-5 → Gemini → Groq LLM → rule extractor (no key)
    ├─ Rules:       required / range / consistency / skip  (plain code, no AI)
    ├─ TTS:         Sarvam Bulbul → (client falls back to speechSynthesis)
    └─ Store:       SQLite (node:sqlite) + audio files in /data volume
@@ -110,6 +110,7 @@ type TurnResult = {
   - corrections ("income 12 hazaar karo") overwrite the earlier value
   - chatter becomes `unrelated: true`
 - **Code:** use the official `@anthropic-ai/sdk` with model `process.env.LLM_MODEL ?? "claude-haiku-5-5"`.
+- **Fallbacks, in order:** Gemini (official `@google/genai` SDK, model from `GEMINI_MODEL`), then Groq (OpenAI-compatible endpoint, model from `GROQ_LLM_MODEL`), then the rule extractor. All four take the **same prompt and JSON schema** through one `extract()` interface, so swapping is one line. Skip any provider whose key is missing. 8 s timeout each. Report the provider that answered as `llmProvider`.
 - **Rules run after extraction, every turn.** The AI never decides validity.
 
 ## 6. Non-functional

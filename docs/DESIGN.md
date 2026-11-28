@@ -4,6 +4,16 @@
 
 **Rule:** this is a style reference only. **Never** use Wispr's logo, name or wordmark, or copy their assets. Our brand is "Survey Bol".
 
+## Process: run the design skills before writing UI
+
+Whoever builds UI (mainly Aaryan's agent) uses the design skills installed in their Claude Code **before and after** coding:
+
+1. **`impeccable`:** shape the direction and screens first (hierarchy, flow, empty and error states, copy). Then audit and polish after building.
+2. **`design-taste-frontend`:** avoid template-looking UI, and run its pre-flight check before merging.
+3. **`emil-design-eng`:** micro-interactions for the FlowBar (press, record, process), field fill highlight, toasts.
+
+If a teammate doesn't have these skills, follow this file as written. The tokens and rules below are the baseline either way. Every UI PR description says which skills ran and what changed because of them.
+
 ## Tokens (CSS variables in `web/src/styles/tokens.css`)
 
 | Token | Value | Use |

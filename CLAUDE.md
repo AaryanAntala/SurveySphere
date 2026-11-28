@@ -26,6 +26,17 @@ Three people each run their own Claude Code: **Aaryan**, **Nirbhay** and **Kanav
    `gh issue create --label "owner:<who>,status:todo,phase:<P>"`
    Don't do other people's issues silently.
 
+## First time on this repo
+
+- Accept the GitHub invite, then assign yourself your issues:
+  `gh issue list --label owner:<you> --json number --jq '.[].number' | xargs -I{} gh issue edit {} --add-assignee @me`
+- GitHub logins:
+  - Aaryan = `AaryanAntala`
+  - Nirbhay = `NirbhaySharma504`
+  - Kanav = `Paradox-73`
+- Copy `.env.example` to `.env` and add the keys you have. Never commit it.
+- **UI work:** run the design skills listed in `docs/DESIGN.md` (impeccable, design-taste-frontend, emil-design-eng) before writing screens.
+
 ## Ownership (don't edit others' folders without an issue)
 
 - `web/` → Aaryan
@@ -41,10 +52,11 @@ Three people each run their own Claude Code: **Aaryan**, **Nirbhay** and **Kanav
   - add every new variable to `.env.example` with a placeholder
 - **No keys needed to start:** `docker compose up` with no `.env` must start and show Home. A missing key means "key not set" and a fallback, never a crash.
 - **Port 3000:** the app is served on port 3000 inside the container and mapped `3000:3000`.
-- **Claude API:**
-  - use the official `@anthropic-ai/sdk`
-  - model from `LLM_MODEL`, default `claude-haiku-5-5`
-  - don't guess SDK APIs: check the docs
+- **LLM providers:**
+  - Claude via the official `@anthropic-ai/sdk`, model from `LLM_MODEL` (default `claude-haiku-5-5`)
+  - fallbacks in order: Gemini (`@google/genai`), Groq, then the rule extractor
+  - one shared `extract()` interface and JSON schema for all of them
+  - don't guess SDK APIs: check each provider's docs
 - **Plain code for logic:** money-style logic, validation and consistency rules are plain code. The AI only extracts.
 - **Evidence:** every AI-filled value carries an `evidence` substring of the transcript, which the server verifies.
 - **Privacy:** no respondent data in logs.

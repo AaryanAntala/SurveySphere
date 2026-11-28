@@ -29,7 +29,7 @@ Each person's Claude Code works from GitHub issues (see `CLAUDE.md`).
 2. **Consent:** a consent screen comes before any recording.
 3. **Push-to-talk:** hold the button or the spacebar while the respondent answers. Opus audio with noise suppression.
 4. **Speech-to-text chain:** Sarvam Saaras → Groq Whisper → local GPU Whisper (optional) → browser Web Speech (needs no key).
-5. **Multi-field extraction:** one answer can fill several fields. Claude Haiku with structured output, with a rule-based extractor when there's no key.
+5. **Multi-field extraction:** one answer can fill several fields. Claude Haiku with structured output, then Gemini, then Groq, then a rule-based extractor when there's no key.
 6. **Evidence on every field:** the quoted source words, a confidence score and a playable audio clip.
 7. **Prompts:**
    - missing required questions ("Vaccination ka sawaal baaki hai")
@@ -74,7 +74,7 @@ The task IDs match the GitHub issue titles.
 | ID | Task | Phase | Depends on |
 |---|---|---|---|
 | A1 | Scaffold: `web/` (Vite, React, TS), `server/` (Express, TS), one Dockerfile, `docker-compose.yml` mapping 3000:3000, CI workflow | P0 | — |
-| A2 | Design system per `docs/DESIGN.md`: tokens, fonts, Card, Button, StepBadge, FlowBar, FieldRow, Toast | P1 | A1 |
+| A2 | Design system per `docs/DESIGN.md`: tokens, fonts, Card, Button, StepBadge, FlowBar, FieldRow, Toast. **Run the design skills first** (see DESIGN.md) | P1 | A1 |
 | A3 | Screens: Home, Consent, Interview, Review, Done/Export, Settings | P1 | A2 |
 | A4 | Push-to-talk: MediaRecorder (Opus), hold or spacebar, live waveform in FlowBar, mic-permission errors | P1 | A1 |
 | A5 | Browser fallbacks: Web Speech API transcript when there's no STT key; speechSynthesis for prompts | P1 | A4 |
@@ -107,7 +107,10 @@ The task IDs match the GitHub issue titles.
 
 | Variable | Used for | Required? |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Extraction (Claude Haiku) | No. Falls back to Groq, then to the rule extractor |
+| `ANTHROPIC_API_KEY` | Extraction (Claude Haiku), first choice | No. Falls back to Gemini, then Groq, then the rule extractor |
+| `GEMINI_API_KEY` | Extraction fallback #1 and speech-to-text fallback (audio input) | No |
+| `GEMINI_MODEL` | Gemini model id: set it to a current Flash model from Google's docs | No |
+| `GROQ_LLM_MODEL` | Groq chat model id for extraction fallback #2 | No |
 | `GROQ_API_KEY` | Whisper speech-to-text and the backup LLM | No |
 | `SARVAM_API_KEY` | Saaras speech-to-text and Bulbul text-to-speech (best for Indian languages) | No |
 | `LOCAL_STT_URL` | Kanav's GPU service | No |
