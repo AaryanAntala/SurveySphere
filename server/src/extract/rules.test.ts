@@ -48,6 +48,8 @@ test('Whisper-style transcripts: digits, ranges, English words written in Devana
   assert.equal(values(run('येस, लास्ट वीक मेरी वाइफ को टाइफॉइड हुआ था.', 'illness_last_30_days')).illness_last_30_days, true)
   // Tamil "one child under five": the 5 is part of the question, not an answer.
   assert.deepEqual(values(run('ஐந்து வயதுக்குக்கு ஒரு குழந்தை இருக்கிறது.', 'children_under_5')), { children_under_5: 1 })
+  assert.deepEqual(values(run('ஐந்து வயதிற்கு ஒரு குழந்தை இருக்கினது.', 'children_under_5')), { children_under_5: 1 })
+  assert.equal(values(run('என் பெயர் முழுகன் எனக்கு 50 வயதே', 'respondent_name')).respondent_name, 'முழுகன்')
 })
 
 test('romanized Hinglish, as browser speech or the demo script gives it', () => {

@@ -151,7 +151,7 @@ const KW = {
       `(?:${words(['se', 'से', 'ke', 'के', 'की'])})?\\s*(?:${words(['chhote', 'chote', 'kam', 'छोटे', 'छोटा', 'कम', 'नीचे', 'neeche', 'under', 'below'])})` +
       `|(?:${words(['under', 'below', 'अंडर', 'अंदर'])})\\s*(?:5|five|${words(['फाइव', 'पांच'])}))(?!${L})` +
       // Tamil/Kannada "ஐந்து வயதுக்கு (கீழ்)", "ಐದು ವರ್ಷದೊಳಗಿನ": five + a suffixed "years" word
-      `|(?<!${L})(?:5|ஐந்து|ಐದು)\\s*(?:வயது|ವರ್ಷ)[\\p{L}\\p{M}]*(?:\\s*(?:கீழ்|குறைவ|ಕಡಿಮೆ|ಒಳಗ)[\\p{L}\\p{M}]*)?`,
+      `|(?<!${L})(?:5|ஐந்து|ಐದು)\\s*(?:வயத|ವರ್ಷ)[\\p{L}\\p{M}]*(?:\\s*(?:கீழ்|குறைவ|ಕಡಿಮೆ|ಒಳಗ)[\\p{L}\\p{M}]*)?`,
     'gu',
   ),
   eldest: wordRe(['bada', 'badi', 'bade', 'बड़ा', 'बड़ी', 'बड़े', 'sabse', 'सबसे', 'eldest', 'oldest', 'elder', 'ಹಿರಿಯ', 'மூத்த']),
@@ -221,7 +221,8 @@ export function extractRules(survey: Survey, transcript: string, askedQuestionId
       const after = tokens(n.text, m.index! + m[0].length, n.text.length)
       const picked: Tok[] = []
       for (const t of after) {
-        if (NAME_STOP.has(t.t) || picked.length === 2 || /\d|-/.test(t.t)) break
+        // Two words for "सुनीता देवी"; one in Tamil/Kannada, where the next word is often "எனக்கு" (to me) with no comma.
+        if (NAME_STOP.has(t.t) || picked.length === (AGGLUTINATIVE.test(t.t) ? 1 : 2) || /\d|-/.test(t.t)) break
         if (picked.length && n.text.slice(picked[picked.length - 1].end, t.start).trim()) break // punctuation ends the name
         picked.push(t)
       }
