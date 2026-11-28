@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { after, test } from 'node:test'
+import { createApp } from './app.js'
+import type { Extractor } from './extract/index.js'
+import { createStore } from './store/db.js'
+
+const dir = mkdtempSync(path.join(tmpdir(), 'survey-bol-'))
+const store = createStore(dir)
+
+// A fake extractor: "umar 34" → age, "haan" in review → confirm, "wapas" → undo, "khatam" → finish.
+const fakeExtract: Extractor = async ({ transcript }) => {
+  const updates = []
+  const age = transcript.match(/umar (\d+)/)
+  if (age) updates.push({ questionId: 'respondent_age', value: Number(age[1]), evidence: age[0], confidence: 0.9 })
+  if (transcript.includes('kheti')) updates.push({ questionId: 'main_income_source', value: 'kheti', evidence: 'kheti', confidence: 0.8 })
+  if (transcript.includes('made up')) updates.push({ questionId: 'household_size', value: 5, evidence: 'paanch log', confidence: 0.9 })
+  const command = transcript.includes('wapas') ? 'undo' : transcript.includes('khatam') ? 'finish' : transcript === 'haan' ? 'confirm' : null
+  return { updates, command, unrelated: false, provider: 'fake' }
+}
+
+const server = createApp({ store, extract: fakeExtract }).listen(0)
+const base = `http://localhost:${(server.address() as { port: number }).port}/api`
+after(() => {
+  server.close()
+  store.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const json = async (method: string, url: string, body?: unknown) => {
+  const r = await fetch(base + url, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
+  return { status: r.status, body: await r.json() }
+}
+
+test('session needs consent and a known survey', async () => {
+  assert.equal((await json('POST', '/sessions', { surveyId: 'health_household_v1', consent: false })).status, 400)
+  assert.equal((await json('POST', '/sessions', { surveyId: 'nope', consent: true })).status, 400)
+  const ok = await json('POST', '/sessions', { surveyId: 'health_household_v1', language: 'hi', consent: true })
+  assert.equal(ok.status, 201)
+  assert.equal(ok.body.status, 'active')
+  assert.equal((await json('GET', `/sessions/${ok.body.id}`)).body.id, ok.body.id)
+  assert.equal((await json('GET', '/sessions/missing')).status, 404)
+})
+
+test('voice turn fills fields, drops unverified evidence, undo and finish work', async () => {
+  const { body: s } = await json('POST', '/sessions', { surveyId: 'health_household_v1', language: 'hi', consent: true })
+
+  const form = new FormData()
+  form.set('audio', new Blob([Buffer.from('fake-opus')], { type: 'audio/webm' }), 'turn.webm')
+  form.set('transcript', 'meri umar 34 hai, hum kheti karte hain, made up')
+  const r1 = await (await fetch(`${base}/sessions/${s.id}/turns`, { method: 'POST', body: form })).json()
+  assert.equal(r1.sttProvider, 'browser')
+  assert.equal(r1.llmProvider, 'fake')
+  assert.deepEqual(r1.updates.map((u: any) => u.questionId).sort(), ['main_income_source', 'respondent_age'])
+  assert.equal(r1.session.answers.respondent_age.value, 34)
+  assert.equal(r1.session.answers.main_income_source.code, 'farming')
+  assert.equal(r1.session.answers.household_size, undefined, 'evidence not in transcript is dropped')
+
+  const clip = await fetch(`${base}/clips/${r1.updates[0].clipId}`)
+  assert.equal(clip.status, 200)
+  assert.equal(Buffer.from(await clip.arrayBuffer()).toString(), 'fake-opus')
+  assert.equal((await fetch(`${base}/clips/../../etc`)).status, 404)
+
+  const r2 = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'meri umar 35 hai' })
+  assert.equal(r2.body.session.answers.respondent_age.value, 35)
+  const r3 = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'wapas karo' })
+  assert.equal(r3.body.command, 'undo')
+  assert.equal(r3.body.session.answers.respondent_age.value, 34)
+
+  assert.equal((await json('POST', `/sessions/${s.id}/turns`, { transcript: '  ' })).status, 422)
+
+  const r4 = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'bas khatam' })
+  assert.equal(r4.body.session.status, 'review')
+  const r5 = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'haan' })
+  assert.equal(r5.body.session.status, 'confirmed')
+  assert.equal((await json('POST', `/sessions/${s.id}/turns`, { transcript: 'umar 40' })).status, 409)
+})
+
+test('manual edits are typed and validated', async () => {
+  const { body: s } = await json('POST', '/sessions', { surveyId: 'health_household_v1', consent: true })
+  const a = await json('PATCH', `/sessions/${s.id}/answers/monthly_income_inr`, { value: '12,000' })
+  assert.equal(a.body.answers.monthly_income_inr.value, 12000)
+  assert.equal(a.body.answers.monthly_income_inr.source, 'manual')
+  assert.equal((await json('PATCH', `/sessions/${s.id}/answers/health_insurance`, { value: 'haan' })).body.answers.health_insurance.value, true)
+  assert.equal((await json('PATCH', `/sessions/${s.id}/answers/cooking_fuel`, { value: 'banana' })).status, 400)
+  assert.equal((await json('PATCH', `/sessions/${s.id}/answers/nope`, { value: 1 })).status, 404)
+  const cleared = await json('PATCH', `/sessions/${s.id}/answers/monthly_income_inr`, { value: null })
+  assert.equal(cleared.body.answers.monthly_income_inr, undefined)
+  const done = await json('POST', `/sessions/${s.id}/confirm`)
+  assert.equal(done.body.status, 'confirmed')
+})
+
+test('tts says no key so the client speaks', async () => {
+  assert.equal((await json('POST', '/tts', { text: 'namaste', language: 'hi' })).status, 404)
+})
