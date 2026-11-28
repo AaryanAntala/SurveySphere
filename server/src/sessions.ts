@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { extract as defaultExtract, type Extractor } from './extract/index.js'
+import { detectCommand } from './commands.js'
 import { evaluate, visibleQuestionIds } from './rules/engine.js'
 import type { Store } from './store/db.js'
 import { transcribe as defaultTranscribe } from './stt/index.js'
@@ -178,9 +179,11 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
 
       session.turns += 1
       const askedQuestionId = survey.questions.some((q) => q.id === input.askedQuestionId) ? input.askedQuestionId : undefined
-      const result = await extract({ survey, answers: session.answers, askedQuestionId, transcript, language: session.language }).catch(
-        () => null,
-      )
+      // A bare command ("agla sawaal", "haan" on Review) skips the LLM: instant and works with no keys.
+      const quick = detectCommand(transcript, session.status)
+      const result = quick
+        ? { updates: [], command: quick, unrelated: false, provider: 'commands' }
+        : await extract({ survey, answers: session.answers, askedQuestionId, transcript, language: session.language }).catch(() => null)
       const verified = verifyUpdates(survey, transcript, result?.updates ?? [])
       const command = result?.command ?? null
 
