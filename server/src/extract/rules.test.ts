@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { test } from 'node:test'
+import { extractRules, type Extraction, type Survey } from './rules.js'
+
+const root = path.resolve(import.meta.dirname, '../../..')
+const survey: Survey = JSON.parse(readFileSync(path.join(root, 'survey/health_household_v1.json'), 'utf8'))
+const testset = JSON.parse(readFileSync(path.join(root, 'eval/testset.json'), 'utf8'))
+
+const values = (r: Extraction) => Object.fromEntries(r.updates.map((u) => [u.questionId, u.value]))
+const run = (t: string, asked: string | null = null) => {
+  const r = extractRules(survey, t, asked)
+  for (const u of r.updates) assert.ok(t.includes(u.evidence) && u.evidence, `evidence "${u.evidence}" not in "${t}"`)
+  return r
+}
+const matches = (got: unknown, want: unknown) =>
+  Array.isArray(want) ? typeof got === 'string' && want.some((w) => got.toLowerCase().includes(w)) : got === want
+
+test('Hindi and Hinglish test-set answers fill exactly the expected fields', () => {
+  for (const it of testset.items.filter((i: any) => i.lang === 'hi')) {
+    const got = values(run(it.text, it.asked))
+    assert.deepEqual(Object.keys(got).sort(), Object.keys(it.expect).sort(), `${it.id}: ${JSON.stringify(got)}`)
+    for (const [q, want] of Object.entries(it.expect)) assert.ok(matches(got[q], want), `${it.id} ${q}: got ${got[q]}`)
+  }
+})
+
+test('Kannada and Tamil answers never fill a wrong value', () => {
+  for (const it of testset.items.filter((i: any) => i.lang !== 'hi')) {
+    for (const [q, v] of Object.entries(values(run(it.text, it.asked))))
+      assert.ok(q in it.expect && matches(v, it.expect[q]), `${it.id} ${q}: got ${v}`)
+  }
+})
+
+test('Whisper-style transcripts: digits, ranges, English words written in Devanagari', () => {
+  assert.deepEqual(values(run('हम खेती करते हैं, महीने में 8-10 हजार की कमाई हो जाती हैं.', 'main_income_source')),
+    { main_income_source: 'farming', monthly_income_inr: 9000 })
+  assert.deepEqual(values(run('मैं फैक्ट्री में जॉब करता हूँ सैलरी 12,000 पर मंथ मिलती है', 'main_income_source')),
+    { main_income_source: 'salaried', monthly_income_inr: 12000 })
+  assert.deepEqual(values(run('நான் தினக்கூலி வேலை செய்கிறேன் மாதம் 8000 ரூபாய் கிடைக்கும்', 'monthly_income_inr')), { monthly_income_inr: 8000 })
+  assert.deepEqual(values(run('अरे बैठिये, बैठिये, चाय पीएंगे आप?')), {})
+  // Real large-v3 output for hg-02, hg-13 and hg-07: English words come back in Devanagari.
+  assert.deepEqual(values(run('टोटल सेवन मेंबर्स है फैमिली में और टू किट्स अंदर फाइव है', 'household_size')),
+    { household_size: 7, children_under_5: 2 })
+  assert.deepEqual(values(run('डेली वेज लेबर करता हूँ दिहाडी पर महीने का रफली 6-8,000', 'main_income_source')),
+    { main_income_source: 'daily_wage', monthly_income_inr: 7000 })
+  assert.equal(values(run('महीने का सिक्स टू एट थाउजेंड', 'monthly_income_inr')).monthly_income_inr, 7000)
+  assert.equal(values(run('येस, लास्ट वीक मेरी वाइफ को टाइफॉइड हुआ था.', 'illness_last_30_days')).illness_last_30_days, true)
+  // Tamil "one child under five": the 5 is part of the question, not an answer.
+  assert.deepEqual(values(run('ஐந்து வயதுக்குக்கு ஒரு குழந்தை இருக்கிறது.', 'children_under_5')), { children_under_5: 1 })
+})
+
+test('romanized Hinglish, as browser speech or the demo script gives it', () => {
+  assert.deepEqual(values(run('ghar mein chhe log hain, do bacche paanch saal se chhote', 'household_size')),
+    { household_size: 6, children_under_5: 2 })
+  assert.deepEqual(values(run('mahine ka aath se das hazaar ho jata hai', 'monthly_income_inr')), { monthly_income_inr: 9000 })
+  assert.deepEqual(values(run('income 12 hazaar karo')), { monthly_income_inr: 12000 }) // a correction overwrites
+  assert.deepEqual(values(run('haan ji, ayushman card hai', 'health_insurance')), { health_insurance: true })
+  assert.deepEqual(values(run('nahi', 'illness_last_30_days')), { illness_last_30_days: false })
+  assert.deepEqual(values(run('khana gas pe banta hai, cylinder hai', 'cooking_fuel')), { cooking_fuel: 'lpg' })
+})
+
+test('number words map to the right digits', () => {
+  const age = (w: string) => values(run(`meri umar ${w} saal hai`)).respondent_age
+  for (const [w, v] of [['बयालीस', 42], ['पैंसठ', 65], ['अस्सी', 80], ['निन्यानबे', 99], ['bayalis', 42], ['painsath', 65],
+    ['assi', 80], ['ninyanve', 99], ['thirty five', 35], ['seventy-two', 72], ['पाँच', 5], ['chhe', 6], ['उन्नीस', 19]] as const)
+    assert.equal(age(w), v, w)
+})
+
+test('commands, confirm and chatter', () => {
+  assert.equal(run('agla sawaal').command, 'next')
+  assert.equal(run('ठीक है, ख़त्म करो').command, 'finish')
+  assert.equal(run('haan').command, 'confirm')
+  assert.equal(run('haan', 'health_insurance').command, null) // a yes/no answer, not a confirm
+  assert.equal(run('दवाई खतम हो गई', 'illness_details').command, null)
+  const chatter = run('One minute, मेरा phone बज रहा है।')
+  assert.deepEqual([chatter.updates, chatter.unrelated], [[], true])
+})
