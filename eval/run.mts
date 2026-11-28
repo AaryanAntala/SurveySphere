@@ -1,0 +1,110 @@
+// Eval harness: every test-set clip x noise level -> each STT provider -> each extractor -> field accuracy.
+// Run from the repo root: npx --prefix server tsx eval/run.mts   (writes eval/results.md; transcripts cached in eval/out/)
+// Build the audio first with: python eval/make_testset.py
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { extractRules, type Extraction, type Survey } from '../server/src/extract/rules.ts'
+
+const ROOT = import.meta.dirname
+const survey: Survey = JSON.parse(readFileSync(path.join(ROOT, '../survey/health_household_v1.json'), 'utf8'))
+const items: Item[] = JSON.parse(readFileSync(path.join(ROOT, 'testset.json'), 'utf8')).items
+const LEVELS = ['clean', 'low', 'high'] as const
+const GROUPS: Record<string, string> = { hi: 'Hindi', hg: 'Hinglish', kn: 'Kannada', ta: 'Tamil' }
+const LEVEL_NAMES = { clean: 'clean', low: 'noise 10 dB', high: 'noise 3 dB' }
+
+type Item = { id: string; lang: string; asked: string | null; text: string; expect: Record<string, unknown> }
+type Stt = { name: string; ready: boolean; transcribe: (file: string, lang: string, item: Item) => Promise<string> }
+type Extractor = { name: string; ready: boolean; extract: (text: string, item: Item) => Promise<Extraction> }
+
+const LOCAL = process.env.LOCAL_STT_URL || 'http://localhost:8000'
+const STT: Stt[] = [
+  // Upper bound: the exact words spoken, so extraction is measured without STT errors.
+  { name: 'reference text', ready: true, transcribe: async (_f, _l, it) => it.text },
+  { name: 'local Whisper large-v3 (GPU)', ready: await fetch(`${LOCAL}/health`).then((r) => r.ok, () => false),
+    transcribe: async (file, lang) => {
+      const form = new FormData()
+      form.append('audio', new Blob([readFileSync(file)], { type: 'audio/webm' }), path.basename(file))
+      form.append('language', lang)
+      const r = await fetch(`${LOCAL}/transcribe`, { method: 'POST', body: form })
+      if (!r.ok) throw new Error(`local STT ${r.status}`)
+      return (await r.json()).text
+    } },
+  // Add the cloud providers here once the server's STT chain (#10) exports them.
+]
+const EXTRACTORS: Extractor[] = [
+  { name: 'rules (no key)', ready: true, extract: async (t, it) => extractRules(survey, t, it.asked) },
+  // Add Claude / Gemini / Groq here once the server's extract() (#11) exports them.
+]
+
+const matches = (got: unknown, want: unknown) =>
+  Array.isArray(want) ? typeof got === 'string' && want.some((w) => got.toLowerCase().includes(String(w).toLowerCase())) : got === want
+const median = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : NaN)
+const p90 = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * 0.9))] : NaN)
+const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : '—')
+
+mkdirSync(path.join(ROOT, 'out'), { recursive: true })
+const out: string[] = []
+const now = new Date().toISOString().slice(0, 16).replace('T', ' ')
+out.push('# Eval results', '', `Generated ${now} UTC by \`eval/run.mts\` on ${items.length} answers x 3 noise levels (\`eval/testset.json\`).`, '')
+out.push('**Field accuracy** = expected fields filled with the right value / all expected fields. A range ("आठ-दस हज़ार") counts as right at its midpoint; a text field counts as right if it contains an accepted spelling.')
+out.push('**Wrong fills** = fields filled that the answer did not contain, or filled with a wrong value. These are worse than misses: the interviewer may not notice them.', '')
+
+for (const stt of STT.filter((s) => s.ready)) {
+  const cacheFile = path.join(ROOT, 'out', `stt-${stt.name.replace(/\W+/g, '_')}.json`)
+  const cache: Record<string, { text: string; ms: number }> = existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, 'utf8')) : {}
+  for (const it of items)
+    for (const level of LEVELS) {
+      const key = `${it.id}.${level}`
+      const file = path.join(ROOT, 'audio', `${key}.webm`)
+      if (cache[key] || !existsSync(file)) continue
+      const t0 = performance.now()
+      const text = await stt.transcribe(file, it.lang, it).catch((e) => (console.error(key, e.message), ''))
+      cache[key] = { text, ms: Math.round(performance.now() - t0) }
+      writeFileSync(cacheFile, JSON.stringify(cache, null, 1))
+    }
+
+  for (const ex of EXTRACTORS.filter((e) => e.ready)) {
+    out.push(`## STT: ${stt.name} · extraction: ${ex.name}`, '')
+    out.push(`| Language | ${LEVELS.map((l) => LEVEL_NAMES[l]).join(' | ')} | Wrong fills |`, `|---|${LEVELS.map(() => '---:').join('|')}|---:|`)
+    const total = Object.fromEntries(LEVELS.map((l) => [l, { right: 0, all: 0 }]))
+    let wrongTotal = 0
+    const exMs: number[] = []
+    for (const [prefix, group] of Object.entries(GROUPS)) {
+      const cells: string[] = []
+      let wrong = 0
+      for (const level of LEVELS) {
+        let right = 0
+        let all = 0
+        for (const it of items.filter((i) => i.id.startsWith(prefix))) {
+          const c = cache[`${it.id}.${level}`]
+          if (!c) continue
+          const t0 = performance.now()
+          const got = Object.fromEntries((await ex.extract(c.text, it)).updates.filter((u) => u.confidence >= 0.6).map((u) => [u.questionId, u.value]))
+          exMs.push(performance.now() - t0)
+          for (const [q, want] of Object.entries(it.expect)) {
+            all++
+            if (matches(got[q], want)) right++
+            else if (q in got) wrong++
+          }
+          wrong += Object.keys(got).filter((q) => !(q in it.expect)).length
+        }
+        total[level].right += right
+        total[level].all += all
+        cells.push(all ? `${pct(right, all)} (${right}/${all})` : '—')
+      }
+      wrongTotal += wrong
+      out.push(`| ${group} | ${cells.join(' | ')} | ${wrong} |`)
+    }
+    out.push(`| **All** | ${LEVELS.map((l) => `**${pct(total[l].right, total[l].all)}**`).join(' | ')} | ${wrongTotal} |`, '')
+    const sttMs = Object.values(cache).map((c) => c.ms)
+    out.push(`Latency per answer: STT median ${median(sttMs)} ms, p90 ${p90(sttMs)} ms · extraction median ${median(exMs).toFixed(1)} ms.`, '')
+  }
+}
+
+const skipped = [...STT, ...EXTRACTORS].filter((p) => !p.ready).map((p) => p.name)
+if (skipped.length) out.push(`Not run (service down or key not set): ${skipped.join(', ')}.`, '')
+out.push('## Caveats', '')
+out.push('- The clips are neural TTS voices with mixed-in noise, not field recordings. Real voices will score lower. Team recordings go in `eval/audio/team/` (see `eval/README.md`).')
+out.push('- Fields below 0.6 confidence are not counted as filled: the app shows them amber and re-asks.')
+writeFileSync(path.join(ROOT, 'results.md'), out.join('\n') + '\n')
+console.log(out.join('\n'))
