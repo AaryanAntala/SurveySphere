@@ -114,3 +114,38 @@ test('demo script plays end to end with no keys', () => {
   const required = survey.questions.filter((q) => q.required).map((q) => q.id)
   assert.deepEqual(required.filter((q) => !(q in answers)), [], 'every required question is answered')
 })
+
+test('v2: interviewer lines are split off and never fill a field', () => {
+  const r = run('घर में कितने लोग रहते हैं? हम पाँच लोग हैं।', 'household_size')
+  assert.deepEqual(r.utterances, [
+    { speaker: 'interviewer', text: 'घर में कितने लोग रहते हैं?' },
+    { speaker: 'respondent', text: 'हम पाँच लोग हैं।' },
+  ])
+  assert.deepEqual(values(r), { household_size: 5 })
+  // The question alone fills nothing, even with a number in it.
+  assert.deepEqual(values(run('पाँच साल से छोटे कितने बच्चे हैं?', 'children_under_5')), {})
+  // An answer that is part of a question label is still the respondent ("कोई स्वास्थ्य बीमा (जैसे आयुष्मान कार्ड)?").
+  assert.deepEqual(run('आयुष्मान कार्ड', 'health_insurance').utterances, [{ speaker: 'respondent', text: 'आयुष्मान कार्ड' }])
+  // A plain answer stays one respondent utterance, exactly as before.
+  assert.deepEqual(run('हम पाँच लोग हैं', 'household_size').utterances, [{ speaker: 'respondent', text: 'हम पाँच लोग हैं' }])
+})
+
+test('v2 form shapes: label maps, number, multi_choice, long_text', () => {
+  const form: Survey = {
+    id: 'f',
+    questions: [
+      { id: 'fuel', type: 'multi_choice', label: { en: 'Cooking fuel' }, required: false,
+        choices: [{ code: 'lpg', label: { en: 'Gas', hi: 'गैस' } }, { code: 'wood', label: { en: 'Wood', hi: 'लकड़ी' } }, { code: 'kerosene', label: { en: 'Kerosene' } }] },
+      { id: 'land', type: 'number', label: { en: 'Land in acres' }, required: false },
+      { id: 'notes', type: 'long_text', label: { en: 'Anything else' }, required: false },
+    ],
+  }
+  const go = (t: string, asked: string) => {
+    const r = extractRules(form, t, asked)
+    for (const u of r.updates) assert.ok(t.includes(u.evidence), u.evidence)
+    return values(r)
+  }
+  assert.deepEqual(go('गैस भी है और लकड़ी भी', 'fuel'), { fuel: ['lpg', 'wood'] })
+  assert.deepEqual(go('do acre zameen hai', 'land'), { land: 2 })
+  assert.deepEqual(go('पानी की बहुत दिक्कत है गर्मी में', 'notes'), { notes: 'पानी की बहुत दिक्कत है गर्मी में' })
+})
