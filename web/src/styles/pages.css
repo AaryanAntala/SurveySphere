@@ -182,10 +182,9 @@ a.btn {
   gap: 8px;
 }
 
-/* Menus (native popover) */
+/* Menus */
 .menu {
   position: relative;
-  anchor-scope: all;
 }
 .avatar {
   width: 36px;
@@ -196,33 +195,6 @@ a.btn {
   color: var(--bg);
   font-weight: 650;
   font-size: var(--fs-small);
-}
-.menu-pop {
-  margin: 0;
-  inset: auto;
-  min-width: 220px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--bg);
-  box-shadow: var(--shadow-lift);
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 160ms var(--ease-out),
-    transform 160ms var(--ease-out),
-    display 160ms allow-discrete,
-    overlay 160ms allow-discrete;
-}
-.menu-pop:not(:popover-open) {
-  opacity: 0;
-  transform: scale(0.97) translateY(-4px);
-}
-@starting-style {
-  .menu-pop:popover-open {
-    opacity: 0;
-    transform: scale(0.97) translateY(-4px);
-  }
 }
 .menu-pop > a,
 .menu-pop > button {

@@ -7,7 +7,7 @@ import { api, applyLocal, PipelineUnavailable } from '../lib/api'
 import { conflicts, missingRequired, statusOf, visibleQuestions } from '../lib/form'
 import { langName } from '../lib/languages'
 import { Listener } from '../lib/listener'
-import { speak } from '../lib/speak'
+import { speak, stopSpeaking } from '../lib/speak'
 import { tr, type Answer, type Form, type Health, type LogEntry, type Question, type Session, type TurnResult } from '../lib/types'
 
 type Toast = { id: number; text: string }
@@ -38,6 +38,8 @@ export function Interview({
   health,
   demo,
   review = false,
+  ask = 'me',
+  fill = 'live',
   onDone,
 }: {
   form: Form
@@ -45,6 +47,10 @@ export function Interview({
   health: Health | null
   demo: boolean
   review?: boolean
+  /** 'app': the app reads each question aloud in the respondent's language and waits for the answer. */
+  ask?: 'me' | 'app'
+  /** 'after': nothing fills while talking; the recording is processed when the interview finishes. */
+  fill?: 'live' | 'after'
   onDone: (s: Session) => void
 }) {
   const formLang = form.language
@@ -70,6 +76,15 @@ export function Interview({
   const onCommand = useRef<(c: TurnResult['command']) => void>(() => {})
   const sessionRef = useRef(session)
   sessionRef.current = session
+  const guided = ask === 'app' && !demo
+  const later = fill === 'after' && !demo
+  const queue = useRef<{ audio?: Blob; transcript?: string; askedQuestionId?: string }[]>([])
+  const [recorded, setRecorded] = useState(0)
+  const [filling, setFilling] = useState<{ done: number; total: number } | null>(null)
+  const [asking, setAsking] = useState<{ id: string; phase: 'speaking' | 'listening' } | null>(null)
+  const askingRef = useRef<string | null>(null)
+  const tries = useRef(new Map<string, number>())
+  const skipped = useRef(new Set<string>())
 
   // System problems only (mic, network). Never spoken.
   const toast = useCallback((text: string) => {
@@ -92,14 +107,18 @@ export function Interview({
       .then((r) => setTranslated(r.questions))
       .catch(() => {})
   }, [demo, form, formLang, respLang])
-  const readAloud = (q: Question) => {
+  const spoken = (q: Question) => {
     const own = q.label[respLang] ?? translated?.[q.id]?.label
     let text = own ?? L(q.label)
     if (q.choices?.length && (q.type === 'choice' || q.type === 'multi_choice')) {
       const opts = q.choices.map((c) => c.label[respLang] ?? translated?.[q.id]?.choices?.[c.code] ?? L(c.label))
       text += ` ${opts.join(', ')}?`
     }
-    speak(text, own ? respLang : formLang)
+    return { text, lang: own ? respLang : formLang, translatedLabel: own }
+  }
+  const readAloud = (q: Question) => {
+    const { text, lang } = spoken(q)
+    return speak(text, lang)
   }
 
   const addTurn = useCallback((r: TurnResult, fallbackText?: string) => {
@@ -117,9 +136,20 @@ export function Interview({
   // ---- Live (real mic) pipeline ----
   const onSegment = useCallback(
     async (seg: { audio?: Blob; transcript?: string }) => {
+      const askedQuestionId = askingRef.current ?? undefined
+      if (later) {
+        // Fill after the interview: keep the part, show it in the log, process at Finish.
+        queue.current.push({ ...seg, askedQuestionId })
+        setRecorded(queue.current.length)
+        setLog((l) => [...l, localEntry('respondent', seg.transcript ?? `Recorded part ${queue.current.length} · ${Math.max(1, Math.round((seg as { ms?: number }).ms ?? 0) / 1000).toFixed(0)} s`, { language: 'rec' })])
+        if (guided) afterAnswer.current(false)
+        return
+      }
       setBusy((b) => b + 1)
       try {
-        addTurn(await api.turn(sessionRef.current, seg), seg.transcript)
+        const r = await api.turn(sessionRef.current, { ...seg, askedQuestionId })
+        addTurn(r, seg.transcript)
+        if (guided) afterAnswer.current(!!askedQuestionId && !!r.session.answers[askedQuestionId])
       } catch (e) {
         if (seg.transcript) setLog((l) => [...l, localEntry('respondent', seg.transcript!)])
         if (e instanceof PipelineUnavailable) {
@@ -130,8 +160,43 @@ export function Interview({
         setBusy((b) => b - 1)
       }
     },
-    [addTurn, toast],
+    [addTurn, toast, later, guided],
   )
+
+  // ---- The app asks: speak a question, listen for the answer, move on ----
+  const nextToAsk = (): Question | undefined => {
+    const s = sessionRef.current
+    const open = visibleQuestions(form, s.answers).filter((q) => !s.answers[q.id] && !skipped.current.has(q.id))
+    return open.find((q) => q.required) ?? open[0]
+  }
+  const askQuestion = async (q: Question | undefined) => {
+    if (!q) {
+      askingRef.current = null
+      setAsking(null)
+      await speak(respLang === 'hi' ? 'बस, सारे सवाल हो गए। धन्यवाद!' : 'That was the last question. Thank you!', respLang === 'hi' ? 'hi' : formLang)
+      finishRef.current(false)
+      return
+    }
+    askingRef.current = q.id
+    setAsking({ id: q.id, phase: 'speaking' })
+    listener.current?.pause() // don't record our own voice
+    await readAloud(q)
+    if (askingRef.current !== q.id) return // skipped or finished meanwhile
+    setAsking({ id: q.id, phase: 'listening' })
+    listener.current?.resume()
+  }
+  // After each answer: filled → next question; not filled → ask once more, then skip.
+  const afterAnswer = useRef<(filled: boolean) => void>(() => {})
+  afterAnswer.current = (filled) => {
+    const id = askingRef.current
+    if (!id) return
+    if (later || filled) return void askQuestion(nextToAsk())
+    const n = (tries.current.get(id) ?? 0) + 1
+    tries.current.set(id, n)
+    if (n >= 2) skipped.current.add(id)
+    askQuestion(n >= 2 ? nextToAsk() : form.questions.find((q) => q.id === id))
+  }
+  const finishRef = useRef<(byHand?: boolean) => void>(() => {})
 
   // ---- Demo: plays survey/demo_script.json through the real server pipeline (no mic, no keys) ----
   const runDemo = useCallback(
@@ -196,6 +261,7 @@ export function Interview({
   useEffect(() => {
     if (mode !== 'listen' || demo) return
     startListening()
+    if (guided) setTimeout(() => askQuestion(nextToAsk()), 600)
     return () => {
       listener.current?.stop()
       listener.current = null
@@ -277,22 +343,57 @@ export function Interview({
   }
 
   // byHand: the Finish button also stops a running demo; a spoken "khatam karo" lets it play on to "haan".
-  const finish = (byHand = true) => {
+  const finish = async (byHand = true) => {
     if (byHand) demoStopped.current = true
+    askingRef.current = null
+    setAsking(null)
     setToasts([])
-    window.speechSynthesis?.cancel()
+    stopSpeaking()
     listener.current?.stop()
     listener.current = null
     setPaused(false)
     setLevel(0)
-    setMode('review')
     setTab('form')
     window.scrollTo({ top: 0, behavior: 'smooth' })
-    speak(summary() || 'All questions are answered. Check the answers, then save.', formLang)
+    if (queue.current.length) {
+      // Fill after the interview: process every recorded part now, in order.
+      const parts = queue.current.splice(0)
+      setRecorded(0)
+      setLog((l) => l.filter((e) => e.language !== 'rec'))
+      setFilling({ done: 0, total: parts.length })
+      for (let i = 0; i < parts.length; i++) {
+        try {
+          const r = await api.turn(sessionRef.current, parts[i])
+          r.command = null
+          addTurn(r, parts[i].transcript)
+        } catch {
+          /* a failed part is skipped; the rest still fill */
+        }
+        setFilling({ done: i + 1, total: parts.length })
+      }
+      setFilling(null)
+    }
+    setMode('review')
   }
+  finishRef.current = finish
+
+  // Entering review: say what's missing, once the form has finished filling.
+  const announced = useRef(review || initial.status === 'review')
+  useEffect(() => {
+    if (mode !== 'review') {
+      announced.current = false
+      return
+    }
+    if (announced.current || filling) return
+    announced.current = true
+    speak(summary() || 'All questions are answered. Check the answers, then save.', formLang)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, filling])
 
   const continueInterview = () => {
     setChecklist([...missing.map((q) => q.id), ...unsure.map((q) => q.id)])
+    skipped.current.clear()
+    tries.current.clear()
     setMode('listen')
   }
 
@@ -435,7 +536,67 @@ export function Interview({
             </div>
           )}
 
-          {mode === 'listen' && next && !stillToAsk.length && (
+          {filling && (
+            <div className="filling" role="status">
+              <span className="spinner" aria-hidden />
+              <div className="grow">
+                <b>Filling the form</b>
+                <span className="muted">
+                  Part {filling.done} of {filling.total}
+                </span>
+              </div>
+              <span className="track" aria-hidden>
+                <span className="fill" style={{ display: 'block', transform: `scaleX(${filling.done / filling.total})` }} />
+              </span>
+            </div>
+          )}
+
+          {mode === 'listen' && later && (
+            <p className="later-note">
+              <Icon name="mic" size={16} />
+              Recording only. The form fills when you press Finish.
+              {recorded > 0 && <b className="num"> {recorded} part{recorded === 1 ? '' : 's'} recorded</b>}
+            </p>
+          )}
+
+          {mode === 'listen' && guided && asking && (() => {
+            const q = form.questions.find((x) => x.id === asking.id)!
+            const sp = spoken(q)
+            return (
+              <div className="asking" data-phase={asking.phase} aria-live="polite">
+                <div className="asking-top">
+                  <span className="asking-state">
+                    <span className="asking-dot" aria-hidden />
+                    {asking.phase === 'speaking' ? 'Asking' : 'Listening for the answer'}
+                  </span>
+                  <span className="muted num">
+                    {form.questions.indexOf(q) + 1} / {form.questions.length}
+                  </span>
+                </div>
+                <p className="asking-q" lang={sp.translatedLabel ? respLang : formLang}>
+                  {sp.translatedLabel ?? L(q.label)}
+                </p>
+                {sp.translatedLabel && sp.translatedLabel !== L(q.label) && <p className="asking-alt">{L(q.label)}</p>}
+                <div className="asking-actions">
+                  <button className="btn btn-quiet btn-sm" onClick={() => askQuestion(q)}>
+                    <Icon name="speaker" size={16} />
+                    Repeat
+                  </button>
+                  <button
+                    className="btn btn-quiet btn-sm"
+                    onClick={() => {
+                      skipped.current.add(q.id)
+                      askQuestion(nextToAsk())
+                    }}
+                  >
+                    Skip
+                  </button>
+                </div>
+              </div>
+            )
+          })()}
+
+          {mode === 'listen' && !guided && next && !stillToAsk.length && (
             <div className="next">
               <b>Next</b>
               <div className="q grow">{L(next.label)}</div>
