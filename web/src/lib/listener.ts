@@ -108,11 +108,15 @@ export class Listener {
     if (!this.stream || this.paused) return
     const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((m) => MediaRecorder.isTypeSupported(m))
     const rec = new MediaRecorder(this.stream, { mimeType: mime, audioBitsPerSecond: 24000 })
-    this.chunks = []
+    // Each recorder keeps its own chunks: the final chunk arrives after stop(), when the next recorder is already running.
+    const chunks: Blob[] = []
+    this.chunks = chunks
     this.speechMs = 0
     this.silenceMs = 0
     this.segStart = performance.now()
-    rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data)
+    rec.ondataavailable = (e) => {
+      if (e.data.size) chunks.push(e.data)
+    }
     rec.start()
     this.recorder = rec
   }
@@ -122,7 +126,7 @@ export class Listener {
     if (!rec || rec.state === 'inactive') return
     const speech = this.speechMs
     const ms = performance.now() - this.segStart
-    const chunks = this.chunks
+    const chunks = this.chunks // this recorder's own array (see newRecorder)
     rec.onstop = () => {
       if (speech >= MIN_SPEECH_MS) this.ev.onSegment({ audio: new Blob(chunks, { type: rec.mimeType }), ms })
     }
