@@ -49,11 +49,12 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
     <>
     <Header backTo="/" title="New interview" />
     <main className="start start-v2">
-      <section className="start-left" aria-label="Interview details">
-        <div className="start-title">
+        <div className="start-title start-head">
           <h1>{title}</h1>
           <p className="start-meta">{visible} questions · answers fill in as you talk</p>
         </div>
+      <section className="start-left side-panel" aria-label="Interview details">
+        <h2 className="side-title">Interview</h2>
 
         <div className="panel">
           <label className="panel-row">
@@ -80,9 +81,6 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
             <Icon name="chevron" />
           </button>
         </div>
-      </section>
-
-      <section className="start-mid" aria-label="Start">
         <label className="consent">
           <input type="checkbox" className="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           <span>
@@ -99,6 +97,9 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
             </button>
           </span>
         </label>
+      </section>
+
+      <section className="start-mid" aria-label="Start">
         <div className="mic-wrap">
           <button className="mic" disabled={!consent || !survey || busy} onClick={start} aria-describedby="mic-hint">
             <Icon name="mic" size={40} />
@@ -113,7 +114,8 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
         </div>
       </section>
 
-      <section className="start-right" aria-label="How the interview runs">
+      <section className="start-right side-panel" aria-label="How the interview runs">
+        <h2 className="side-title">How it runs</h2>
         <fieldset className="choice-group">
           <legend>Who asks the questions?</legend>
           <div className="seg seg-stack" role="radiogroup">

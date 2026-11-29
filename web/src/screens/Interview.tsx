@@ -180,13 +180,13 @@ export function Interview({
       const shown = words
         ? localEntry(guess, words, { language: seg.language })
         : localEntry(guess, `Recorded part · ${Math.max(1, Math.round((seg.ms ?? 0) / 1000))} s`, { language: 'rec' })
-      if (seg.draft) shown.id = `draft-${shown.id}`
+      if (seg.draft !== undefined) shown.id = `draft-${shown.id}`
       setLog((l) => [...l, shown])
       const patch = (p: Partial<LogEntry>) => setLog((l) => l.map((e) => (e.id === shown.id ? { ...e, ...p, id: e.id.replace('draft-', '') } : e)))
 
       if (later) {
         // Fill after the interview: fix the words now, fill the form once at Finish.
-        if (seg.draft && seg.audio) {
+        if (seg.draft !== undefined && seg.audio) {
           const job = api.stt(seg.audio).then(
             (t) => patch({ text: t.text, language: t.language ?? seg.language }),
             () => patch({}),
@@ -201,7 +201,7 @@ export function Interview({
       setBusy((b) => b + 1)
       try {
         // Realtime drafts aren't sent as text: the server transcribes the clip (right language and script).
-        const input = seg.draft ? { audio: seg.audio } : { audio: seg.audio, transcript: seg.transcript }
+        const input = seg.draft !== undefined ? { audio: seg.audio } : { audio: seg.audio, transcript: seg.transcript }
         const r = await api.turn(sessionRef.current, { ...input, askedQuestionId, speaker: fromApp ? 'respondent' : undefined })
         setSession(r.session)
         if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
@@ -447,7 +447,7 @@ export function Interview({
     if (queue.current.length) {
       const parts = queue.current.splice(0)
       setRecorded(0)
-      if (parts.every((p) => p.transcript || p.draft)) {
+      if (parts.every((p) => p.transcript || p.draft !== undefined)) {
         // Fill after the interview: the whole conversation goes to the model once, as text.
         setFilling({ done: 0, total: 1 })
         const transcript = logRef.current
