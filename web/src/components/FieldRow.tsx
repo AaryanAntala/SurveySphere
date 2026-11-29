@@ -107,39 +107,48 @@ export function FieldRow({
       {editing && (
         <form
           className="edit-row"
+          data-kind={q.type === 'choice' || q.type === 'yes_no' || q.type === 'multi_choice' ? 'chips' : 'text'}
           onSubmit={(e) => {
             e.preventDefault()
             save()
           }}
+          onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
         >
-          {q.type === 'choice' ? (
-            <select className="input" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus>
-              <option value="">Choose…</option>
-              {q.choices!.map((c) => (
-                <option key={c.code} value={c.code}>{tr(c.label, lang)}</option>
-              ))}
-            </select>
-          ) : q.type === 'multi_choice' ? (
-            <fieldset className="checks">
-              <legend className="sr-only">{label}</legend>
-              {q.choices!.map((c) => (
-                <label key={c.code}>
-                  <input
-                    type="checkbox"
-                    className="checkbox"
-                    checked={picked.includes(c.code)}
-                    onChange={(e) => setPicked((p) => (e.target.checked ? [...p, c.code] : p.filter((x) => x !== c.code)))}
-                  />
+          {q.type === 'choice' || q.type === 'yes_no' ? (
+            // One tap saves.
+            <div className="pick" role="radiogroup" aria-label={label}>
+              {(q.type === 'yes_no' ? [{ code: 'yes', label: { en: 'Yes', hi: 'हाँ' } }, { code: 'no', label: { en: 'No', hi: 'नहीं' } }] : q.choices!).map((c, i) => (
+                <button
+                  key={c.code}
+                  type="button"
+                  role="radio"
+                  aria-checked={draft === c.code}
+                  autoFocus={i === 0}
+                  onClick={() => {
+                    if (q.type === 'yes_no') onEdit(c.code === 'yes')
+                    else onEdit(c.code, c.code)
+                    setEditing(false)
+                  }}
+                >
                   {tr(c.label, lang)}
-                </label>
+                </button>
               ))}
-            </fieldset>
-          ) : q.type === 'yes_no' ? (
-            <select className="input" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus>
-              <option value="">Choose…</option>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
-            </select>
+            </div>
+          ) : q.type === 'multi_choice' ? (
+            <div className="pick" role="group" aria-label={label}>
+              {q.choices!.map((c, i) => (
+                <button
+                  key={c.code}
+                  type="button"
+                  aria-pressed={picked.includes(c.code)}
+                  autoFocus={i === 0}
+                  onClick={() => setPicked((p) => (p.includes(c.code) ? p.filter((x) => x !== c.code) : [...p, c.code]))}
+                >
+                  {picked.includes(c.code) && <Icon name="check" size={14} />}
+                  {tr(c.label, lang)}
+                </button>
+              ))}
+            </div>
           ) : q.type === 'long_text' || q.type === 'audio' ? (
             <textarea className="input" rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Type the answer" autoFocus />
           ) : (
@@ -153,7 +162,16 @@ export function FieldRow({
               autoFocus
             />
           )}
-          <button className="btn btn-primary" type="submit">Save</button>
+          {q.type !== 'choice' && q.type !== 'yes_no' && (
+            <div className="edit-actions">
+              <button className="btn btn-quiet btn-sm" type="button" onClick={() => setEditing(false)}>
+                Cancel
+              </button>
+              <button className="btn btn-primary btn-sm" type="submit">
+                Save
+              </button>
+            </div>
+          )}
         </form>
       )}
     </li>
