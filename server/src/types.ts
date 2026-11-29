@@ -37,7 +37,7 @@ export type Survey = Form // the sample/demo survey is just a form
 
 export type User = { id: string; username: string; createdAt: string }
 
-export type AnswerValue = string | number | boolean | string[]
+export type AnswerValue = string | number | boolean | string[] // string[]: multi_choice codes (docs/V2.md §1)
 
 export type Answer = {
   questionId: string
@@ -109,11 +109,14 @@ export type ExtractUpdate = {
   code?: string
   evidence: string
   confidence: number
-  translation?: string // free text / audio said in another language than the form's (docs/V2.md §4)
+  translation?: string // free text / audio said in another language: the value in the form language
 }
 
+// Who said what in one turn (docs/V2.md §4); translation is into the form language.
+export type Utterance = { speaker: 'interviewer' | 'respondent'; text: string; translation?: string }
+
 export type ExtractResult = {
-  utterances?: { speaker: 'interviewer' | 'respondent'; text: string; translation?: string }[] // v2 extractors
+  utterances?: Utterance[]
   updates: ExtractUpdate[]
   command: Command | null
   unrelated: boolean

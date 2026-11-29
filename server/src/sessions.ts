@@ -314,7 +314,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         language: session.language,
         formLanguage: survey.language,
         utterances: stt?.utterances,
-        recentLog: (session.log ?? []).slice(-2),
+        context: (session.log ?? []).slice(-2),
       }
       const result: (ExtractResult & { provider: string | null }) | null = quick
         ? { updates: [], command: quick, unrelated: false, provider: 'commands' }
