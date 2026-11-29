@@ -50,6 +50,7 @@ export type Answer = {
   source: 'voice' | 'manual'
   translation?: string // free text / audio: the value in the form language (docs/V2.md §2)
   language?: string // spoken language of the evidence
+  fromTranscript?: boolean // filled after the interview from the whole transcript (the live pass missed it)
 }
 
 // One line of the conversation (docs/V2.md §2).
@@ -88,6 +89,7 @@ export type Session = {
   log?: LogEntry[] // v2 conversation log; absent on v1 sessions
   languagePicked?: boolean // false = the interviewer didn't pick one, so speech-to-text detects it
   speakerRoles?: Record<string, LogEntry['speaker']> // Scribe speaker id → role, kept for the whole session
+  recordings?: import('./transcript.js').Recording[] // whole-interview recordings and their transcripts
 }
 
 export type Command = 'next' | 'finish' | 'confirm' | 'undo'

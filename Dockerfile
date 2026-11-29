@@ -16,6 +16,8 @@ RUN npm run build && npm prune --omit=dev
 
 # Runtime: one container serves the UI and /api on port 3000
 FROM node:24-slim
+# ffmpeg cuts each speaker's turn out of the interview recording for the after-interview transcript.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production PORT=3000 DATA_DIR=/data
 WORKDIR /app
 COPY --from=server /app/server/dist ./server/dist
