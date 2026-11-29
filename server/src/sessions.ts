@@ -354,6 +354,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         filled: applied,
         // A bare command ("agla sawaal", "बस, खत्म करो", "haan" on review) is always the interviewer.
         speaker: quick || readOut ? 'interviewer' : input.speaker,
+        latinIsEnglish: stt?.provider === 'sarvam',
       })
       session.log = [...(session.log ?? []), ...entries]
 

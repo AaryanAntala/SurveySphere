@@ -101,7 +101,9 @@ Rules:
   - yes_no: "true" or "false" (haan/ji/hai → true, nahi/na → false).
   - choice: the choice code only (for example "farming"), matched by meaning or alias.
   - multi_choice: every code that applies, comma-separated ("lpg,wood").
-  - date: "YYYY-MM-DD", only when the day is clear.
+  - date: "YYYY-MM-DD". Work relative dates out from today's date (given below): "yesterday", "kal" about the
+    past, "last Monday", "two weeks ago", "do mahine pehle". A vague time ("last March", "a few months ago")
+    gets an approximate date (1st of that month) with confidence 0.5, so the interviewer checks it.
   - text, long_text, audio: the respondent's own words as said, in the original language and script.
     Put the meaning in the form language in "translation" when the spoken language differs, else "".
   Choices, numbers, dates and yes/no are language-neutral, so they never need a translation.
@@ -123,6 +125,7 @@ function userPrompt(input: ExtractInput): string {
   const current = Object.fromEntries(Object.values(input.answers).map((a) => [a.questionId, a.value]))
   const lines = (xs: { speaker: string; text: string }[]) => xs.map((x) => `${x.speaker}: ${x.text}`).join('\n')
   return [
+    `Today's date: ${todayIST()}`,
     `Form language: ${languageName(input.formLanguage ?? 'en')} (code ${input.formLanguage ?? 'en'})`,
     `Spoken language hint: ${languageName(input.language)} (the respondent may switch languages: trust the transcript)`,
     ...(input.context?.length ? [`Just before this turn:\n${lines(input.context)}`] : []),
@@ -132,6 +135,9 @@ function userPrompt(input: ExtractInput): string {
     ...(input.utterances?.length ? [`Speech-to-text speaker turns (hint):\n${lines(input.utterances)}`] : []),
   ].join('\n')
 }
+
+// Today in India (surveys happen there): the model needs it for "yesterday" and "two weeks ago".
+const todayIST = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10)
 
 // Parses and tidies a provider's JSON. Anything malformed becomes "no updates", never a crash.
 export function parseExtraction(raw: unknown): ExtractResult {
