@@ -119,11 +119,15 @@ export function verifyUpdates(survey: Survey, transcript: string, updates: Extra
     if (!q || typeof u.evidence !== 'string') continue
     const evidence = u.evidence.trim()
     if (!evidence || !said.includes(norm(evidence))) continue
-    const v = coerce(q, u.value, u.code)
+    // Free text keeps the respondent's own words. If the model paraphrased or translated them into the
+    // value, store the quoted words instead and keep its version as the translation.
+    const freeText = ['text', 'long_text', 'audio'].includes(q.type)
+    const paraphrased = freeText && typeof u.value === 'string' && !said.includes(norm(u.value))
+    const v = coerce(q, paraphrased ? evidence : u.value, u.code)
     if (!v) continue
     const confidence = Math.min(1, Math.max(0, Number(u.confidence) || 0))
-    const translation =
-      typeof u.translation === 'string' && u.translation.trim() && ['text', 'long_text', 'audio'].includes(q.type) ? u.translation.trim().slice(0, 5000) : undefined
+    const given = typeof u.translation === 'string' && u.translation.trim() ? u.translation.trim() : paraphrased ? String(u.value).trim() : ''
+    const translation = freeText && given ? given.slice(0, 5000) : undefined
     out.push({ questionId: q.id, ...v, evidence, confidence, ...(translation ? { translation } : {}) })
   }
   return out
@@ -216,7 +220,9 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
     },
 
     get(id: string, viewerId?: string): Session {
-      return load(id, viewerId).session
+      const { session, survey } = load(id, viewerId)
+      const respondent = respondentName(session, survey.questions)
+      return respondent ? { ...session, respondent } : session
     },
 
     // Flip a wrongly labelled log line (docs/V2.md §2). Re-runs nothing: answers stay as they are.
@@ -343,6 +349,12 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
 
       // Conversation log (docs/V2.md §2): who said what, in their words, and which fields it filled.
       const applied = updates.filter((u) => session.answers[u.questionId] === u)
+      // No respondent name typed at the start: take it from the answer to the form's name question.
+      if (!session.respondent?.trim()) {
+        const named = applied.find((u) => typeof u.value === 'string' && isNameQuestion(survey.questions.find((q) => q.id === u.questionId)))
+        if (named) session.respondent = String(named.value).slice(0, 80)
+      }
+
       const entries = buildLog({
         session,
         survey,
@@ -354,7 +366,6 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         filled: applied,
         // A bare command ("agla sawaal", "बस, खत्म करो", "haan" on review) is always the interviewer.
         speaker: quick || readOut ? 'interviewer' : input.speaker,
-        latinIsEnglish: stt?.provider === 'sarvam',
       })
       session.log = [...(session.log ?? []), ...entries]
 
@@ -390,4 +401,18 @@ export function readsQuestion(transcript: string, survey: Survey): boolean {
       return l.filter((w) => have.has(w)).length / l.length >= 0.75
     }),
   )
+}
+
+const NAME = /\bname\b|\bnaam\b|नाम|பெயர்|పేరు|ਨਾਮ|নাম|નામ|ಹೆಸರು|പേര്|ନାମ/i
+/** The question that asks the respondent's own name (sample: respondent_name; built forms: by label). */
+function isNameQuestion(q: { id: string; type: string; label?: Record<string, string> } | undefined): boolean {
+  if (!q || (q.type !== 'text' && q.type !== 'long_text')) return false
+  return q.id === 'respondent_name' || Object.values(q.label ?? {}).some((l) => NAME.test(String(l)) && !/village|गाँव|gaon|father|पिता|husband|पति/i.test(String(l)))
+}
+
+/** Who was interviewed: the name typed at the start, else the answer to the form's name question. */
+export function respondentName(s: Session, questions: { id: string; type: string; label?: Record<string, string> }[]): string | undefined {
+  if (s.respondent?.trim()) return s.respondent
+  const q = questions.find((q) => isNameQuestion(q) && typeof s.answers[q.id]?.value === 'string')
+  return q ? String(s.answers[q.id].value).slice(0, 80) : undefined
 }

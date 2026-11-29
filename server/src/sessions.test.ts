@@ -142,3 +142,16 @@ test('reading a form question out is the interviewer and skips extraction', asyn
   assert.equal(readsQuestion('Six people live in our house', survey), false)
   assert.equal(readsQuestion('हमारे घर में छह लोग रहते हैं', survey), false)
 })
+
+test("the respondent's name comes from the conversation when none was typed", async () => {
+  const { body: s } = await json('POST', '/sessions', { surveyId: 'health_household_v1', language: 'hi', consent: true })
+  const named: Extractor = async () => ({ updates: [{ questionId: 'respondent_name', value: 'Sunita Devi', evidence: 'Sunita Devi', confidence: 0.9 }], command: null, unrelated: false, provider: 'fake' })
+  const app = createApp({ store, extract: named }).listen(0)
+  try {
+    const url = `http://localhost:${(app.address() as { port: number }).port}/api`
+    const r = await (await fetch(`${url}/sessions/${s.id}/turns`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transcript: 'mera naam Sunita Devi hai' }) })).json()
+    assert.equal(r.session.respondent, 'Sunita Devi')
+  } finally {
+    app.close()
+  }
+})
