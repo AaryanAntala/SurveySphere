@@ -1,0 +1,27 @@
+# Render blueprint: New → Blueprint → pick this repo. Fill the secret values when Render asks.
+# Same Docker image as `docker compose up`. HTTPS is automatic (the mic needs it on phones).
+services:
+  - type: web
+    name: survey-bol
+    runtime: docker
+    plan: starter # doesn't sleep, so judges never hit a cold start
+    healthCheckPath: /api/health
+    envVars:
+      - key: GROQ_API_KEY # extraction, first choice
+        sync: false
+      - key: GEMINI_API_KEY # extraction fallback + speech-to-text fallback
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: ELEVENLABS_API_KEY # speech-to-text + spoken prompts
+        sync: false
+      - key: LOCAL_STT_URL # team GPU Whisper tunnel (optional; leave empty if the PC is off)
+        sync: false
+      - key: STT_TOKEN # shared secret for that tunnel
+        sync: false
+      - key: DATA_DIR
+        value: /data
+    disk:
+      name: survey-bol-data
+      mountPath: /data
+      sizeGB: 1

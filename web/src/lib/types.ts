@@ -54,5 +54,5 @@ export type TurnResult = {
   command?: 'next' | 'finish' | 'confirm' | 'undo' | null
   session: Session
 }
-export type Provider = { name: string; ready: boolean }
+export type Provider = { name: string; ready: boolean; reason?: 'no-key' | 'unreachable' }
 export type Health = { ok: boolean; providers: Record<'stt' | 'llm' | 'tts', Provider[]> }
