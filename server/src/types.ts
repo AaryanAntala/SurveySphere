@@ -23,6 +23,8 @@ export type Survey = {
   consistency: { id: string; when: string; message: Bilingual }[]
 }
 
+export type User = { id: string; username: string; createdAt: string }
+
 export type AnswerValue = string | number | boolean
 
 export type Answer = {

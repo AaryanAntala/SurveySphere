@@ -2,6 +2,8 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
+import { loadUser, mountAuth } from './auth.js'
+import { sampleCopy, SAMPLE_FORM_ID } from './forms.js'
 import { providerStatus, refreshGpuStatus } from './providers.js'
 import { createSessions, type TurnInput } from './sessions.js'
 import { createStore, type Store } from './store/db.js'
@@ -65,6 +67,13 @@ export function createApp(opts: AppOptions = {}) {
   const surveys = loadSurveys()
   const store = opts.store ?? createStore()
   const sessions = createSessions({ store, surveys, extract: opts.extract, transcribe: opts.transcribe })
+
+  // Accounts (docs/V2.md §2). loadUser never rejects; routes that need a login add requireUser.
+  app.use(loadUser(store))
+  mountAuth(app, store, wrap, (user) => {
+    const sample = surveys[SAMPLE_FORM_ID]
+    if (sample) store.createForm(sampleCopy(sample, user.id))
+  })
 
   app.get(
     '/api/health',
