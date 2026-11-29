@@ -13,6 +13,8 @@ services:
   gpu-stt:
     build: ./gpu-stt
     profiles: ["gpu"]
+    environment:
+      STT_TOKEN: ${STT_TOKEN:-}   # shared secret; empty = no check (see gpu-stt/app.py)
     ports:
       - "8000:8000"
     volumes:

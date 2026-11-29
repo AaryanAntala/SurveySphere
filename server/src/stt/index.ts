@@ -25,7 +25,9 @@ export const providers: Stt[] = [
       fd.append('audio', blob(audio, mime), `turn.${ext(mime)}`)
       fd.append('language', base(lang))
       const url = `${process.env.LOCAL_STT_URL!.replace(/\/$/, '')}/transcribe`
-      return (await okJson('local-gpu', await fetch(url, { method: 'POST', body: fd, signal }))).text ?? ''
+      const token = process.env.STT_TOKEN?.trim() // shared secret for the team GPU tunnel; unset = no header
+      const headers = token ? { 'X-STT-Token': token } : undefined
+      return (await okJson('local-gpu', await fetch(url, { method: 'POST', body: fd, headers, signal }))).text ?? ''
     },
   },
   {

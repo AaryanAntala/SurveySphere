@@ -48,3 +48,25 @@ test('the team GPU is tried before any cloud provider', async () => {
   const { providers } = await import('./index.js')
   assert.deepEqual(providers.map((p) => p.name), ['local-gpu', 'elevenlabs', 'sarvam', 'groq-whisper', 'gemini'])
 })
+
+test('the team GPU gets X-STT-Token only when STT_TOKEN is set', async () => {
+  const { providers } = await import('./index.js')
+  const gpu = providers.find((p) => p.name === 'local-gpu')!
+  const realFetch = globalThis.fetch
+  const seen: (string | null)[] = []
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    seen.push(new Headers(init?.headers).get('x-stt-token'))
+    return new Response(JSON.stringify({ text: 'ok' }), { status: 200 })
+  }) as typeof fetch
+  process.env.LOCAL_STT_URL = 'http://gpu.test'
+  try {
+    process.env.STT_TOKEN = 's3cret'
+    await gpu.run(Buffer.from('x'), 'audio/webm', 'hi', new AbortController().signal)
+    delete process.env.STT_TOKEN
+    await gpu.run(Buffer.from('x'), 'audio/webm', 'hi', new AbortController().signal)
+  } finally {
+    globalThis.fetch = realFetch
+    delete process.env.LOCAL_STT_URL
+  }
+  assert.deepEqual(seen, ['s3cret', null])
+})
