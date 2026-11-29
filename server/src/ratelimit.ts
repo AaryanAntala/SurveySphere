@@ -36,7 +36,9 @@ export function rateLimit(name: string, { perIp, global, windowMs = 60_000 }: Li
 // Env-tunable so a big demo or eval run can raise them without a code change.
 const n = (k: string, d: number) => Number(process.env[k]) || d
 export const limits = {
-  turns: () => rateLimit('turns', { perIp: n('RATE_TURNS_PER_IP', 60), global: n('RATE_TURNS_GLOBAL', 600) }),
+  // Turns: 240/min per IP so "fill after the interview" can push a whole recording at Finish (#81) without hitting
+  // the limit; the global cap still guards the paid keys.
+  turns: () => rateLimit('turns', { perIp: n('RATE_TURNS_PER_IP', 240), global: n('RATE_TURNS_GLOBAL', 1200) }),
   tts: () => rateLimit('tts', { perIp: n('RATE_TTS_PER_IP', 60), global: n('RATE_TTS_GLOBAL', 600) }),
   sessions: () => rateLimit('sessions', { perIp: n('RATE_SESSIONS_PER_IP', 30), global: n('RATE_SESSIONS_GLOBAL', 300) }),
 }
