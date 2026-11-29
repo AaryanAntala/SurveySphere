@@ -413,7 +413,7 @@ a {
   transition: border-color var(--dur-ui) ease;
 }
 .ed-title:focus {
-  border-bottom-color: var(--ink);
+  border-bottom-color: var(--ink);  box-shadow: 0 1px 0 var(--ink); /* solid 2.5px underline */
 }
 .ed-lang {
   display: flex;
@@ -514,7 +514,7 @@ a {
   width: 100%;
 }
 .ed-q-label:focus {
-  border-bottom-color: var(--ink);
+  border-bottom-color: var(--ink);  box-shadow: 0 1px 0 var(--ink); /* solid 2.5px underline */
 }
 .ed-type {
   position: relative;
@@ -549,7 +549,7 @@ a {
   outline: none;
 }
 .ed-q-help:focus {
-  box-shadow: inset 0 -1.5px 0 var(--line);
+  box-shadow: inset 0 -2px 0 var(--ink);
 }
 .ed-opts {
   list-style: none;
@@ -574,7 +574,7 @@ a {
   outline: none;
 }
 .ed-opts input:focus {
-  border-bottom-color: var(--ink);
+  border-bottom-color: var(--ink);  box-shadow: 0 1px 0 var(--ink); /* solid 2.5px underline */
 }
 .opt-dot,
 .opt-box {
@@ -667,7 +667,8 @@ a {
   transform: translateX(16px);
 }
 .switch input:focus-visible + span {
-  box-shadow: var(--focus);
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .ed-add {
   align-self: flex-start;
@@ -748,13 +749,6 @@ a {
   .ed-note {
     padding-left: 0;
   }
-}
-.ed-title:focus-visible,
-.ed-q-label:focus-visible,
-.ed-q-help:focus-visible,
-.ed-opts input:focus-visible {
-  box-shadow: none;
-  outline: none;
 }
 
 /* ---------- Interview v2 ---------- */
@@ -1019,4 +1013,28 @@ a {
 }
 .finish-actions .btn {
   flex: 1;
+}
+
+/* Focus on fields without their own edge, and on black surfaces */
+.ed-type select:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.input-bare:focus {
+  box-shadow: none;
+}
+.panel-row:focus-within:has(.input-bare:focus) {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.listenbar :focus-visible,
+.btn-primary:focus-visible,
+.iv-log .bubble[data-speaker='interviewer'] :focus-visible {
+  outline-color: var(--ink);
+}
+.listenbar :focus-visible,
+.iv-log .bubble[data-speaker='interviewer'] :focus-visible {
+  outline-color: var(--bg);
+  outline-offset: 1px;
+}
+.search:focus-within {
+  box-shadow: inset 0 0 0 2px var(--ink);
 }

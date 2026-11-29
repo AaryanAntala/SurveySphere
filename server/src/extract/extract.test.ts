@@ -28,11 +28,12 @@ test('system prompt carries the questionnaire and the evidence rule', () => {
 
 test('parse tolerates junk and maps "none" to no command', () => {
   assert.deepEqual(parseExtraction('{"updates":[{"questionId":"respondent_age","value":"34","evidence":"34","confidence":0.9}],"command":"none","unrelated":false}'), {
+    utterances: [],
     updates: [{ questionId: 'respondent_age', value: '34', evidence: '34', confidence: 0.9 }],
     command: null,
     unrelated: false,
   })
-  assert.deepEqual(parseExtraction({ updates: [null, { questionId: 3 }], command: 'rm -rf' }), { updates: [], command: null, unrelated: false })
+  assert.deepEqual(parseExtraction({ updates: [null, { questionId: 3 }], command: 'rm -rf' }), { utterances: [], updates: [], command: null, unrelated: false })
   assert.throws(() => parseExtraction('not json'))
 })
 
@@ -70,4 +71,27 @@ test('no keys: no network, ends at the rule extractor or an empty result', async
   assert.ok(r)
   assert.ok(r.provider === 'rules' || r.provider === null)
   assert.ok(Array.isArray(r.updates))
+})
+
+test('v2 output: speakers, translations, multi_choice codes', async () => {
+  const raw = {
+    utterances: [
+      { speaker: 'interviewer', text: 'खाना किस पर बनता है?', translation: 'What do you cook on?' },
+      { speaker: 'respondent', text: 'गैस और लकड़ी दोनों', translation: '' },
+      { speaker: 'robot', text: 'x', translation: '' },
+    ],
+    updates: [{ questionId: 'fuel', value: 'lpg, wood', evidence: 'गैस और लकड़ी', confidence: 0.9, translation: 'gas and wood' }],
+    command: 'none',
+    unrelated: false,
+  }
+  const form = { ...survey, questions: [{ id: 'fuel', type: 'multi_choice', label: { hi: 'ईंधन' }, required: false, choices: [] }] } as any
+  const r = await extractWith([llm('fake', true, async () => parseExtraction(raw))], { ...input, survey: form })
+  assert.deepEqual(r.utterances, [
+    { speaker: 'interviewer', text: 'खाना किस पर बनता है?', translation: 'What do you cook on?' },
+    { speaker: 'respondent', text: 'गैस और लकड़ी दोनों' },
+  ])
+  assert.deepEqual(r.updates, [{ questionId: 'fuel', value: ['lpg', 'wood'], evidence: 'गैस और लकड़ी', confidence: 0.9 }])
+  const schema = extractionSchema(form)
+  assert.deepEqual(schema.required, ['utterances', 'updates', 'command', 'unrelated'])
+  assert.ok(systemPrompt(form).includes('fuel (multi_choice): ईंधन'))
 })

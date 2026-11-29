@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { currentUser, loadUser, mountAuth, requireUser } from './auth.js'
-import { mountForms } from './forms-api.js'
+import { mountForms, ownedForm } from './forms-api.js'
 import { sampleCopy, SAMPLE_FORM_ID } from './forms.js'
 import { providerStatus, refreshGpuStatus } from './providers.js'
 import { createSessions, type TurnInput } from './sessions.js'
@@ -11,7 +11,8 @@ import { createStore, type Store } from './store/db.js'
 import { demoScript, loadSurveys } from './surveys.js'
 import { speak } from './tts.js'
 import { toCsv } from './export.js'
-import { limits } from './ratelimit.js'
+import { limits, rateLimit } from './ratelimit.js'
+import { draftForm, translateForm, type AnyForm } from './extract/forms-ai.js'
 import { ApiError } from './types.js'
 import type { Extractor } from './extract/index.js'
 import type { transcribe } from './stt/index.js'
@@ -100,6 +101,38 @@ export function createApp(opts: AppOptions = {}) {
     res.json(d)
   })
 
+  // V2 §2: translate a form for read-aloud, and draft a form from a description. Both spend LLM quota.
+  // Drafting needs a login. Translating works on the user's own forms, and on the public sample for the demo.
+  const aiLimit = rateLimit('forms-ai', { perIp: 20, global: 200 })
+  const language = (v: unknown) => {
+    const l = typeof v === 'string' ? v.trim() : ''
+    if (!/^[a-z]{2,3}(-[a-zA-Z]{2,4})?$/.test(l)) throw new ApiError(400, 'bad_language', 'language must be a code like "hi" or "ta"')
+    return l
+  }
+  app.post(
+    '/api/forms/draft',
+    requireUser,
+    aiLimit,
+    wrap(async (req, res) => {
+      const description = typeof req.body?.description === 'string' ? req.body.description.trim() : ''
+      if (!description) throw new ApiError(400, 'bad_request', 'description is required')
+      const draft = await draftForm(description, language(req.body?.language))
+      if (!draft) throw new ApiError(503, 'llm_unavailable', 'No AI provider is set up or answering, so a draft is not available')
+      res.json(draft)
+    }),
+  )
+  app.post(
+    '/api/forms/:id/translate',
+    aiLimit,
+    wrap(async (req, res) => {
+      const id = String(req.params.id)
+      const user = currentUser(res)
+      const form = surveys[id] ?? (user ? ownedForm(store, id, user.id) : null)
+      if (!form) throw new ApiError(401, 'auth_required', 'Log in to use this form')
+      res.json(await translateForm(form as unknown as AnyForm, language(req.body?.language)))
+    }),
+  )
+
   const turnLimit = limits.turns()
   const ttsLimit = limits.tts()
   const sessionLimit = limits.sessions()
@@ -115,6 +148,10 @@ export function createApp(opts: AppOptions = {}) {
   )
   app.patch('/api/sessions/:id/answers/:questionId', (req, res) =>
     res.json(sessions.setAnswer(req.params.id, req.params.questionId, req.body?.value, viewer(res))),
+  )
+  // Fix a wrong speaker label on a log line (docs/V2.md §2). Re-runs nothing.
+  app.patch('/api/sessions/:id/log/:entryId', (req, res) =>
+    res.json(sessions.setSpeaker(req.params.id as string, req.params.entryId as string, req.body?.speaker, viewer(res))),
   )
   app.post('/api/sessions/:id/confirm', (req, res) => res.json(sessions.confirm(req.params.id, viewer(res))))
   // Withdraw consent: removes the interview, its answers and every audio clip. 204, or 404 if unknown.

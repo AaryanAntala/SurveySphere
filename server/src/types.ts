@@ -37,7 +37,7 @@ export type Survey = Form // the sample/demo survey is just a form
 
 export type User = { id: string; username: string; createdAt: string }
 
-export type AnswerValue = string | number | boolean | string[]
+export type AnswerValue = string | number | boolean | string[] // string[]: multi_choice codes (docs/V2.md §1)
 
 export type Answer = {
   questionId: string
@@ -85,7 +85,9 @@ export type Session = {
   prompts: Prompt[]
   turns: number
   createdAt: string
-  log?: LogEntry[] // v2 conversation log (#60); absent on v1 sessions
+  log?: LogEntry[] // v2 conversation log; absent on v1 sessions
+  languagePicked?: boolean // false = the interviewer didn't pick one, so speech-to-text detects it
+  speakerRoles?: Record<string, LogEntry['speaker']> // Scribe speaker id → role, kept for the whole session
 }
 
 export type Command = 'next' | 'finish' | 'confirm' | 'undo'
@@ -96,6 +98,7 @@ export type TurnResult = {
   llmProvider: string | null
   updates: Answer[]
   command?: Command | null
+  log?: LogEntry[] // entries added by this turn (docs/V2.md §2)
   session: Session
 }
 
@@ -106,9 +109,14 @@ export type ExtractUpdate = {
   code?: string
   evidence: string
   confidence: number
+  translation?: string // free text / audio said in another language: the value in the form language
 }
 
+// Who said what in one turn (docs/V2.md §4); translation is into the form language.
+export type Utterance = { speaker: 'interviewer' | 'respondent'; text: string; translation?: string }
+
 export type ExtractResult = {
+  utterances?: Utterance[]
   updates: ExtractUpdate[]
   command: Command | null
   unrelated: boolean
