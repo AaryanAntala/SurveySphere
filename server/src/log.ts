@@ -30,6 +30,7 @@ export function guessSpeaker(text: string, form: Form): Role {
 }
 
 type Args = {
+  latinIsEnglish?: boolean
   session: Session
   survey: Form
   transcript: string
@@ -41,7 +42,11 @@ type Args = {
   speaker?: Role // known for sure (e.g. a voice command): overrides the guess for a one-line turn
 }
 
-export function buildLog({ session, survey, transcript, utterances, sttUtterances, language, clipId, filled, speaker }: Args): LogEntry[] {
+// Sarvam's codemix writes every Indian language in its own script, so a line in Latin letters is English.
+// (Typed or browser transcripts can be romanised Hindi, so this only applies after Sarvam.)
+const LATIN = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]+$/u
+
+export function buildLog({ session, survey, transcript, utterances, sttUtterances, language, clipId, filled, speaker, latinIsEnglish }: Args): LogEntry[] {
   const at = new Date().toISOString()
   let lines: { speaker: Role; text: string; translation?: string }[]
 
@@ -88,7 +93,7 @@ export function buildLog({ session, survey, transcript, utterances, sttUtterance
     speaker: l.speaker,
     text: l.text,
     ...(l.translation ? { translation: l.translation } : {}),
-    ...(language ? { language } : {}),
+    ...(language ? { language: latinIsEnglish && language !== 'en' && LATIN.test(l.text) ? 'en' : language } : {}),
     ...(clipId ? { clipId } : {}),
     filled: [],
   }))
