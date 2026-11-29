@@ -19,13 +19,13 @@ No API key is needed: without keys the app uses its built-in rule extractor and 
 
 ## What you can do
 
-1. **Build a form** like Google Forms: short and long text, whole numbers and decimals, single and multiple choice, yes/no, dates, and voice-note questions. Or describe the survey in a sentence and get an AI draft to edit.
-2. **Run an interview:** pick the language (or let it be detected), enter interviewer and respondent, tick consent, tap the mic once, and talk.
+1. **Build a form** like Google Forms: type a question in one bar and the answer type is guessed from the wording (how many → number, do you… → yes/no, when → date). Short and long text, whole numbers and decimals, single and multiple choice, yes/no, dates and voice-note questions. Or describe the survey in a sentence and get an AI draft to edit.
+2. **Run an interview:** pick the language (or let it be detected), enter interviewer and respondent, tick consent, and choose **who asks** (you, or **the app reads each question aloud** in the respondent's language and listens) and **when it fills** (live, or **after the interview** from the recording). Then tap the mic once and talk.
    - A **conversation log** shows who said what (Interviewer / Respondent), in their own words and script, with ▶ to replay each part. A wrongly labelled line flips with one tap.
    - The form fills in beside it. Each value quotes the words it came from.
    - **No interruptions while recording.** When the interviewer taps Finish, a "Before you finish" screen reads out what's missing or contradictory: **Continue interview** or **Finish anyway**.
    - Any question can be read aloud in the respondent's language.
-3. **See the responses:** the dashboard lists your forms with response counts. Each response shows its answers, the conversation and the clips.
+3. **See the responses:** the dashboard shows interviews per day, completion, languages spoken and interviewers, plus every form with its response count. Each response shows its answers, the conversation and the clips.
 4. **Download everything:** a CSV (one row per interview: the value in the form's language, the exact words, a clip link per question), or a ZIP with the CSV, every conversation and every audio clip.
 
 ## What runs where
