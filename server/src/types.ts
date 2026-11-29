@@ -113,7 +113,7 @@ export type ExtractUpdate = {
 }
 
 // Who said what in one turn (docs/V2.md §4); translation is into the form language.
-export type Utterance = { speaker: 'interviewer' | 'respondent'; text: string; translation?: string }
+export type Utterance = { speaker: 'interviewer' | 'respondent'; text: string; translation?: string; language?: string }
 
 export type ExtractResult = {
   utterances?: Utterance[]

@@ -38,11 +38,12 @@ export function extractionSchema(survey: Survey) {
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['speaker', 'text', 'translation'],
+          required: ['speaker', 'text', 'translation', 'language'],
           properties: {
             speaker: { type: 'string', enum: ['interviewer', 'respondent'] },
             text: { type: 'string' },
             translation: { type: 'string' },
+            language: { type: 'string' },
           },
         },
       },
@@ -69,12 +70,16 @@ export function extractionSchema(survey: Survey) {
 
 // Stable across turns (good for caching): rules + the questionnaire.
 // Every language a label has, "Name / नाम". Takes the v1 sample shape and v2 label maps.
-const labelText = (t: unknown) => (typeof t === 'string' ? t : Object.values((t ?? {}) as Record<string, string>).filter(Boolean).join(' / '))
-const choiceText = (c: any) => labelText(c.label ?? { en: c.en, hi: c.hi })
+// One label per question, in the form's language. Showing every language misled the model when an edited
+// question kept a stale translation ("what do you do every day" next to its old Hindi "main source of income").
+const labelIn = (t: unknown, lang: string) =>
+  typeof t === 'string' ? t : ((t as Record<string, string>)?.[lang] ?? Object.values((t ?? {}) as Record<string, string>).find(Boolean) ?? '')
 
 export function systemPrompt(survey: Survey): string {
+  const lang = (survey as any).language ?? 'en'
+  const choiceText = (c: any) => labelIn(c.label ?? { en: c.en, hi: c.hi }, lang)
   const questions = survey.questions.map((q: any) => {
-    const parts = [`- ${q.id} (${q.type}${q.required ? ', required' : ''}): ${labelText(q.label)}`]
+    const parts = [`- ${q.id} (${q.type}${q.required ? ', required' : ''}): ${labelIn(q.label, lang)}`]
     if ((q.type === 'int' || q.type === 'number') && (q.min !== undefined || q.max !== undefined)) parts.push(`  range ${q.min ?? ''}..${q.max ?? ''}`)
     if (q.choices) parts.push(`  choices (answer with the code): ${q.choices.map((c: any) => `${c.code} = ${choiceText(c)}${c.aliases?.length ? ` [${c.aliases.join(', ')}]` : ''}`).join('; ')}`)
     if (q.showIf) parts.push(`  only asked when: ${q.showIf}`)
@@ -85,9 +90,11 @@ The turn is a transcript that may contain both the interviewer (asking) and the 
 in Hindi, English, Hinglish or another Indian language, in any script. Speech-to-text may have small errors.
 
 Rules:
+- Question ids are only keys: decide what a question asks from its label, never from its id.
 - utterances: split the transcript into who said what, in order. Questions and instructions are the interviewer;
   answers are the respondent. Speaker ids from speech-to-text ("speaker_0") are a hint: keep them consistent.
   "text" is the exact words. "translation" is the text in the form language when it was said in another language, else "".
+  "language" is the ISO 639-1 code of the language actually spoken in that utterance (romanised Hindi is "hi").
   Utterances and translations cover ONLY the transcript of this turn: never repeat or translate the
   "Just before this turn" lines, they are context.
 - Fill fields only from what the RESPONDENT states. Never fill a field from the interviewer's question alone,
@@ -161,6 +168,7 @@ export function parseExtraction(raw: unknown): ExtractResult {
           speaker: x.speaker,
           text: x.text.trim(),
           ...(typeof x.translation === 'string' && x.translation.trim() ? { translation: x.translation.trim() } : {}),
+          ...(typeof x.language === 'string' && /^[a-z]{2,3}$/.test(x.language.trim()) ? { language: x.language.trim() } : {}),
         }))
     : []
   const command: Command | null = COMMANDS.includes(o?.command) ? o.command : null
