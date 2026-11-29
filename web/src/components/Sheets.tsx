@@ -3,7 +3,7 @@ import { LANGUAGES } from '../lib/languages'
 import type { Health } from '../lib/types'
 import { Icon } from './Icon'
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -24,7 +24,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   )
 }
 
-export function LanguageSheet({ value, onPick, onClose }: { value: string; onPick: (code: string) => void; onClose: () => void }) {
+export function LanguageSheet({ value, onPick, onClose, title }: { value: string; onPick: (code: string) => void; onClose: () => void; title?: string }) {
   const [q, setQ] = useState('')
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -35,7 +35,7 @@ export function LanguageSheet({ value, onPick, onClose }: { value: string; onPic
     return t ? LANGUAGES.filter((l) => l.name.toLowerCase().includes(t) || l.native.toLowerCase().includes(t) || l.code === t) : LANGUAGES
   }, [q])
   return (
-    <Sheet title="Respondent's language" onClose={onClose}>
+    <Sheet title={title ?? "Respondent's language"} onClose={onClose}>
       <label className="search">
         <Icon name="search" size={18} />
         <span className="sr-only">Search languages</span>

@@ -1,32 +1,72 @@
-import type { Answer, Health, Session, Survey, TurnResult } from './types'
+import type { Answer, Form, FormSummary, Health, LogEntry, Question, ResponseSummary, Session, Text, TurnResult, User } from './types'
 
-// Thin client for docs/ARCHITECTURE.md §4. While the server's session routes (N1) aren't live,
-// sessions are kept locally so the UI still works end to end (manual edits, demo, export).
+// Client for docs/V2.md §2. Sessions without a server (no /api/sessions) are kept locally so the
+// UI still works end to end.
 
 export class PipelineUnavailable extends Error {}
+export type ApiErr = Error & { status?: number; code?: string }
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => null)
-    throw Object.assign(new Error(body?.error?.message ?? res.statusText), { status: res.status })
+    throw Object.assign(new Error(body?.error?.message ?? res.statusText), { status: res.status, code: body?.error?.code })
   }
-  return res.json() as Promise<T>
+  return res.status === 204 ? (undefined as T) : (res.json() as Promise<T>)
+}
+const send = (method: string, url: string, body?: unknown) =>
+  fetch(url, { method, headers: body === undefined ? undefined : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
+
+// The sample survey file uses { code, en, hi } choices; v2 uses { code, label }. Accept both.
+export function normaliseForm(f: any): Form {
+  return {
+    ...f,
+    language: f.language ?? 'en',
+    consistency: f.consistency ?? [],
+    questions: (f.questions ?? []).map((q: any): Question => ({
+      ...q,
+      choices: q.choices?.map((c: any) => (c.label ? c : { code: c.code, label: { en: c.en, hi: c.hi }, aliases: c.aliases })),
+    })),
+  }
 }
 
 export const api = {
   health: () => fetch('/api/health').then((r) => json<Health>(r)),
-  surveys: () => fetch('/api/surveys').then((r) => json<{ id: string; title: Survey['title'] }[]>(r)),
-  survey: (id: string) => fetch(`/api/surveys/${id}`).then((r) => json<Survey>(r)),
 
-  async createSession(surveyId: string, language: string): Promise<Session> {
-    const res = await fetch('/api/sessions', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ surveyId, language, consent: true }),
-    })
-    if (res.status === 404) return localSession(surveyId, language)
+  // ---- accounts ----
+  me: () => fetch('/api/auth/me').then((r) => json<User>(r)),
+  login: (username: string, password: string) => send('POST', '/api/auth/login', { username, password }).then((r) => json<User>(r)),
+  signup: (username: string, password: string) => send('POST', '/api/auth/signup', { username, password }).then((r) => json<User>(r)),
+  logout: () => send('POST', '/api/auth/logout').then((r) => json<void>(r)),
+
+  // ---- forms ----
+  forms: () => fetch('/api/forms').then((r) => json<FormSummary[]>(r)),
+  form: (id: string) => fetch(`/api/forms/${id}`).then((r) => json<unknown>(r)).then(normaliseForm),
+  createForm: (f: Pick<Form, 'title' | 'language' | 'questions'>) => send('POST', '/api/forms', f).then((r) => json<unknown>(r)).then(normaliseForm),
+  saveForm: (id: string, f: Pick<Form, 'title' | 'language' | 'questions'>) =>
+    send('PUT', `/api/forms/${id}`, f).then((r) => json<unknown>(r)).then(normaliseForm),
+  deleteForm: (id: string) => send('DELETE', `/api/forms/${id}`).then((r) => json<void>(r)),
+  duplicateForm: (id: string) => send('POST', `/api/forms/${id}/duplicate`).then((r) => json<unknown>(r)).then(normaliseForm),
+  responses: (id: string) => fetch(`/api/forms/${id}/responses`).then((r) => json<ResponseSummary[]>(r)),
+  exportUrl: (id: string, kind: 'csv' | 'zip') => `/api/forms/${id}/export.${kind}`,
+  translate: (id: string, language: string) =>
+    send('POST', `/api/forms/${id}/translate`, { language }).then((r) =>
+      json<{ language: string; questions: Record<string, { label: string; choices?: Record<string, string> }> }>(r),
+    ),
+  draft: (description: string, language: string) =>
+    send('POST', '/api/forms/draft', { description, language }).then((r) => json<{ title: Text; questions: Question[] }>(r)),
+
+  // ---- demo survey (public) ----
+  survey: (id: string) => fetch(`/api/surveys/${id}`).then((r) => json<unknown>(r)).then(normaliseForm),
+  demoScript: (id: string) => fetch(`/api/surveys/${id}/demo`).then((r) => (r.ok ? r.json() : null)),
+
+  // ---- sessions ----
+  async createSession(input: { formId?: string; surveyId?: string; language: string; interviewer?: string; respondent?: string }): Promise<Session> {
+    const res = await send('POST', '/api/sessions', { ...input, consent: true })
+    if (res.status === 404) return localSession(input.formId ?? input.surveyId!, input.language)
     return json<Session>(res)
   },
+  session: (id: string) => fetch(`/api/sessions/${id}`).then((r) => json<Session>(r)),
+  deleteSession: (id: string) => send('DELETE', `/api/sessions/${id}`).then((r) => json<void>(r)),
 
   async turn(session: Session, input: { audio?: Blob; transcript?: string; askedQuestionId?: string }): Promise<TurnResult> {
     if (session.id.startsWith('local-')) throw new PipelineUnavailable()
@@ -41,32 +81,34 @@ export const api = {
 
   async setAnswer(session: Session, a: Answer): Promise<Session> {
     if (session.id.startsWith('local-')) return applyLocal(session, [a])
-    const res = await fetch(`/api/sessions/${session.id}/answers/${a.questionId}`, {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ value: a.value }),
-    })
-    return json<Session>(res)
+    return json<Session>(await send('PATCH', `/api/sessions/${session.id}/answers/${a.questionId}`, { value: a.value }))
   },
+
+  flipSpeaker: (session: Session, entry: LogEntry) =>
+    send('PATCH', `/api/sessions/${session.id}/log/${entry.id}`, { speaker: entry.speaker === 'interviewer' ? 'respondent' : 'interviewer' }).then((r) =>
+      json<Session>(r),
+    ),
 
   async confirm(session: Session): Promise<Session> {
     if (session.id.startsWith('local-')) return { ...session, status: 'confirmed' }
-    return json<Session>(await fetch(`/api/sessions/${session.id}/confirm`, { method: 'POST' }))
+    return json<Session>(await send('POST', `/api/sessions/${session.id}/confirm`))
   },
 
   clipUrl: (clipId: string) => `/api/clips/${clipId}`,
 }
 
-export function localSession(surveyId: string, language: string): Session {
+export function localSession(formId: string, language: string): Session {
   return {
     id: `local-${crypto.randomUUID().slice(0, 8)}`,
-    surveyId,
+    surveyId: formId,
+    formId,
     language,
     status: 'active',
     answers: {},
     prompts: [],
     turns: 0,
     createdAt: new Date().toISOString(),
+    log: [],
   }
 }
 
