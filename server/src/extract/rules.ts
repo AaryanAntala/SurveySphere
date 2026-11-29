@@ -220,6 +220,31 @@ function splitSpeakers(survey: Survey, transcript: string): (Utterance & { asks?
 }
 
 export function extractRules(survey: Survey, transcript: string, askedQuestionId?: string | null): Extraction {
+  return answerAsked(survey, transcript, askedQuestionId, extractRulesCore(survey, transcript, askedQuestionId))
+}
+
+// When no model is reachable: the question just asked still gets its answer if it's a plain number or a
+// yes/no. Speech-to-text writes numbers as digits in every language (Sarvam v4), so "हमारे घर में 6 लोग" → 6.
+const ASK_YES = /(^|[\s,.।!])(yes|yeah|haan|han|ha|haanji|हाँ|हां|हा|हो|ஆம்|ஆமா|అవును|ਹਾਂ|ਹਾਂਜੀ|হ্যাঁ|হ্যা|હા|ಹೌದು|അതെ|ହଁ)(?=$|[\s,.।!])/iu
+const ASK_NO = /(^|[\s,.।!])(no|nahi|nahin|नहीं|नाही|இல்லை|లేదు|ਨਹੀਂ|না|ના|ಇಲ್ಲ|ഇല്ല|ନାହିଁ)(?=$|[\s,.।!])/iu
+function answerAsked(survey: Survey, transcript: string, askedQuestionId: string | null | undefined, r: Extraction): Extraction {
+  const q = survey.questions.find((x) => x.id === askedQuestionId)
+  if (!q || r.updates.some((u) => u.questionId === q.id)) return r
+  let value: Update['value'] | undefined
+  let evidence = ''
+  if (q.type === 'int' || q.type === 'number') {
+    const nums = [...new Set(transcript.match(/\d+(?:\.\d+)?/g) ?? [])]
+    if (nums.length === 1) [value, evidence] = [q.type === 'int' ? Math.round(Number(nums[0])) : Number(nums[0]), nums[0]]
+  } else if (q.type === 'yes_no') {
+    const yes = transcript.match(ASK_YES), no = transcript.match(ASK_NO)
+    if (yes && !no) [value, evidence] = [true, yes[2]]
+    else if (no && !yes) [value, evidence] = [false, no[2]]
+  }
+  if (value === undefined) return r
+  return { ...r, unrelated: false, updates: [...r.updates, { questionId: q.id, value, evidence, confidence: 0.7 }] }
+}
+
+function extractRulesCore(survey: Survey, transcript: string, askedQuestionId?: string | null): Extraction {
   const parts = splitSpeakers(survey, transcript)
   const utterances = parts.map(({ speaker, text }) => ({ speaker, text }))
   if (!parts.some((p) => p.speaker === 'interviewer')) return { utterances, ...extractTurn(survey, transcript, askedQuestionId) }
