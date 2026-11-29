@@ -4,7 +4,8 @@
 
 ```
  Phone / laptop browser (React PWA, port 3000)
-   │  hold-to-talk → Opus clip (or Web Speech transcript when no STT key)
+   │  Start → mic stays on → client cuts audio at pauses (~1.2 s silence, max 20 s)
+   │  → each segment POSTed as a turn (Opus clip, or Web Speech transcript when no STT key)
    ▼
  Node server (Express, TS)  ── same container serves the built web app + /api
    ├─ STT chain:   Sarvam Saaras → Groq Whisper → Gemini (audio) → LOCAL_STT_URL (Kanav GPU) → none
@@ -97,6 +98,14 @@ type TurnResult = {
   session: Session;                  // full state after applying updates + rules
 };
 ```
+
+## 4b. Continuous listening (UX brief v2)
+
+- There's one Start button and **no push-to-talk**.
+- The client keeps the mic open and runs a simple energy-based voice detector (Web Audio `AnalyserNode`). It closes a segment after about 1.2 s of silence, or at 20 s at most, and drops segments under 0.4 s or with no speech.
+- **Each segment = one `POST /turns`.** Segments are sent in order, at most 2 at a time. The server applies them in arrival order using `turn` numbers.
+- Both voices are transcribed. The extraction prompt says the transcript may contain the interviewer's question followed by the respondent's answer, and that **only the respondent's statements fill fields**.
+- **Pause** stops capture. **Finish** flushes the last segment, then sets status to `review`.
 
 ## 5. Extraction (N3)
 

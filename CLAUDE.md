@@ -60,7 +60,7 @@ Three people each run their own Claude Code: **Aaryan**, **Nirbhay** and **Kanav
 - **Plain code for logic:** money-style logic, validation and consistency rules are plain code. The AI only extracts.
 - **Evidence:** every AI-filled value carries an `evidence` substring of the transcript, which the server verifies.
 - **Privacy:** no respondent data in logs.
-- **Commit messages:** imperative and short. No attribution lines.
+- **Commit messages:** short and human, like a teammate wrote them (`add start screen`, `fix toast overlap`). Small commits. **No co-author or attribution lines.**
 - **Keep it small:** the fewest files and dependencies. Before adding a library, check whether the platform or the existing code already does it.
 
 ## Commands
