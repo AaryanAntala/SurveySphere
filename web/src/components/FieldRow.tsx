@@ -3,6 +3,7 @@ import { api } from '../lib/api'
 import { displayValue, parseEdit, type FieldStatus } from '../lib/form'
 import { tr, type Answer, type Question } from '../lib/types'
 import { Icon } from './Icon'
+import { PlayButton } from './PlayButton'
 
 /** One question of the form: label, value, the respondent's own words, and replay. Tap to edit. */
 export function FieldRow({
@@ -81,15 +82,18 @@ export function FieldRow({
       {answer && answer.evidence && (
         <div className="evidence">
           {answer.clipId && (
-            <button className="play" onClick={() => new Audio(api.clipUrl(answer.clipId!)).play()} aria-label="Play the respondent’s answer">
-              <Icon name="play" size={12} />
-            </button>
+            <PlayButton id={`clip-${answer.clipId}`} url={api.clipUrl(answer.clipId!)} label="Play the respondent’s answer" />
           )}
           <q lang={answer.language}>{answer.evidence}</q>
           {answer.translation && answer.translation !== answer.evidence && <span className="src">· {answer.translation}</span>}
         </div>
       )}
       {answer?.source === 'manual' && <div className="evidence"><span className="src">Edited by interviewer</span></div>}
+      {answer?.fromTranscript && (
+        <div className="evidence">
+          <span className="src">Filled after the interview, from the full conversation</span>
+        </div>
+      )}
 
       {status === 'conflict' && conflict && (
         <div className="flag" data-kind="conflict" role="note">
