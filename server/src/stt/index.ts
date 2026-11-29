@@ -1,44 +1,68 @@
 import { geminiClient, geminiModel, logProvider, okJson, withTimeout } from '../http.js'
 import { has } from '../providers.js'
 
-// Speech-to-text chain: local GPU Whisper (LOCAL_STT_URL) → ElevenLabs Scribe → Sarvam Saaras → Groq Whisper → Gemini (audio).
-// Providers without a key are skipped. Each gets 8 s. Returns null when none could transcribe,
-// and the client then falls back to its own Web Speech transcript.
+// Speech-to-text chain (docs/V2.md §3): ElevenLabs Scribe → team GPU Whisper (LOCAL_STT_URL) → Sarvam Saaras
+// → Groq Whisper → Gemini (audio). Providers without a key are skipped. Each gets 8 s. Returns null when
+// none could transcribe, and the client then falls back to its own Web Speech transcript.
+//
+// `lang` is the language the interviewer picked, or undefined for automatic detection.
 
-export type SttResult = { text: string; provider: string }
-type Stt = { name: string; ready: () => boolean; run: (audio: Buffer, mime: string, lang: string, signal: AbortSignal) => Promise<string> }
+export type Utterance = { speaker: string; text: string }
+export type Transcript = { text: string; language?: string; utterances?: Utterance[] }
+export type SttResult = Transcript & { provider: string }
+type Stt = {
+  name: string
+  ready: () => boolean
+  run: (audio: Buffer, mime: string, lang: string | undefined, signal: AbortSignal) => Promise<string | Transcript>
+}
 
 const SARVAM_LANGS = new Set(['hi', 'bn', 'kn', 'ml', 'mr', 'pa', 'ta', 'te', 'en', 'gu', 'as', 'ur', 'ne'])
-const sarvamLang = (lang: string) => (lang === 'or' ? 'od-IN' : SARVAM_LANGS.has(lang) ? `${lang}-IN` : 'unknown')
+const sarvamLang = (lang?: string) => (!lang ? 'unknown' : lang === 'or' ? 'od-IN' : SARVAM_LANGS.has(lang) ? `${lang}-IN` : 'unknown')
 const base = (lang: string) => lang.split('-')[0].toLowerCase()
 const ext = (mime: string) => (mime.includes('ogg') ? 'ogg' : mime.includes('mp4') ? 'm4a' : mime.includes('wav') ? 'wav' : 'webm')
 const blob = (audio: Buffer, mime: string) => new Blob([new Uint8Array(audio)], { type: mime })
 
+// Scribe may report ISO-639-3 ("hin") or -1 ("hi"); the app uses 2-letter codes.
+const ISO3: Record<string, string> = {
+  hin: 'hi', eng: 'en', ben: 'bn', tam: 'ta', tel: 'te', kan: 'kn', mal: 'ml', mar: 'mr', guj: 'gu', pan: 'pa',
+  urd: 'ur', ori: 'or', ory: 'or', asm: 'as', nep: 'ne', san: 'sa', snd: 'sd', kas: 'ks', mai: 'mai', kok: 'kok',
+}
+export const toLang2 = (code: unknown): string | undefined => {
+  if (typeof code !== 'string' || !code.trim()) return undefined
+  const c = base(code.trim())
+  return ISO3[c] ?? c
+}
+
+type ScribeWord = { text: string; type?: string; speaker_id?: string | null }
+
+/** Consecutive words with the same Scribe speaker_id become one utterance (docs/V2.md §3). */
+export function groupBySpeaker(words: ScribeWord[] | undefined): Utterance[] | undefined {
+  if (!Array.isArray(words) || !words.length) return undefined
+  const out: Utterance[] = []
+  for (const w of words) {
+    if (w.type === 'audio_event') continue
+    const speaker = w.speaker_id ?? 'speaker_0'
+    const last = out[out.length - 1]
+    if (last && last.speaker === speaker) last.text += w.text
+    else if (w.type === 'spacing' && last) last.text += w.text // a space before the speaker changes
+    else if (w.type !== 'spacing') out.push({ speaker, text: w.text })
+  }
+  for (const u of out) u.text = u.text.replace(/\s+/g, ' ').trim()
+  const kept = out.filter((u) => u.text)
+  return kept.length ? kept : undefined
+}
+
 export const providers: Stt[] = [
   {
-    // Our own Whisper large-v3 on the team GPU (gpu-stt/), reached at LOCAL_STT_URL. Tried first:
-    // free, no rate limits, and audio stays on our machine. If it's off or slow, the cloud ones take over.
-    name: 'local-gpu',
-    ready: () => has('LOCAL_STT_URL'),
-    async run(audio, mime, lang, signal) {
-      const fd = new FormData()
-      fd.append('audio', blob(audio, mime), `turn.${ext(mime)}`)
-      fd.append('language', base(lang))
-      const url = `${process.env.LOCAL_STT_URL!.replace(/\/$/, '')}/transcribe`
-      const token = process.env.STT_TOKEN?.trim() // shared secret for the team GPU tunnel; unset = no header
-      const headers = token ? { 'X-STT-Token': token } : undefined
-      return (await okJson('local-gpu', await fetch(url, { method: 'POST', body: fd, headers, signal }))).text ?? ''
-    },
-  },
-  {
-    // ElevenLabs Scribe: strong on Hindi and code-mixed speech.
+    // ElevenLabs Scribe: best on Hindi and code-mixed speech in our eval, with speaker labels.
     name: 'elevenlabs',
     ready: () => has('ELEVENLABS_API_KEY'),
     async run(audio, mime, lang, signal) {
       const fd = new FormData()
       fd.append('file', blob(audio, mime), `turn.${ext(mime)}`)
       fd.append('model_id', process.env.ELEVENLABS_STT_MODEL?.trim() || 'scribe_v3')
-      fd.append('language_code', base(lang))
+      if (lang) fd.append('language_code', base(lang)) // omitted = automatic detection
+      fd.append('diarize', 'true')
       fd.append('tag_audio_events', 'false')
       const r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
         method: 'POST',
@@ -46,7 +70,23 @@ export const providers: Stt[] = [
         body: fd,
         signal,
       })
-      return (await okJson('elevenlabs', r)).text ?? ''
+      const j = await okJson('elevenlabs', r)
+      return { text: j.text ?? '', language: toLang2(j.language_code), utterances: groupBySpeaker(j.words) }
+    },
+  },
+  {
+    // Our own Whisper large-v3 on the team GPU (gpu-stt/), reached at LOCAL_STT_URL. Free, no rate limits.
+    name: 'local-gpu',
+    ready: () => has('LOCAL_STT_URL'),
+    async run(audio, mime, lang, signal) {
+      const fd = new FormData()
+      fd.append('audio', blob(audio, mime), `turn.${ext(mime)}`)
+      if (lang) fd.append('language', base(lang)) // omitted = Whisper detects it
+      const url = `${process.env.LOCAL_STT_URL!.replace(/\/$/, '')}/transcribe`
+      const token = process.env.STT_TOKEN?.trim() // shared secret for the team GPU tunnel; unset = no header
+      const headers = token ? { 'X-STT-Token': token } : undefined
+      const j = await okJson('local-gpu', await fetch(url, { method: 'POST', body: fd, headers, signal }))
+      return { text: j.text ?? '', language: toLang2(j.language) }
     },
   },
   {
@@ -57,14 +97,15 @@ export const providers: Stt[] = [
       fd.append('file', blob(audio, mime), `turn.${ext(mime)}`)
       fd.append('model', process.env.SARVAM_STT_MODEL?.trim() || 'saaras:v4')
       fd.append('mode', 'transcribe') // original language, not translated
-      fd.append('language_code', sarvamLang(lang))
+      fd.append('language_code', sarvamLang(lang && base(lang)))
       const r = await fetch('https://api.sarvam.ai/speech-to-text', {
         method: 'POST',
         headers: { 'api-subscription-key': process.env.SARVAM_API_KEY! },
         body: fd,
         signal,
       })
-      return (await okJson('sarvam', r)).transcript ?? ''
+      const j = await okJson('sarvam', r)
+      return { text: j.transcript ?? '', language: toLang2(j.language_code) }
     },
   },
   {
@@ -74,7 +115,7 @@ export const providers: Stt[] = [
       const fd = new FormData()
       fd.append('file', blob(audio, mime), `turn.${ext(mime)}`)
       fd.append('model', process.env.GROQ_STT_MODEL?.trim() || 'whisper-large-v3')
-      fd.append('language', base(lang))
+      if (lang) fd.append('language', base(lang))
       fd.append('temperature', '0')
       fd.append('response_format', 'json')
       const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
@@ -98,7 +139,7 @@ export const providers: Stt[] = [
             parts: [
               {
                 text:
-                  `Transcribe this survey interview audio exactly as spoken (expected language: ${lang}). ` +
+                  `Transcribe this survey interview audio exactly as spoken (expected language: ${lang ?? 'detect it'}). ` +
                   'Keep the original language and script, including Hindi-English mixing. ' +
                   'Do not translate, summarise or add anything. Output only the transcript, or nothing if there is no speech.',
               },
@@ -118,7 +159,7 @@ export const providers: Stt[] = [
 export async function transcribe(
   audio: Buffer,
   mime: string,
-  language: string,
+  language: string | undefined,
   chain = providers,
   timeoutMs?: number,
 ): Promise<SttResult | null> {
@@ -126,9 +167,12 @@ export async function transcribe(
     if (!p.ready()) continue
     const start = Date.now()
     try {
-      const text = (await withTimeout((signal) => p.run(audio, mime, language, signal), timeoutMs)).trim()
+      const raw = await withTimeout((signal) => p.run(audio, mime, language, signal), timeoutMs)
+      const t: Transcript = typeof raw === 'string' ? { text: raw } : raw
+      const text = t.text.trim()
       logProvider('stt', p.name, Date.now() - start)
-      return text ? { text, provider: p.name } : null
+      if (!text) return null
+      return { provider: p.name, text, ...(t.language ? { language: t.language } : {}), ...(t.utterances ? { utterances: t.utterances } : {}) }
     } catch (e) {
       logProvider('stt', p.name, Date.now() - start, e)
     }

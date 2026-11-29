@@ -4,13 +4,16 @@ import { detectCommand } from './commands.js'
 import { evaluate, visibleQuestionIds } from './rules/engine.js'
 import type { Store } from './store/db.js'
 import { normalizeForm } from './forms.js'
-import { transcribe as defaultTranscribe } from './stt/index.js'
+import { buildLog } from './log.js'
+import { transcribe as defaultTranscribe, type SttResult } from './stt/index.js'
 import {
   ApiError,
   type Answer,
   type AnswerValue,
   type Choice,
+  type ExtractResult,
   type ExtractUpdate,
+  type LogEntry,
   type Form,
   type Question,
   type Session,
@@ -115,7 +118,9 @@ export function verifyUpdates(survey: Survey, transcript: string, updates: Extra
     const v = coerce(q, u.value, u.code)
     if (!v) continue
     const confidence = Math.min(1, Math.max(0, Number(u.confidence) || 0))
-    out.push({ questionId: q.id, ...v, evidence, confidence })
+    const translation =
+      typeof u.translation === 'string' && u.translation.trim() && ['text', 'long_text', 'audio'].includes(q.type) ? u.translation.trim().slice(0, 5000) : undefined
+    out.push({ questionId: q.id, ...v, evidence, confidence, ...(translation ? { translation } : {}) })
   }
   return out
 }
@@ -181,8 +186,10 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       }
       if (!survey) throw new ApiError(400, 'bad_survey', 'Unknown formId')
       if (body?.consent !== true) throw new ApiError(400, 'consent_required', 'Consent must be true before recording')
-      const language =
-        typeof body?.language === 'string' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(body.language) ? body.language : 'hi' // spoken-language hint; #60 adds auto-detection
+      // Spoken language: the interviewer's pick is a hint for speech-to-text; with no pick it's detected
+      // per turn (docs/V2.md §3, §5). 'hi' is only the starting value until something is heard.
+      const picked = typeof body?.language === 'string' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(body.language)
+      const language = picked ? body.language : 'hi'
       const name = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : undefined)
       const session: Session = {
         id: randomUUID(),
@@ -192,6 +199,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         ...(name(body?.interviewer) ? { interviewer: name(body.interviewer) } : {}),
         ...(name(body?.respondent) ? { respondent: name(body.respondent) } : {}),
         language,
+        languagePicked: picked,
         status: 'active',
         answers: {},
         prompts: [],
@@ -205,6 +213,17 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
 
     get(id: string, viewerId?: string): Session {
       return load(id, viewerId).session
+    },
+
+    // Flip a wrongly labelled log line (docs/V2.md §2). Re-runs nothing: answers stay as they are.
+    setSpeaker(id: string, entryId: string, speaker: unknown, viewerId?: string): Session {
+      if (speaker !== 'interviewer' && speaker !== 'respondent') throw new ApiError(400, 'bad_speaker', 'speaker must be interviewer or respondent')
+      const { session, history } = load(id, viewerId)
+      const entry = (session.log ?? []).find((e) => e.id === entryId)
+      if (!entry) throw new ApiError(404, 'not_found', 'Unknown log entry')
+      entry.speaker = speaker as LogEntry['speaker']
+      store.save(session, history)
+      return session
     },
 
     // The session plus the form it was taken on (for exports and the responses pages).
@@ -264,11 +283,16 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
 
       let transcript = input.transcript?.trim() ?? ''
       let sttProvider: string | null = null
+      let stt: SttResult | null = null
       if (input.audio?.data.length && !transcript) {
-        const stt = await transcribe(input.audio.data, input.audio.mime, session.language).catch(() => null)
+        // The interviewer's pick is a hint; with no pick, the provider detects the language (docs/V2.md §3).
+        stt = await transcribe(input.audio.data, input.audio.mime, session.languagePicked === false ? undefined : session.language).catch(
+          () => null,
+        )
         if (stt?.text.trim()) {
           transcript = stt.text.trim()
           sttProvider = stt.provider
+          if (stt.language && session.languagePicked === false) session.language = stt.language
         }
       }
       // No words, no clip: audio from a failed turn is never kept.
@@ -280,13 +304,26 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       const askedQuestionId = survey.questions.some((q) => q.id === input.askedQuestionId) ? input.askedQuestionId : undefined
       // A bare command ("agla sawaal", "haan" on Review) skips the LLM: instant and works with no keys.
       const quick = detectCommand(transcript, session.status)
-      const result = quick
+      // v2 extraction input (docs/V2.md §4): form language, Scribe's speaker turns, and the last 2 log lines
+      // for context. Extra fields are ignored by extractors that don't use them yet.
+      const extractInput = {
+        survey,
+        answers: session.answers,
+        askedQuestionId,
+        transcript,
+        language: session.language,
+        formLanguage: survey.language,
+        utterances: stt?.utterances,
+        recentLog: (session.log ?? []).slice(-2),
+      }
+      const result: (ExtractResult & { provider: string | null }) | null = quick
         ? { updates: [], command: quick, unrelated: false, provider: 'commands' }
-        : await extract({ survey, answers: session.answers, askedQuestionId, transcript, language: session.language }).catch(() => null)
+        : await extract(extractInput).catch(() => null)
       const verified = verifyUpdates(survey, transcript, result?.updates ?? [])
       const command = result?.command ?? null
+      const spoken = stt?.language ?? session.language
 
-      const updates: Answer[] = verified.map((u) => ({ ...u, clipId, turn: session.turns, source: 'voice' }))
+      const updates: Answer[] = verified.map((u) => ({ ...u, clipId, turn: session.turns, source: 'voice', language: spoken }))
       if (command === 'undo') {
         const previous = history.pop()
         if (previous) session.answers = previous
@@ -297,14 +334,29 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       if (command === 'finish' && session.status === 'active') session.status = 'review'
       if (command === 'confirm' && session.status === 'review') session.status = 'confirmed'
 
+      // Conversation log (docs/V2.md §2): who said what, in their words, and which fields it filled.
+      const applied = updates.filter((u) => session.answers[u.questionId] === u)
+      const entries = buildLog({
+        session,
+        survey,
+        transcript,
+        utterances: result?.utterances,
+        sttUtterances: stt?.utterances,
+        language: spoken,
+        clipId,
+        filled: applied,
+      })
+      session.log = [...(session.log ?? []), ...entries]
+
       refresh(session, survey)
       store.save(session, history)
       return {
         transcript,
         sttProvider,
         llmProvider: result?.provider ?? null,
-        updates: updates.filter((u) => session.answers[u.questionId] === u),
+        updates: applied,
         command,
+        log: entries,
         session,
       }
     },

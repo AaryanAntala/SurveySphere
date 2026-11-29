@@ -85,7 +85,9 @@ export type Session = {
   prompts: Prompt[]
   turns: number
   createdAt: string
-  log?: LogEntry[] // v2 conversation log (#60); absent on v1 sessions
+  log?: LogEntry[] // v2 conversation log; absent on v1 sessions
+  languagePicked?: boolean // false = the interviewer didn't pick one, so speech-to-text detects it
+  speakerRoles?: Record<string, LogEntry['speaker']> // Scribe speaker id → role, kept for the whole session
 }
 
 export type Command = 'next' | 'finish' | 'confirm' | 'undo'
@@ -96,6 +98,7 @@ export type TurnResult = {
   llmProvider: string | null
   updates: Answer[]
   command?: Command | null
+  log?: LogEntry[] // entries added by this turn (docs/V2.md §2)
   session: Session
 }
 
@@ -106,9 +109,11 @@ export type ExtractUpdate = {
   code?: string
   evidence: string
   confidence: number
+  translation?: string // free text / audio said in another language than the form's (docs/V2.md §4)
 }
 
 export type ExtractResult = {
+  utterances?: { speaker: 'interviewer' | 'respondent'; text: string; translation?: string }[] // v2 extractors
   updates: ExtractUpdate[]
   command: Command | null
   unrelated: boolean

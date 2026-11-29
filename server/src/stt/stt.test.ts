@@ -44,9 +44,9 @@ test('the real chain with no keys returns null without calling out', async () =>
   assert.equal(await transcribe(audio, 'audio/webm', 'hi'), null)
 })
 
-test('the team GPU is tried before any cloud provider', async () => {
+test('ElevenLabs is tried first, then the team GPU (docs/V2.md §3)', async () => {
   const { providers } = await import('./index.js')
-  assert.deepEqual(providers.map((p) => p.name), ['local-gpu', 'elevenlabs', 'sarvam', 'groq-whisper', 'gemini'])
+  assert.deepEqual(providers.map((p) => p.name), ['elevenlabs', 'local-gpu', 'sarvam', 'groq-whisper', 'gemini'])
 })
 
 test('the team GPU gets X-STT-Token only when STT_TOKEN is set', async () => {
