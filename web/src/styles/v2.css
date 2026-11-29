@@ -1,27 +1,27 @@
 /* ---------- SurveySphere v2 layer: display type, menus, dashboard, builder, interview modes ---------- */
 
-/* Display serif for page titles: warm, editorial, calm. Figtree stays the UI voice. */
+/* Titles: Figtree at display weight, open and confident (not condensed). */
 .display,
 .page-head h1,
 .auth-brand h1,
 .done h1,
 .start-title h1,
 .empty h1 {
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  line-height: 1.05;
+  font-family: var(--font);
+  font-weight: 650;
+  letter-spacing: -0.028em;
+  line-height: 1.12;
 }
 .display {
-  font-size: clamp(2.4rem, 5vw, 3.4rem);
+  font-size: clamp(2rem, 3.6vw, 2.75rem);
 }
 .page-head h1,
 .start-title h1 {
-  font-size: clamp(2.1rem, 4vw, 2.8rem);
+  font-size: clamp(1.85rem, 3vw, 2.35rem);
 }
 .auth-brand h1,
 .done h1 {
-  font-size: 2.4rem;
+  font-size: 2rem;
 }
 .small {
   font-size: var(--fs-small);
@@ -511,10 +511,9 @@ kbd {
   padding-bottom: 140px; /* room for the composer */
 }
 .ed-title {
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: clamp(2rem, 4vw, 2.6rem);
-  letter-spacing: -0.01em;
+  font-weight: 650;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  letter-spacing: -0.028em;
   border-radius: 0;
 }
 .ed-q-label,
@@ -781,9 +780,10 @@ kbd {
   }
 }
 .asking-q {
-  font-family: var(--font-display);
-  font-size: clamp(1.6rem, 3.6vw, 2.1rem);
-  line-height: 1.15;
+  font-size: clamp(1.4rem, 3vw, 1.8rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 .asking-alt {
   color: rgb(255 255 255 / 60%);
@@ -858,5 +858,62 @@ kbd {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* ---------- Dashboard layout: forms ~75%, overview ~25% ---------- */
+.dash-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
+  align-items: start;
+}
+.dash-side {
+  position: sticky;
+  top: 16px;
+  margin-top: 40px; /* level with the forms list, below its heading */
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.side-card {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  padding: 18px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.side-card h2 {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.side-card .kpis {
+  grid-template-columns: 1fr 1fr;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  gap: 18px 12px;
+}
+.side-card .kpis > div {
+  padding: 0;
+  border: 0;
+}
+.side-card .kpis dd {
+  font-size: 1.75rem;
+}
+.side-card .hbars li {
+  grid-template-columns: 72px 1fr 22px;
+}
+.dash-forms .section-head {
+  min-height: 28px;
+}
+@media (max-width: 900px) {
+  .dash-layout {
+    grid-template-columns: 1fr;
+  }
+  .dash-side {
+    position: static;
+    margin-top: 0;
   }
 }

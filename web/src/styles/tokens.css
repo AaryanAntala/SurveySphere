@@ -20,7 +20,7 @@
   --radius-pill: 999px;
 
   --font: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-display: var(--font);
   --fs-display: 2rem;
   --fs-h2: 1.5rem;
   --fs-h3: 1.125rem;
