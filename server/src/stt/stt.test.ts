@@ -43,3 +43,8 @@ test('the real chain with no keys returns null without calling out', async () =>
   for (const k of ['SARVAM_API_KEY', 'GROQ_API_KEY', 'GEMINI_API_KEY', 'LOCAL_STT_URL']) delete process.env[k]
   assert.equal(await transcribe(audio, 'audio/webm', 'hi'), null)
 })
+
+test('the team GPU is tried before any cloud provider', async () => {
+  const { providers } = await import('./index.js')
+  assert.deepEqual(providers.map((p) => p.name), ['local-gpu', 'sarvam', 'groq-whisper', 'gemini'])
+})

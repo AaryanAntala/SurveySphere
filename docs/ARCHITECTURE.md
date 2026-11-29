@@ -8,7 +8,7 @@
    │  → each segment POSTed as a turn (Opus clip, or Web Speech transcript when no STT key)
    ▼
  Node server (Express, TS)  ── same container serves the built web app + /api
-   ├─ STT chain:   Sarvam Saaras → Groq Whisper → Gemini (audio) → LOCAL_STT_URL (Kanav GPU) → none
+   ├─ STT chain:   LOCAL_STT_URL (team GPU Whisper) → Sarvam Saaras → Groq Whisper → Gemini (audio) → none
    ├─ Extraction:  Claude claude-haiku-5-5 → Gemini → Groq LLM → rule extractor (no key)
    ├─ Rules:       required / range / consistency / skip  (plain code, no AI)
    ├─ TTS:         Sarvam Bulbul → (client falls back to speechSynthesis)

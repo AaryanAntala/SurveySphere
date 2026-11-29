@@ -10,10 +10,10 @@ export const has = (k: string) => {
 export function providerStatus(): Record<'stt' | 'llm' | 'tts', Provider[]> {
   return {
     stt: [
+      { name: 'local-gpu', ready: has('LOCAL_STT_URL') },
       { name: 'sarvam', ready: has('SARVAM_API_KEY') },
       { name: 'groq-whisper', ready: has('GROQ_API_KEY') },
       { name: 'gemini', ready: has('GEMINI_API_KEY') },
-      { name: 'local-gpu', ready: has('LOCAL_STT_URL') },
     ],
     llm: [
       { name: 'claude', ready: has('ANTHROPIC_API_KEY') },

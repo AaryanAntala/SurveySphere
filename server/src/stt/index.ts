@@ -1,7 +1,7 @@
 import { geminiClient, geminiModel, logProvider, okJson, withTimeout } from '../http.js'
 import { has } from '../providers.js'
 
-// Speech-to-text chain: Sarvam Saaras → Groq Whisper → Gemini (audio) → local GPU Whisper.
+// Speech-to-text chain: local GPU Whisper (LOCAL_STT_URL) → Sarvam Saaras → Groq Whisper → Gemini (audio).
 // Providers without a key are skipped. Each gets 8 s. Returns null when none could transcribe,
 // and the client then falls back to its own Web Speech transcript.
 
@@ -15,6 +15,19 @@ const ext = (mime: string) => (mime.includes('ogg') ? 'ogg' : mime.includes('mp4
 const blob = (audio: Buffer, mime: string) => new Blob([new Uint8Array(audio)], { type: mime })
 
 export const providers: Stt[] = [
+  {
+    // Our own Whisper large-v3 on the team GPU (gpu-stt/), reached at LOCAL_STT_URL. Tried first:
+    // free, no rate limits, and audio stays on our machine. If it's off or slow, the cloud ones take over.
+    name: 'local-gpu',
+    ready: () => has('LOCAL_STT_URL'),
+    async run(audio, mime, lang, signal) {
+      const fd = new FormData()
+      fd.append('audio', blob(audio, mime), `turn.${ext(mime)}`)
+      fd.append('language', base(lang))
+      const url = `${process.env.LOCAL_STT_URL!.replace(/\/$/, '')}/transcribe`
+      return (await okJson('local-gpu', await fetch(url, { method: 'POST', body: fd, signal }))).text ?? ''
+    },
+  },
   {
     name: 'sarvam',
     ready: () => has('SARVAM_API_KEY'),
@@ -75,17 +88,6 @@ export const providers: Stt[] = [
         config: { abortSignal: signal, temperature: 0 },
       })
       return res.text ?? ''
-    },
-  },
-  {
-    name: 'local-gpu',
-    ready: () => has('LOCAL_STT_URL'),
-    async run(audio, mime, lang, signal) {
-      const fd = new FormData()
-      fd.append('audio', blob(audio, mime), `turn.${ext(mime)}`)
-      fd.append('language', base(lang))
-      const url = `${process.env.LOCAL_STT_URL!.replace(/\/$/, '')}/transcribe`
-      return (await okJson('local-gpu', await fetch(url, { method: 'POST', body: fd, signal }))).text ?? ''
     },
   },
 ]
