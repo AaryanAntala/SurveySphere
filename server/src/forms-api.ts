@@ -3,6 +3,7 @@ import type { Express, NextFunction, Request, RequestHandler, Response } from 'e
 import { currentUser } from './auth.js'
 import { formCsv } from './export.js'
 import { normalizeForm, readFormInput, textIn } from './forms.js'
+import { respondentName } from './sessions.js'
 import { visibleQuestionIds } from './rules/engine.js'
 import { zip, type ZipEntry } from './zip.js'
 import type { Store } from './store/db.js'
@@ -62,7 +63,7 @@ export function responseSummary(form: Form, s: Session): ResponseSummary {
     status: s.status,
     createdAt: s.createdAt,
     ...(s.interviewer ? { interviewer: s.interviewer } : {}),
-    ...(s.respondent ? { respondent: s.respondent } : {}),
+    ...(respondentName(s, form.questions) ? { respondent: respondentName(s, form.questions) } : {}),
     language: s.language,
     answered: [...shown].filter((id) => s.answers[id] !== undefined).length,
     total: shown.size,
@@ -136,7 +137,7 @@ export function mountForms(app: Express, store: Store, wrap: Wrap, requireUser: 
         name: 'conversations.json',
         data: Buffer.from(
           JSON.stringify(
-            sessions.map((s) => ({ sessionId: s.id, createdAt: s.createdAt, status: s.status, language: s.language, interviewer: s.interviewer, respondent: s.respondent, log: s.log ?? [] })),
+            sessions.map((s) => ({ sessionId: s.id, createdAt: s.createdAt, status: s.status, language: s.language, interviewer: s.interviewer, respondent: respondentName(s, form.questions), log: s.log ?? [] })),
             null,
             2,
           ),

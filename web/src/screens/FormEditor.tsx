@@ -461,8 +461,9 @@ function QuestionCard({
       </li>
     )
 
+  // Editing text in the form language drops that text's other languages: they'd be stale translations.
   const setChoice = (i: number, text: string) =>
-    onChange((q) => ({ ...q, choices: q.choices!.map((c, j) => (j === i ? { ...c, label: { ...c.label, [lang]: text } } : c)) }))
+    onChange((q) => ({ ...q, choices: q.choices!.map((c, j) => (j === i ? { ...c, label: { [lang]: text } } : c)) }))
   const addChoice = (at: number) => {
     focusOpt.current = at
     onChange((q) => ({ ...q, choices: [...q.choices!.slice(0, at), { code: '', label: { [lang]: '' } }, ...q.choices!.slice(at)] }))
@@ -502,7 +503,7 @@ function QuestionCard({
             className="ed-q-label"
             placeholder="Type the question"
             value={label}
-            onChange={(e) => onChange((q) => ({ ...q, label: { ...q.label, [lang]: e.target.value } }))}
+            onChange={(e) => onChange((q) => ({ ...q, label: { [lang]: e.target.value } }))}
             autoFocus={!freshChoice}
           />
         </label>
