@@ -170,3 +170,10 @@ test('PATCH a log line speaker flips the label and nothing else', async () => {
   assert.equal((await json('PATCH', `/sessions/${s.id}/log/${entry.id}`, { speaker: 'robot' })).status, 400)
   assert.equal((await json('PATCH', `/sessions/${s.id}/log/nope`, { speaker: 'interviewer' })).status, 404)
 })
+
+test('a bare voice command is logged as the interviewer', async () => {
+  const s = (await json('POST', '/sessions', { surveyId: 'health_household_v1', consent: true })).body
+  const r = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'बस, खत्म करो' })
+  assert.equal(r.body.command, 'finish')
+  assert.deepEqual(r.body.log.map((e: { speaker: string }) => e.speaker), ['interviewer'])
+})

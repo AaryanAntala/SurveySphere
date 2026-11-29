@@ -345,6 +345,8 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         language: spoken,
         clipId,
         filled: applied,
+        // A bare command ("agla sawaal", "बस, खत्म करो", "haan" on review) is always the interviewer.
+        speaker: quick ? 'interviewer' : undefined,
       })
       session.log = [...(session.log ?? []), ...entries]
 

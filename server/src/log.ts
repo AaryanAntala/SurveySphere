@@ -38,16 +38,19 @@ type Args = {
   language?: string
   clipId?: string
   filled: Answer[]
+  speaker?: Role // known for sure (e.g. a voice command): overrides the guess for a one-line turn
 }
 
-export function buildLog({ session, survey, transcript, utterances, sttUtterances, language, clipId, filled }: Args): LogEntry[] {
+export function buildLog({ session, survey, transcript, utterances, sttUtterances, language, clipId, filled, speaker }: Args): LogEntry[] {
   const at = new Date().toISOString()
   let lines: { speaker: Role; text: string; translation?: string }[]
 
   const fromExtractor = (utterances ?? []).filter(
     (u) => u && (u.speaker === 'interviewer' || u.speaker === 'respondent') && typeof u.text === 'string' && u.text.trim(),
   )
-  if (fromExtractor.length) {
+  if (speaker && !fromExtractor.length) {
+    lines = [{ speaker, text: transcript }]
+  } else if (fromExtractor.length) {
     lines = fromExtractor.map((u) => ({ speaker: u.speaker, text: u.text.trim(), ...(u.translation ? { translation: u.translation } : {}) }))
   } else if (sttUtterances?.length) {
     // Scribe says speaker_0 / speaker_1; we decide once per session which one is the interviewer.
@@ -64,7 +67,7 @@ export function buildLog({ session, survey, transcript, utterances, sttUtterance
       return { speaker: role, text: u.text }
     })
   } else {
-    lines = [{ speaker: guessSpeaker(transcript, survey), text: transcript }]
+    lines = [{ speaker: speaker ?? guessSpeaker(transcript, survey), text: transcript }]
   }
 
   const entries: LogEntry[] = lines.map((l) => ({
