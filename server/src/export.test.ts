@@ -79,23 +79,8 @@ test('export routes return csv and json for one and all sessions', async () => {
   assert.match(one.headers.get('content-disposition') ?? '', /attachment/)
   assert.match(await one.text(), new RegExp(`${s.id},health_household_v1,1,hi,active`))
 
-  // All-sessions export is locked unless EXPORT_TOKEN is set and sent.
-  delete process.env.EXPORT_TOKEN
-  assert.equal((await fetch(`${base}/export.csv`)).status, 403)
-  process.env.EXPORT_TOKEN = 'team-secret'
-  try {
-    assert.equal((await fetch(`${base}/export.json`)).status, 403, 'no header')
-    assert.equal((await fetch(`${base}/export.json`, { headers: { 'X-Export-Token': 'wrong-secret' } })).status, 403)
-    // Same character count, more bytes (latin1 é): must be a 403, not a 500 from timingSafeEqual.
-    assert.equal((await fetch(`${base}/export.json`, { headers: { 'X-Export-Token': 'é'.repeat('team-secret'.length) } })).status, 403)
-    const h = { headers: { 'X-Export-Token': 'team-secret' } }
-    const all = (await (await fetch(`${base}/export.csv`, h)).text()).trim().split('\r\n')
-    assert.equal(all.length, 2)
-    const json = await (await fetch(`${base}/export.json`, h)).json()
-    assert.equal(json.sessions[0].answers.respondent_age.value, 41)
-    assert.equal((await fetch(`${base}/export.csv?surveyId=nope`, h)).status, 404)
-  } finally {
-    delete process.env.EXPORT_TOKEN
-  }
+  // The old all-sessions export is gone (docs/V2.md §2): per-form, owner-only exports replace it.
+  assert.equal((await fetch(`${base}/export.csv`)).status, 404)
+  assert.equal((await fetch(`${base}/export.json`)).status, 404)
   assert.equal((await fetch(`${base}/sessions/${s.id}/export.json`)).status, 200, 'per-session export stays open')
 })

@@ -48,6 +48,21 @@ export type Answer = {
   clipId?: string
   turn: number
   source: 'voice' | 'manual'
+  translation?: string // free text / audio: the value in the form language (docs/V2.md §2)
+  language?: string // spoken language of the evidence
+}
+
+// One line of the conversation (docs/V2.md §2).
+export type LogEntry = {
+  id: string
+  turn: number
+  at: string
+  speaker: 'interviewer' | 'respondent'
+  text: string // exact words, original language and script
+  translation?: string // into the form language, if different
+  language?: string // detected spoken language
+  clipId?: string
+  filled: string[] // questionIds this entry filled or changed
 }
 
 export type Prompt = {
@@ -70,6 +85,7 @@ export type Session = {
   prompts: Prompt[]
   turns: number
   createdAt: string
+  log?: LogEntry[] // v2 conversation log (#60); absent on v1 sessions
 }
 
 export type Command = 'next' | 'finish' | 'confirm' | 'undo'
