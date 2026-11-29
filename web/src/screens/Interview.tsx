@@ -17,6 +17,18 @@ type DemoTurn = { kind: 'ask' | 'answer' | 'command'; text: string; en?: string;
 type Translated = Record<string, { label: string; choices?: Record<string, string> }>
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+// Network blips and 5xx get three tries (0.8 s, 1.6 s apart); a 4xx is a real answer and isn't retried.
+async function withRetry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn()
+    } catch (e) {
+      const status = (e as { status?: number }).status
+      if (i >= tries || (status && status < 500) || e instanceof PipelineUnavailable) throw e
+      await sleep(800 * i)
+    }
+  }
+}
 let localIds = 0
 const localEntry = (speaker: LogEntry['speaker'], text: string, extra: Partial<LogEntry> = {}): LogEntry => ({
   id: `local-${++localIds}`,
@@ -59,7 +71,6 @@ export function Interview({
   useTitle(demo ? 'Demo interview' : L(form.title))
   const [session, setSession] = useState(initial)
   const [mode, setMode] = useState<'listen' | 'review'>(review || initial.status === 'review' ? 'review' : 'listen')
-  const [tab, setTab] = useState<'form' | 'log'>('form')
   const [paused, setPaused] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [level, setLevel] = useState(0)
@@ -72,8 +83,6 @@ export function Interview({
   const [checklist, setChecklist] = useState<string[]>([]) // missed questions, after "Continue interview"
   const [translated, setTranslated] = useState<Translated | null>(null)
   const listener = useRef<Listener | RealtimeListener | null>(null)
-  const [partial, setPartial] = useState('') // words being spoken right now (realtime)
-  const logEl = useRef<HTMLOListElement>(null)
   const toastId = useRef(0)
   const demoStopped = useRef(false)
   const warnedPipeline = useRef(false)
@@ -177,6 +186,9 @@ export function Interview({
   // seg.draft: realtime words, shown at once. The clip is then transcribed on its own (accurate, language
   // detected per clip) and that text replaces the draft. seg.transcript: Chrome speech, already final.
   const sttJobs = useRef<Promise<unknown>[]>([])
+  const inFlight = useRef(new Set<Promise<void>>()) // answers still being processed
+  const failed = useRef<Parameters<typeof api.turn>[1][]>([]) // answers that failed three times
+  const [failedCount, setFailedCount] = useState(0)
   const onSegment = useCallback(
     async (seg: { audio?: Blob; transcript?: string; draft?: string; language?: string; ms?: number }) => {
       // Only speech heard *after* the app finished asking answers that question. Audio flushed while the
@@ -207,10 +219,18 @@ export function Interview({
         return
       }
       setBusy((b) => b + 1)
+      let release = () => {}
+      inFlight.current.add(new Promise<void>((r) => (release = r)))
       try {
         // Realtime drafts aren't sent as text: the server transcribes the clip (right language and script).
         const input = seg.draft !== undefined ? { audio: seg.audio } : { audio: seg.audio, transcript: seg.transcript }
-        const r = await api.turn(sessionRef.current, { ...input, askedQuestionId, speaker: fromApp ? 'respondent' : undefined })
+        const turnInput = { ...input, askedQuestionId, speaker: fromApp ? ('respondent' as const) : undefined }
+        const r = await withRetry(() => api.turn(sessionRef.current, turnInput)).catch((e) => {
+          // Three tries failed: keep it so Finish can retry it, instead of losing the answer.
+          if (!(e instanceof PipelineUnavailable) && (e as { status?: number }).status !== 422) failed.current.push(turnInput)
+          setFailedCount(failed.current.length)
+          throw e
+        })
         applySession(r.session)
         if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
         const entries = r.log?.length ? r.log : [{ ...shown, id: shown.id.replace('draft-', ''), text: r.transcript || shown.text, filled: r.updates.map((u) => u.questionId), clipId: r.updates[0]?.clipId }]
@@ -222,10 +242,11 @@ export function Interview({
         if (e instanceof PipelineUnavailable) {
           if (!warnedPipeline.current) toast('Answer filling isn’t connected. Tap a value to type it.')
           warnedPipeline.current = true
-        } else if ((e as { status?: number }).status !== 422) toast('Couldn’t process that part. It was skipped; carry on.')
+        } else if ((e as { status?: number }).status !== 422) toast('One answer couldn’t be processed. It’s kept and retried when you finish.')
         if (fromApp) afterAnswer.current(false)
       } finally {
         setBusy((b) => b - 1)
+        release()
       }
     },
     [toast, later],
@@ -328,8 +349,11 @@ export function Interview({
     // On a reload the app may not know the providers yet: ask the server rather than guess.
     const h = health ?? (await api.health().catch(() => null))
     if (h?.providers.stt.some((p) => p.name === 'elevenlabs' && p.ready)) {
-      const rt = new RealtimeListener({ onPartial: setPartial, onCommit: (c) => onSegment({ draft: c.text, language: c.language, audio: c.audio, ms: c.ms }), onLevel: setLevel, onError })
+      // No live transcript on screen (it distracted); the full one is made from the recording afterwards.
+      const rt = new RealtimeListener({ onPartial: () => {}, onCommit: (c) => onSegment({ draft: c.text, language: c.language, audio: c.audio, ms: c.ms }), onLevel: setLevel, onError })
       listener.current = rt
+      // When this listening stretch ends (Finish, Continue later, leaving), upload its recording.
+      rt.recording().then((b) => b && api.uploadRecording(sessionRef.current.id, b).catch(() => {}))
       if (await rt.start()) return
     }
     const audio = h?.providers.stt.some((p) => p.ready)
@@ -381,10 +405,6 @@ export function Interview({
     return () => window.removeEventListener('beforeunload', warn)
   }, [mode, demo])
 
-  useEffect(() => {
-    const el = logEl.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [log.length, partial])
 
   useEffect(() => {
     if (paused || mode !== 'listen') return
@@ -457,11 +477,17 @@ export function Interview({
     listener.current = null
     setPaused(false)
     setLevel(0)
-    setPartial('')
-    setTab('form')
     window.scrollTo({ top: 0, behavior: 'smooth' })
+    // Answers still being processed aren't missing: wait for them (the screen says the form is filling).
+    await sleep(demo ? 0 : 1300) // the last sentence is still being committed
+    if (inFlight.current.size) {
+      setFilling({ done: 0, total: inFlight.current.size })
+      let done = 0
+      await Promise.all([...inFlight.current].map((p) => p.then(() => setFilling((f) => f && { ...f, done: ++done }))))
+      inFlight.current.clear()
+      setFilling(null)
+    }
     if (later && !demo) {
-      await sleep(1300) // the last sentence is still being committed
       setFilling({ done: 0, total: 1 })
       await Promise.all(sttJobs.current) // every part's words are final
     }
@@ -518,6 +544,24 @@ export function Interview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, filling])
 
+  const retryFailed = async () => {
+    const parts = failed.current.splice(0)
+    setFailedCount(0)
+    setFilling({ done: 0, total: parts.length })
+    for (let i = 0; i < parts.length; i++) {
+      try {
+        const r = await withRetry(() => api.turn(sessionRef.current, parts[i]))
+        r.command = null
+        addTurn(r)
+      } catch {
+        failed.current.push(parts[i])
+      }
+      setFilling({ done: i + 1, total: parts.length })
+    }
+    setFailedCount(failed.current.length)
+    setFilling(null)
+  }
+
   const continueInterview = () => {
     setChecklist([...missing.map((q) => q.id), ...unsure.map((q) => q.id)])
     skipped.current.clear()
@@ -534,13 +578,7 @@ export function Interview({
     else if (c === 'confirm' && mode === 'review') save()
   }
 
-  const flip = (e: LogEntry) => {
-    const other = e.speaker === 'interviewer' ? 'respondent' : 'interviewer'
-    setLog((l) => l.map((x) => (x.id === e.id ? { ...x, speaker: other } : x)))
-    if (!e.id.startsWith('local-')) api.flipSpeaker(session, e).catch(() => {})
-  }
   const jumpTo = (id: string) => {
-    setTab('form')
     requestAnimationFrame(() => document.getElementById(`f-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
     markFresh([id])
   }
@@ -557,18 +595,7 @@ export function Interview({
   return (
     <>
       <Header backTo="/" title={demo ? 'Demo interview' : L(form.title)} actions={who ? <span className="iv-who">{who}</span> : undefined} />
-      <div className="iv-tabs" role="tablist" aria-label="Interview view">
-        <button role="tab" aria-selected={tab === 'form'} onClick={() => setTab('form')}>
-          Form{' '}
-          <span className="num">
-            {answered}/{qs.length}
-          </span>
-        </button>
-        <button role="tab" aria-selected={tab === 'log'} onClick={() => setTab('log')}>
-          Conversation <span className="num">{log.length}</span>
-        </button>
-      </div>
-      <main className="interview" data-tab={tab}>
+      <main className="interview interview-solo">
         <section className="iv-form" aria-label="Survey form">
           <div className="sticky">
             {mode === 'listen' ? (
@@ -581,6 +608,21 @@ export function Interview({
                     <Icon name="speaker" />
                   </button>
                 </div>
+                {failedCount > 0 && (
+                  <div className="finish-group" data-kind="unsure">
+                    <h3>Couldn’t process · {failedCount}</h3>
+                    <ul>
+                      <li>
+                        <span className="finish-q">
+                          {failedCount === 1 ? 'One answer' : `${failedCount} answers`} didn’t reach the server after three tries. The recording is kept.
+                        </span>
+                        <button className="btn btn-quiet btn-sm" onClick={retryFailed} disabled={!!filling}>
+                          Retry
+                        </button>
+                      </li>
+                    </ul>
+                  </div>
+                )}
                 {missing.length > 0 && (
                   <div className="finish-group">
                     <h3>Not asked yet · {missing.length}</h3>
@@ -667,9 +709,9 @@ export function Interview({
             <div className="filling" role="status">
               <span className="spinner" aria-hidden />
               <div className="grow">
-                <b>Filling the form</b>
+                <b>Filling the form…</b>
                 <span className="muted">
-                  Part {filling.done} of {filling.total}
+                  {filling.done} of {filling.total} {filling.total === 1 ? 'answer' : 'answers'} processed. What’s still missing is listed once this is done.
                 </span>
               </div>
               <span className="track" aria-hidden>
@@ -678,7 +720,7 @@ export function Interview({
             </div>
           )}
 
-          {mode === 'listen' && !demo && (
+          {mode === 'listen' && !demo && !filling && (
             <div className="iv-controls">
               <label className="switch">
                 <input
@@ -772,49 +814,6 @@ export function Interview({
           </ol>
         </section>
 
-        <aside className="iv-log" aria-label="Conversation">
-          <h2>Conversation</h2>
-          <ol ref={logEl} aria-live="polite">
-            {log.length === 0 && <li className="empty">Each thing said appears here, marked Interviewer or Respondent.</li>}
-            {log.map((e) => (
-              <li key={e.id} className={`bubble${e.id.startsWith('draft-') ? ' is-draft' : ''}`} data-speaker={e.speaker}>
-                <div className="bubble-head">
-                  <button className="who" onClick={() => flip(e)} title="Wrong speaker? Tap to switch">
-                    {e.speaker === 'interviewer' ? 'Interviewer' : 'Respondent'}
-                    <Icon name="swap" size={12} />
-                  </button>
-                  {e.language && e.language !== 'rec' && e.language !== formLang && <span className="bubble-lang">{langName(e.language)}</span>}
-                  <time dateTime={e.at}>{new Date(e.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</time>
-                </div>
-                <p lang={e.language ?? respLang}>{e.text}</p>
-                {e.translation && e.translation !== e.text && <p className="bubble-tr">{e.translation}</p>}
-                {(e.clipId || e.filled.length > 0) && (
-                  <div className="bubble-foot">
-                    {e.clipId && (
-                      <button className="play" onClick={() => new Audio(api.clipUrl(e.clipId!)).play()} aria-label="Play this part">
-                        <Icon name="play" size={12} />
-                      </button>
-                    )}
-                    {e.filled.map((id) => (
-                      <button key={id} className="chip" onClick={() => jumpTo(id)}>
-                        <Icon name="check" size={12} />
-                        {qLabel(id)}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </li>
-            ))}
-            {partial && (
-              <li className="bubble partial" aria-live="off">
-                <p>
-                  {partial}
-                  <span className="caret" aria-hidden />
-                </p>
-              </li>
-            )}
-          </ol>
-        </aside>
 
         <div className="toasts" aria-live="polite">
           {toasts.map((t) => (
