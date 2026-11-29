@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { displayValue, parseEdit, type FieldStatus } from '../lib/form'
-import type { Answer, Question } from '../lib/types'
+import { tr, type Answer, type Question } from '../lib/types'
 import { Icon } from './Icon'
 
 /** One question of the form: label, value, the respondent's own words, and replay. Tap to edit. */
 export function FieldRow({
   index,
   q,
+  lang = 'en',
   answer,
   status,
   conflict,
@@ -17,6 +18,8 @@ export function FieldRow({
 }: {
   index: number
   q: Question
+  /** Form language: labels and values are shown in it. */
+  lang?: string
   answer?: Answer
   status: FieldStatus
   conflict?: string
@@ -31,31 +34,34 @@ export function FieldRow({
     if (fresh && lead) row.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [fresh, lead])
   const [draft, setDraft] = useState('')
+  const [picked, setPicked] = useState<string[]>([])
   useEffect(() => {
-    if (editing) setDraft(answer ? String(answer.code ?? answer.value) : '')
-  }, [editing, answer])
+    if (!editing) return
+    setDraft(answer && !Array.isArray(answer.value) ? String(answer.code ?? (q.type === 'yes_no' ? (answer.value ? 'yes' : 'no') : answer.value)) : '')
+    setPicked(Array.isArray(answer?.value) ? answer.value : [])
+  }, [editing, answer, q.type])
 
   const save = () => {
     if (q.type === 'choice') {
       if (draft) onEdit(draft, draft)
     } else {
-      const v = parseEdit(q, draft)
+      const v = parseEdit(q, q.type === 'multi_choice' ? picked : draft)
       if (v !== null) onEdit(v)
     }
     setEditing(false)
   }
 
-  const value = displayValue(q, answer)
+  const label = tr(q.label, lang)
+  const value = displayValue(q, answer, lang)
   return (
     <li ref={row} className="field" data-status={status} data-fresh={fresh} style={{ scrollMarginTop: 120 }}>
       <span className="badge num" aria-hidden>
         {status === 'filled' ? <Icon name="check" size={14} /> : index}
       </span>
       <div>
-        <div className="f-label">{q.label.en}</div>
-        <div className="f-alt" lang="hi">{q.label.hi}</div>
+        <div className="f-label">{label}{q.required ? '' : <span className="f-opt"> · optional</span>}</div>
       </div>
-      <button className="f-value f-edit" onClick={() => setEditing((e) => !e)} aria-label={`Edit ${q.label.en}`}>
+      <button className="f-value f-edit" onClick={() => setEditing((e) => !e)} aria-label={`Edit ${label}`}>
         <Icon name="pencil" size={16} />
         <span>{value || '—'}</span>
       </button>
@@ -67,7 +73,7 @@ export function FieldRow({
               <Icon name="play" size={12} />
             </button>
           )}
-          <q lang="hi">{answer.evidence}</q>
+          <q lang={answer.language}>{answer.evidence}</q>
         </div>
       )}
       {answer?.source === 'manual' && <div className="evidence"><span className="src">Edited by interviewer</span></div>}
@@ -97,22 +103,40 @@ export function FieldRow({
             <select className="input" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus>
               <option value="">Choose…</option>
               {q.choices!.map((c) => (
-                <option key={c.code} value={c.code}>{c.en} · {c.hi}</option>
+                <option key={c.code} value={c.code}>{tr(c.label, lang)}</option>
               ))}
             </select>
+          ) : q.type === 'multi_choice' ? (
+            <fieldset className="checks">
+              <legend className="sr-only">{label}</legend>
+              {q.choices!.map((c) => (
+                <label key={c.code}>
+                  <input
+                    type="checkbox"
+                    className="checkbox"
+                    checked={picked.includes(c.code)}
+                    onChange={(e) => setPicked((p) => (e.target.checked ? [...p, c.code] : p.filter((x) => x !== c.code)))}
+                  />
+                  {tr(c.label, lang)}
+                </label>
+              ))}
+            </fieldset>
           ) : q.type === 'yes_no' ? (
             <select className="input" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus>
               <option value="">Choose…</option>
-              <option value="yes">Yes · हाँ</option>
-              <option value="no">No · नहीं</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
             </select>
+          ) : q.type === 'long_text' || q.type === 'audio' ? (
+            <textarea className="input" rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Type the answer" autoFocus />
           ) : (
             <input
               className="input"
+              type={q.type === 'date' ? 'date' : 'text'}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              inputMode={q.type === 'int' ? 'numeric' : 'text'}
-              placeholder={q.type === 'int' ? 'Number' : 'Type the answer'}
+              inputMode={q.type === 'int' ? 'numeric' : q.type === 'number' ? 'decimal' : 'text'}
+              placeholder={q.type === 'int' || q.type === 'number' ? 'Number' : 'Type the answer'}
               autoFocus
             />
           )}
