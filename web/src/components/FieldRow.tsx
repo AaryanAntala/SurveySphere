@@ -15,6 +15,7 @@ export function FieldRow({
   fresh,
   lead,
   onEdit,
+  onSpeak,
 }: {
   index: number
   q: Question
@@ -27,6 +28,8 @@ export function FieldRow({
   /** First of the fields that just filled: scroll it into view. */
   lead?: boolean
   onEdit: (value: Answer['value'], code?: string) => void
+  /** Read the question aloud in the respondent's language. */
+  onSpeak?: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const row = useRef<HTMLLIElement>(null)
@@ -54,12 +57,21 @@ export function FieldRow({
   const label = tr(q.label, lang)
   const value = displayValue(q, answer, lang)
   return (
-    <li ref={row} className="field" data-status={status} data-fresh={fresh} style={{ scrollMarginTop: 120 }}>
+    <li ref={row} id={`f-${q.id}`} className="field" data-status={status} data-fresh={fresh} style={{ scrollMarginTop: 120 }}>
       <span className="badge num" aria-hidden>
         {status === 'filled' ? <Icon name="check" size={14} /> : index}
       </span>
       <div>
-        <div className="f-label">{label}{q.required ? '' : <span className="f-opt"> · optional</span>}</div>
+        <div className="f-label">
+          {label}
+          {q.required ? '' : <span className="f-opt"> · optional</span>}
+          {onSpeak && (
+            <button className="f-speak" onClick={onSpeak} aria-label={`Read “${label}” aloud to the respondent`} title="Read aloud to the respondent">
+              <Icon name="speaker" size={15} />
+            </button>
+          )}
+        </div>
+        {q.help && <div className="f-alt">{tr(q.help, lang)}</div>}
       </div>
       <button className="f-value f-edit" onClick={() => setEditing((e) => !e)} aria-label={`Edit ${label}`}>
         <Icon name="pencil" size={16} />
@@ -74,6 +86,7 @@ export function FieldRow({
             </button>
           )}
           <q lang={answer.language}>{answer.evidence}</q>
+          {answer.translation && answer.translation !== answer.evidence && <span className="src">· {answer.translation}</span>}
         </div>
       )}
       {answer?.source === 'manual' && <div className="evidence"><span className="src">Edited by interviewer</span></div>}
