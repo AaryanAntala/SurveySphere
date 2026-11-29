@@ -25,6 +25,10 @@ export type TurnInput = {
   audio?: { data: Buffer; mime: string }
   transcript?: string
   askedQuestionId?: string
+  /** Language detected for `transcript` by the client's realtime speech-to-text. */
+  language?: string
+  /** 'respondent' when the app itself asked the question, so the reply is always the respondent's. */
+  speaker?: 'interviewer' | 'respondent'
 }
 
 type Deps = {
@@ -285,10 +289,9 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       let sttProvider: string | null = null
       let stt: SttResult | null = null
       if (input.audio?.data.length && !transcript) {
-        // The interviewer's pick is a hint; with no pick, the provider detects the language (docs/V2.md §3).
-        stt = await transcribe(input.audio.data, input.audio.mime, session.languagePicked === false ? undefined : session.language).catch(
-          () => null,
-        )
+        // Always detect the language: the interviewer and the respondent may speak different ones, and
+        // forcing the respondent's language writes the interviewer's words in the wrong script.
+        stt = await transcribe(input.audio.data, input.audio.mime, undefined).catch(() => null)
         if (stt?.text.trim()) {
           transcript = stt.text.trim()
           sttProvider = stt.provider
@@ -304,6 +307,8 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       const askedQuestionId = survey.questions.some((q) => q.id === input.askedQuestionId) ? input.askedQuestionId : undefined
       // A bare command ("agla sawaal", "haan" on Review) skips the LLM: instant and works with no keys.
       const quick = detectCommand(transcript, session.status)
+      // The interviewer reading a question out fills nothing: skip the LLM (saves ~1 s and rate limit).
+      const readOut = !quick && readsQuestion(transcript, survey)
       // v2 extraction input (docs/V2.md §4): form language, Scribe's speaker turns, and the last 2 log lines
       // for context. Extra fields are ignored by extractors that don't use them yet.
       const extractInput = {
@@ -318,10 +323,12 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       }
       const result: (ExtractResult & { provider: string | null }) | null = quick
         ? { updates: [], command: quick, unrelated: false, provider: 'commands' }
-        : await extract(extractInput).catch(() => null)
+        : readOut
+          ? { updates: [], command: null, unrelated: false, provider: 'question' }
+          : await extract(extractInput).catch(() => null)
       const verified = verifyUpdates(survey, transcript, result?.updates ?? [])
       const command = result?.command ?? null
-      const spoken = stt?.language ?? session.language
+      const spoken = (input.transcript?.trim() && input.language) || stt?.language || session.language
 
       const updates: Answer[] = verified.map((u) => ({ ...u, clipId, turn: session.turns, source: 'voice', language: spoken }))
       if (command === 'undo') {
@@ -346,7 +353,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         clipId,
         filled: applied,
         // A bare command ("agla sawaal", "बस, खत्म करो", "haan" on review) is always the interviewer.
-        speaker: quick ? 'interviewer' : undefined,
+        speaker: quick || readOut ? 'interviewer' : input.speaker,
       })
       session.log = [...(session.log ?? []), ...entries]
 
@@ -364,4 +371,22 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
     },
   }
   return api
+}
+
+const words = (t: string) => t.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean)
+
+/** True when the text is one of the form's questions read out: phrased as a question, with most of its words. */
+export function readsQuestion(transcript: string, survey: Survey): boolean {
+  // Answers often repeat the question's words ("हमारे घर में छह लोग रहते हैं"), so it must also be asked.
+  if (!/[?？]\s*$/.test(transcript.trim())) return false
+  const t = words(transcript)
+  if (!t.length) return false
+  const have = new Set(t)
+  return survey.questions.some((q) =>
+    Object.values(q.label ?? {}).some((label) => {
+      const l = words(String(label))
+      if (l.length < 2 || t.length > l.length + 3) return false
+      return l.filter((w) => have.has(w)).length / l.length >= 0.75
+    }),
+  )
 }

@@ -15,11 +15,11 @@ import { limits, rateLimit } from './ratelimit.js'
 import { draftForm, translateForm, type AnyForm } from './extract/forms-ai.js'
 import { ApiError } from './types.js'
 import type { Extractor } from './extract/index.js'
-import type { transcribe } from './stt/index.js'
+import { transcribe as defaultTranscribe } from './stt/index.js'
 
 const MAX_TURN_BYTES = 15 * 1024 * 1024
 
-type AppOptions = { store?: Store; extract?: Extractor; transcribe?: typeof transcribe }
+type AppOptions = { store?: Store; extract?: Extractor; transcribe?: typeof defaultTranscribe }
 
 // Express 5 forwards rejected promises to the error handler, so handlers can just throw ApiError.
 const wrap =
@@ -33,11 +33,19 @@ const wrap =
   }
 
 // Turns accept multipart (audio + fields) or JSON ({ transcript, askedQuestionId }) for demo mode.
+const langOf = (v: unknown) => (typeof v === 'string' && /^[a-z]{2,3}$/.test(v) ? v : undefined)
+const speakerOf = (v: unknown) => (v === 'interviewer' || v === 'respondent' ? v : undefined)
+
 async function readTurn(req: Request): Promise<TurnInput> {
   const type = req.headers['content-type'] ?? ''
   if (!type.startsWith('multipart/form-data')) {
     const b = req.body ?? {}
-    return { transcript: typeof b.transcript === 'string' ? b.transcript : undefined, askedQuestionId: b.askedQuestionId }
+    return {
+      transcript: typeof b.transcript === 'string' ? b.transcript : undefined,
+      askedQuestionId: b.askedQuestionId,
+      language: langOf(b.language),
+      speaker: speakerOf(b.speaker),
+    }
   }
   if (Number(req.headers['content-length'] ?? 0) > MAX_TURN_BYTES) throw new ApiError(413, 'too_large', 'Audio clip is too long')
   const form = await new globalThis.Request('http://local/turn', {
@@ -58,6 +66,8 @@ async function readTurn(req: Request): Promise<TurnInput> {
         : undefined,
     transcript: text('transcript'),
     askedQuestionId: text('askedQuestionId'),
+    language: langOf(text('language')),
+    speaker: speakerOf(text('speaker')),
   }
 }
 
@@ -196,6 +206,39 @@ export function createApp(opts: AppOptions = {}) {
       const out = await speak(text, typeof req.body?.language === 'string' ? req.body.language : 'hi')
       if (!out) throw new ApiError(404, 'tts_unavailable', 'TTS key not set')
       res.type(out.mime).send(out.audio)
+    }),
+  )
+
+  // Speech-to-text only (fill after the interview): one clip in, its words and detected language out.
+  // Each clip is detected on its own, so the interviewer's and the respondent's languages never mix up.
+  app.post(
+    '/api/stt',
+    requireUser,
+    turnLimit,
+    wrap(async (req, res) => {
+      const { audio } = await readTurn(req)
+      if (!audio) throw new ApiError(400, 'no_audio', 'audio is required')
+      const t = await (opts.transcribe ?? defaultTranscribe)(audio.data, audio.mime, undefined)
+      if (!t) throw new ApiError(422, 'no_transcript', 'Could not hear anything')
+      res.json({ text: t.text, language: t.language ?? null, provider: t.provider })
+    }),
+  )
+
+  // Realtime speech-to-text: a short-lived single-use ElevenLabs token, so the browser streams the mic
+  // straight to Scribe and words show while people talk. The API key never leaves the server.
+  app.post(
+    '/api/stt/token',
+    requireUser,
+    ttsLimit,
+    wrap(async (_req, res) => {
+      if (!process.env.ELEVENLABS_API_KEY?.trim()) throw new ApiError(404, 'stt_unavailable', 'ElevenLabs key not set')
+      const r = await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe', {
+        method: 'POST',
+        headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY },
+        signal: AbortSignal.timeout(5000),
+      })
+      if (!r.ok) throw new ApiError(502, 'stt_token_failed', `ElevenLabs token: ${r.status}`)
+      res.json({ token: (await r.json()).token, model: process.env.ELEVENLABS_RT_MODEL?.trim() || 'scribe_v3_live' })
     }),
   )
 

@@ -51,7 +51,8 @@ export function buildLog({ session, survey, transcript, utterances, sttUtterance
   if (speaker && !fromExtractor.length) {
     lines = [{ speaker, text: transcript }]
   } else if (fromExtractor.length) {
-    lines = fromExtractor.map((u) => ({ speaker: u.speaker, text: u.text.trim(), ...(u.translation ? { translation: u.translation } : {}) }))
+    // A known speaker (the app asked, so this is the respondent) beats the extractor's guess.
+    lines = fromExtractor.map((u) => ({ speaker: speaker ?? u.speaker, text: u.text.trim(), ...(u.translation ? { translation: u.translation } : {}) }))
   } else if (sttUtterances?.length) {
     // Scribe says speaker_0 / speaker_1; we decide once per session which one is the interviewer.
     const roles = (session.speakerRoles ??= {})
@@ -68,6 +69,16 @@ export function buildLog({ session, survey, transcript, utterances, sttUtterance
     })
   } else {
     lines = [{ speaker: speaker ?? guessSpeaker(transcript, survey), text: transcript }]
+  }
+
+  // The model sometimes tacks the question it was given onto a respondent's translation
+  // ("My name is Lakshmi. What is your name?"). Questions belong to the interviewer: drop them.
+  const bare = (t: string) => norm(t).replace(/\?/g, '').trim()
+  const asked = survey.questions.flatMap((q) => Object.values(q.label ?? {}).map((t) => bare(String(t))))
+  for (const l of lines) {
+    if (l.speaker !== 'respondent' || !l.translation) continue
+    const kept = l.translation.split(/(?<=[.?!।])\s+/).filter((part) => !asked.includes(bare(part)))
+    l.translation = kept.join(' ').trim() || undefined
   }
 
   const entries: LogEntry[] = lines.map((l) => ({

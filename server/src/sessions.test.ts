@@ -123,3 +123,22 @@ test('turns sent at the same time keep both answers (slow first turn does not ov
     app.close()
   }
 })
+
+test('a realtime transcript keeps its detected language, and an app-asked reply is the respondent', async () => {
+  const { body: s } = await json('POST', '/sessions', { surveyId: 'health_household_v1', language: 'hi', consent: true })
+  const r = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'meri umar 34 hai', language: 'ta', speaker: 'respondent', askedQuestionId: 'respondent_age' })
+  assert.equal(r.status, 200)
+  const entry = r.body.session.log.at(-1)
+  assert.equal(entry.speaker, 'respondent')
+  assert.equal(entry.language, 'ta')
+  assert.equal(r.body.session.answers.respondent_age.language, 'ta')
+})
+
+test('reading a form question out is the interviewer and skips extraction', async () => {
+  const { readsQuestion } = await import('./sessions.js')
+  const survey = { questions: [{ id: 'household_size', label: { en: 'How many people live in your house?', hi: 'घर में कितने लोग रहते हैं' } }] } as any
+  assert.equal(readsQuestion('How many people live in your house?', survey), true)
+  assert.equal(readsQuestion('घर में कितने लोग रहते हैं?', survey), true)
+  assert.equal(readsQuestion('Six people live in our house', survey), false)
+  assert.equal(readsQuestion('हमारे घर में छह लोग रहते हैं', survey), false)
+})

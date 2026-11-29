@@ -16,7 +16,7 @@ export async function speak(text: string, lang: string): Promise<void> {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ text, language: lang }),
       })
-      serverTts = res.ok
+      if (res.status === 404) serverTts = false // no TTS key on the server: use the browser voice from now on
       if (res.ok) {
         const url = URL.createObjectURL(await res.blob())
         const audio = (current = new Audio(url))

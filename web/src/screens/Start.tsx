@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Header, useTitle } from '../components/Header'
+import { useAuth } from '../lib/auth'
 import { Icon } from '../components/Icon'
 import { LanguageSheet } from '../components/Sheets'
-import { LANGUAGES } from '../lib/languages'
+import { LANGUAGES, langName } from '../lib/languages'
 import { speak } from '../lib/speak'
 import { tr, type Form, type Health } from '../lib/types'
 
@@ -17,7 +18,10 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
   const title = tr(form.title, form.language)
   useTitle(title)
   const [language, setLanguage] = useState(() => localStorage.getItem('sb.lang') ?? form.language ?? 'hi')
-  const [interviewer, setInterviewer] = useState(() => localStorage.getItem('sb.interviewer') ?? '')
+  // The interviewer is whoever is logged in, unless they type another name.
+  const auth = useAuth()
+  const account = auth.status === 'in' && auth.user.id !== 'guest' ? auth.user.username : ''
+  const [interviewer, setInterviewer] = useState(() => account || localStorage.getItem('sb.interviewer') || '')
   const [respondent, setRespondent] = useState('')
   const [consent, setConsent] = useState(false)
   const [ask, setAsk] = useState<'me' | 'app'>(() => (localStorage.getItem('sb.ask') as 'app') ?? 'me')
@@ -44,99 +48,99 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
   return (
     <>
     <Header backTo="/" title="New interview" />
-    <main className="start">
-      <div className="start-title">
-        <h1>{title}</h1>
-        <p className="start-meta">{visible} questions · answers fill in as you talk</p>
-      </div>
+    <main className="start start-v2">
+      <section className="start-left" aria-label="Interview details">
+        <div className="start-title">
+          <h1>{title}</h1>
+          <p className="start-meta">{visible} questions · answers fill in as you talk</p>
+        </div>
 
-      <div className="panel">
-        <label className="panel-row">
-          <span className="grow">
-            <span className="k">Interviewer</span>
-            <input className="input input-bare" placeholder="Your name" value={interviewer} onChange={(e) => setInterviewer(e.target.value)} autoComplete="name" />
-          </span>
-        </label>
-        <label className="panel-row">
-          <span className="grow">
-            <span className="k">Respondent (optional)</span>
-            <input className="input input-bare" placeholder="Name or household ID" value={respondent} onChange={(e) => setRespondent(e.target.value)} />
-          </span>
-        </label>
-      </div>
-
-      <div className="panel">
-        <button className="panel-row" onClick={() => setPicking(true)}>
-          <span className="grow">
-            <span className="k">Respondent speaks</span>
-            <br />
-            <span className="v">
-              {lang?.name} {lang && lang.native !== lang.name && <span style={{ color: 'var(--ink-3)', fontWeight: 400 }}>· {lang.native}</span>}
+        <div className="panel">
+          <label className="panel-row">
+            <span className="grow">
+              <span className="k">Interviewer</span>
+              <input className="input input-bare" placeholder="Your name" value={interviewer} onChange={(e) => setInterviewer(e.target.value)} autoComplete="name" />
             </span>
-          </span>
-          <Icon name="chevron" />
-        </button>
-        <label className="panel-row" style={{ cursor: 'pointer' }}>
+            <Icon name="pencil" size={16} />
+          </label>
+          <label className="panel-row">
+            <span className="grow">
+              <span className="k">Respondent (optional)</span>
+              <input className="input input-bare" placeholder="Name or household ID" value={respondent} onChange={(e) => setRespondent(e.target.value)} />
+            </span>
+          </label>
+          <button className="panel-row" onClick={() => setPicking(true)}>
+            <span className="grow">
+              <span className="k">Respondent speaks</span>
+              <br />
+              <span className="v">
+                {lang?.name} {lang && lang.native !== lang.name && <span style={{ color: 'var(--ink-3)', fontWeight: 400 }}>· {lang.native}</span>}
+              </span>
+            </span>
+            <Icon name="chevron" />
+          </button>
+        </div>
+      </section>
+
+      <section className="start-mid" aria-label="Start">
+        <label className="consent">
           <input type="checkbox" className="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          <span className="grow">
-            <span className="v">Respondent agrees to be recorded</span>
-            <br />
+          <span>
+            Respondent agrees to be recorded
             <button
               type="button"
               className="link"
-              style={{ minHeight: 32, fontSize: 'var(--fs-small)' }}
               onClick={(e) => {
                 e.preventDefault()
                 speak(language === 'hi' ? CONSENT.hi : CONSENT.en, language === 'hi' ? 'hi' : 'en')
               }}
             >
-              Read the consent aloud
+              Read consent aloud
             </button>
           </span>
         </label>
-      </div>
-
-      <fieldset className="choice-group">
-        <legend>Who asks the questions?</legend>
-        <div className="seg" role="radiogroup">
-          <button type="button" role="radio" aria-checked={ask === 'me'} onClick={() => setAsk('me')}>
-            <b>I ask</b>
-            <span>You talk with the respondent; the app listens</span>
+        <div className="mic-wrap">
+          <button className="mic" disabled={!consent || !survey || busy} onClick={start} aria-describedby="mic-hint">
+            <Icon name="mic" size={40} />
+            <span className="sr-only">Start interview</span>
           </button>
-          <button type="button" role="radio" aria-checked={ask === 'app'} onClick={() => setAsk('app')}>
-            <b>The app asks</b>
-            <span>Reads each question aloud in {lang?.name ?? 'their language'} and waits for the answer</span>
-          </button>
+          <span className="mic-label" aria-hidden>
+            Start interview
+          </span>
+          <span className="mic-hint" id="mic-hint">
+            {!consent ? 'Tick consent first' : serverStt ? 'The mic stays on until you pause or finish' : 'No speech key set: using Chrome’s built-in speech recognition'}
+          </span>
         </div>
-      </fieldset>
-      <fieldset className="choice-group">
-        <legend>When does the form fill?</legend>
-        <div className="seg" role="radiogroup">
-          <button type="button" role="radio" aria-checked={fill === 'live'} onClick={() => setFill('live')}>
-            <b>Live</b>
-            <span>Answers appear as they’re spoken</span>
-          </button>
-          <button type="button" role="radio" aria-checked={fill === 'after'} onClick={() => setFill('after')}>
-            <b>After the interview</b>
-            <span>Just record; the form fills when you finish</span>
-          </button>
-        </div>
-      </fieldset>
+      </section>
 
-      <div className="mic-wrap">
-        <button className="mic" disabled={!consent || !survey || busy} onClick={start} aria-describedby="mic-hint">
-          <Icon name="mic" size={40} />
-          <span className="sr-only">Start interview</span>
-        </button>
-        <span className="mic-label" aria-hidden>Start interview</span>
-        <span className="mic-hint" id="mic-hint">
-          {!consent
-            ? 'Tick consent first'
-            : serverStt
-              ? 'The mic stays on until you pause or finish'
-              : 'No speech key set: using Chrome’s built-in speech recognition'}
-        </span>
-      </div>
+      <section className="start-right" aria-label="How the interview runs">
+        <fieldset className="choice-group">
+          <legend>Who asks the questions?</legend>
+          <div className="seg seg-stack" role="radiogroup">
+            <button type="button" role="radio" aria-checked={ask === 'me'} onClick={() => setAsk('me')}>
+              <b>I ask</b>
+              <span>You ask in {langName(form.language)}; the app listens to both of you</span>
+            </button>
+            <button type="button" role="radio" aria-checked={ask === 'app'} onClick={() => setAsk('app')}>
+              <b>The app asks</b>
+              <span>Reads each question aloud in {lang?.name ?? 'their language'} and waits for the answer. You can switch any time.</span>
+            </button>
+          </div>
+        </fieldset>
+        <fieldset className="choice-group">
+          <legend>When does the form fill?</legend>
+          <div className="seg seg-stack" role="radiogroup">
+            <button type="button" role="radio" aria-checked={fill === 'live'} onClick={() => setFill('live')}>
+              <b>Live</b>
+              <span>Answers appear as they’re spoken</span>
+            </button>
+            <button type="button" role="radio" aria-checked={fill === 'after'} onClick={() => setFill('after')}>
+              <b>After the interview</b>
+              <span>Just record; the whole conversation fills the form when you finish</span>
+            </button>
+          </div>
+        </fieldset>
+      </section>
 
       {picking && (
         <LanguageSheet

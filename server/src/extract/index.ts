@@ -87,6 +87,8 @@ Rules:
 - utterances: split the transcript into who said what, in order. Questions and instructions are the interviewer;
   answers are the respondent. Speaker ids from speech-to-text ("speaker_0") are a hint: keep them consistent.
   "text" is the exact words. "translation" is the text in the form language when it was said in another language, else "".
+  Utterances and translations cover ONLY the transcript of this turn: never repeat or translate the
+  "Just before this turn" lines, they are context.
 - Fill fields only from what the RESPONDENT states. Never fill a field from the interviewer's question alone,
   but use the question as context: "haan" right after "insurance hai?" answers the insurance question.
 - Never guess. If an answer is unclear, give no update, or give it with confidence below 0.6.
@@ -179,6 +181,7 @@ export const LLM_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS) || 4000
 type JsonLlm = { name: string; ready: () => boolean; json: (system: string, user: string, schema: object, signal: AbortSignal) => Promise<unknown> }
 
 let anthropic: Anthropic | null = null
+const groqRest = new Map<string, number>() // model → resting until (ms)
 
 export const jsonLlms: JsonLlm[] = [
   {
@@ -200,26 +203,42 @@ export const jsonLlms: JsonLlm[] = [
       return JSON.parse(res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join(''))
     },
   },
-  // Groq first: it answered right in ~1 s in every test, while Gemini kept stalling (Nov 2026).
+  // Groq: ~1 s answers. Free tier allows 8k tokens a minute *per model*, so rotate models: one that
+  // answers 429 rests until its limit resets and the next model takes the turn.
   {
     name: 'groq',
     ready: () => has('GROQ_API_KEY'),
     async json(system, user, schema, signal) {
-      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: process.env.GROQ_LLM_MODEL?.trim() || 'openai/gpt-oss-20b',
-          temperature: 0,
-          messages: [
-            { role: 'system', content: system },
-            { role: 'user', content: user },
-          ],
-          response_format: { type: 'json_schema', json_schema: { name: 'output', strict: true, schema } },
-        }),
-        signal,
-      })
-      return JSON.parse((await okJson('groq', r)).choices?.[0]?.message?.content ?? '')
+      const models = (process.env.GROQ_LLM_MODELS?.trim() || process.env.GROQ_LLM_MODEL?.trim() || 'qwen/qwen3.8-27b,openai/gpt-oss-120b,openai/gpt-oss-20b')
+        .split(',')
+        .map((m) => m.trim())
+        .filter(Boolean)
+      let last: unknown = new Error('all groq models resting')
+      for (const model of models) {
+        if ((groqRest.get(model) ?? 0) > Date.now()) continue
+        const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model,
+            temperature: 0,
+            messages: [
+              { role: 'system', content: system },
+              { role: 'user', content: user },
+            ],
+            response_format: { type: 'json_schema', json_schema: { name: 'output', strict: true, schema } },
+          }),
+          signal,
+        })
+        if (r.status === 429) {
+          const wait = Number(r.headers.get('retry-after')) || 10
+          groqRest.set(model, Date.now() + wait * 1000)
+          last = new Error(`groq ${model} 429`)
+          continue
+        }
+        return JSON.parse((await okJson('groq', r)).choices?.[0]?.message?.content ?? '')
+      }
+      throw last
     },
   },
   {
@@ -289,4 +308,5 @@ export async function extractWith(chain: Llm[], input: ExtractInput, timeoutMs?:
   return { ...toFormTypes(input.survey, parseExtraction(r)), provider: 'rules' }
 }
 
-export const extract: Extractor = (input) => extractWith(llms, input, LLM_TIMEOUT_MS)
+// A whole interview at once (fill after the interview) needs longer than one answer: +8 ms per character, up to +20 s.
+export const extract: Extractor = (input) => extractWith(llms, input, LLM_TIMEOUT_MS + Math.min(20_000, (input.transcript?.length ?? 0) * 8))
