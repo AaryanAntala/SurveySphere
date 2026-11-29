@@ -14,3 +14,12 @@ export function loadSurveys(): Record<string, any> {
   }
   return out
 }
+
+/** The scripted demo interview (survey/demo_script.json), or null if there isn't one. */
+export function demoScript(): any | null {
+  try {
+    return JSON.parse(readFileSync(path.join(SURVEY_DIR, 'demo_script.json'), 'utf8'))
+  } catch {
+    return null
+  }
+}

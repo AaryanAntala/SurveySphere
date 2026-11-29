@@ -5,7 +5,7 @@ import { Readable } from 'node:stream'
 import { providerStatus } from './providers.js'
 import { createSessions, type TurnInput } from './sessions.js'
 import { createStore, type Store } from './store/db.js'
-import { loadSurveys } from './surveys.js'
+import { demoScript, loadSurveys } from './surveys.js'
 import { speak } from './tts.js'
 import { toCsv } from './export.js'
 import { ApiError } from './types.js'
@@ -72,6 +72,13 @@ export function createApp(opts: AppOptions = {}) {
     const s = surveys[req.params.id]
     if (!s) return res.status(404).json({ error: { code: 'not_found', message: 'Unknown survey' } })
     res.json(s)
+  })
+
+  // Demo mode plays this script through the real pipeline (survey/demo_script.json).
+  app.get('/api/surveys/:id/demo', (req, res) => {
+    const d = demoScript()
+    if (!d || d.surveyId !== req.params.id) return res.status(404).json({ error: { code: 'not_found', message: 'No demo for this survey' } })
+    res.json(d)
   })
 
   app.post('/api/sessions', (req, res) => res.status(201).json(sessions.create(req.body)))
