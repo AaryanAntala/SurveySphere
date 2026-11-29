@@ -92,3 +92,25 @@ test('commands, confirm and chatter', () => {
   const chatter = run('One minute, मेरा phone बज रहा है।')
   assert.deepEqual([chatter.updates, chatter.unrelated], [[], true])
 })
+
+test('demo script plays end to end with no keys', () => {
+  const demo = JSON.parse(readFileSync(path.join(root, 'survey/demo_script.json'), 'utf8'))
+  const answers: Record<string, unknown> = {}
+  const clash = () => (answers.children_under_5 as number) + (answers.children_in_school as number) >= (answers.household_size as number)
+  let asked: string | null = null
+  const seen: boolean[] = []
+  for (const turn of demo.turns) {
+    if (turn.kind === 'ask') {
+      asked = turn.questionId
+      continue
+    }
+    const r = run(turn.text, turn.kind === 'answer' ? asked : null)
+    assert.deepEqual(values(r), turn.expect, turn.text)
+    assert.equal(r.command, turn.command ?? null, turn.text)
+    Object.assign(answers, values(r))
+    seen.push(clash())
+  }
+  assert.ok(seen.includes(true) && !clash(), 'the kids_exceed_household contradiction appears, then clears')
+  const required = survey.questions.filter((q) => q.required).map((q) => q.id)
+  assert.deepEqual(required.filter((q) => !(q in answers)), [], 'every required question is answered')
+})
