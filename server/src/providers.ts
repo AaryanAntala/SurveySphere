@@ -1,7 +1,11 @@
 // Which providers have keys. A missing key never crashes the app: it shows "key not set".
 export type Provider = { name: string; ready: boolean }
 
-const has = (k: string) => Boolean(process.env[k]?.trim())
+// A value copied unchanged from .env.example ("your-...-here") counts as not set.
+export const has = (k: string) => {
+  const v = process.env[k]?.trim()
+  return Boolean(v) && !/^your-.*-here$/.test(v!)
+}
 
 export function providerStatus(): Record<'stt' | 'llm' | 'tts', Provider[]> {
   return {
