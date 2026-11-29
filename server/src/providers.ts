@@ -57,6 +57,7 @@ export function providerStatus(): Record<'stt' | 'llm' | 'tts', Provider[]> {
       status('gemini', 'GEMINI_API_KEY'),
       { name: 'rules', ready: true },
     ],
-    tts: [status('elevenlabs', 'ELEVENLABS_API_KEY'), status('sarvam', 'SARVAM_API_KEY')],
+    // Sarvam first: native voices for Indian languages; ElevenLabs v3 for the rest.
+    tts: [status('sarvam', 'SARVAM_API_KEY'), status('elevenlabs', 'ELEVENLABS_API_KEY')],
   }
 }
