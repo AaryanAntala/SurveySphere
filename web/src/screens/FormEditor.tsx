@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { loadForm } from '../App'
 import { Header, useTitle } from '../components/Header'
 import { Icon, type IconName } from '../components/Icon'
+import { Menu } from '../components/Menu'
 import { LanguageSheet } from '../components/Sheets'
 import { api } from '../lib/api'
 import { LANGUAGES, langName } from '../lib/languages'
@@ -148,13 +149,12 @@ export function FormEditor({ formId }: { formId?: string }) {
 
   const L = form.language
   const setQ = (id: string, fn: (q: Question) => Question) => change((f) => ({ ...f, questions: f.questions.map((q) => (q.id === id ? fn(q) : q)) }))
-  const add = (type: QuestionType, after?: string) => {
-    const q = newQuestion(type, L)
-    change((f) => {
-      const i = after ? f.questions.findIndex((x) => x.id === after) + 1 : f.questions.length
-      return { ...f, questions: [...f.questions.slice(0, i), q, ...f.questions.slice(i)] }
-    })
-    setActive(q.id)
+  // From the composer: the question is typed already. Choice questions open so options can be typed next.
+  const add = (type: QuestionType, text: string) => {
+    const q = { ...newQuestion(type, L), label: { [L]: text } }
+    change((f) => ({ ...f, questions: [...f.questions, q] }))
+    setActive(hasChoices(type) ? q.id : null)
+    return q.id
   }
   const move = (id: string, by: -1 | 1) =>
     change((f) => {
@@ -272,7 +272,10 @@ export function FormEditor({ formId }: { formId?: string }) {
           ))}
         </ol>
 
-        <AddQuestion onAdd={(t) => add(t, active ?? undefined)} big={form.questions.length === 0} />
+        {form.questions.length === 0 && (
+          <p className="ed-empty">Type your first question below and press Enter. Pick its answer type beside it.</p>
+        )}
+        <Composer onAdd={add} first={form.questions.length === 0} />
       </main>
 
       {picking === 'lang' && (
@@ -303,31 +306,90 @@ export function FormEditor({ formId }: { formId?: string }) {
   )
 }
 
-function AddQuestion({ onAdd, big }: { onAdd: (t: QuestionType) => void; big?: boolean }) {
+// Guess the answer type from how the question is phrased (English, Hindi, Hinglish). The interviewer can override.
+function guessType(text: string): QuestionType | null {
+  const t = text.toLowerCase()
+  if (/\b(how many|how old|age|number of|kitne|kitni|umar|उम्र|कितने|कितनी)\b/.test(t)) return 'int'
+  if (/\b(when|date|kab|tarikh|कब|तारीख)\b/.test(t)) return 'date'
+  if (/\b(which of|select all|kaun kaun|कौन कौन)\b/.test(t)) return 'multi_choice'
+  if (/\b(how much|income|kitna|amount|rupees|कितना)\b/.test(t)) return 'number'
+  if (/\b(describe|explain|tell us|batayein|बताइए|बताएं)\b/.test(t)) return 'long_text'
+  if (/^(do|does|is|are|have|has|did|was|were|can)\b|\b(kya|क्या)\b.*\?$/.test(t)) return 'yes_no'
+  return null
+}
+
+function TypePicker({ value, onPick, compact }: { value: QuestionType; onPick: (t: QuestionType) => void; compact?: boolean }) {
+  const info = typeInfo(value)
   return (
-    <div className="menu ed-add">
-      <button className={`btn ${big ? 'btn-primary' : 'btn-quiet'}`} popoverTarget="add-q">
-        <Icon name="plus" size={18} />
-        Add question
+    <Menu
+      align="right"
+      label="Answer type"
+      className="type-menu"
+      trigger={({ open, toggle, id }) => (
+        <button type="button" className="type-chip" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-controls={id} aria-label={`Answer type: ${info.name}`}>
+          <Icon name={info.icon} size={16} />
+          <span className={compact ? 'hide-sm' : ''}>{info.name}</span>
+          <Icon name="down" size={14} />
+        </button>
+      )}
+    >
+      {TYPES.map((t) => (
+        <button key={t.type} role="menuitemradio" aria-checked={t.type === value} onClick={() => onPick(t.type)}>
+          <Icon name={t.icon} size={18} />
+          <span className="type-text">
+            {t.name}
+            <span className="type-hint">{t.hint}</span>
+          </span>
+          {t.type === value && <Icon name="check" size={16} />}
+        </button>
+      ))}
+    </Menu>
+  )
+}
+
+/** Pinned to the bottom: type the question, pick its answer type beside it, press Enter. */
+function Composer({ onAdd, first }: { onAdd: (t: QuestionType, text: string) => string; first: boolean }) {
+  const [text, setText] = useState('')
+  const [type, setType] = useState<QuestionType>('text')
+  const [picked, setPicked] = useState(false) // a hand-picked type beats the guess
+  const input = useRef<HTMLInputElement>(null)
+  const shown = picked ? type : (guessType(text) ?? type)
+  const submit = () => {
+    const t = text.trim()
+    if (!t) return input.current?.focus()
+    onAdd(shown, t)
+    setText('')
+    setPicked(false)
+    setType('text')
+    if (!hasChoices(shown)) input.current?.focus()
+  }
+  return (
+    <form
+      className="composer"
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit()
+      }}
+    >
+      <Icon name="plus" size={20} />
+      <label className="grow">
+        <span className="sr-only">New question</span>
+        <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={first ? 'Type a question, e.g. How many people live in your house?' : 'Add a question…'} autoFocus={first} />
+      </label>
+      <TypePicker
+        compact
+        value={shown}
+        onPick={(t) => {
+          setType(t)
+          setPicked(true)
+          input.current?.focus()
+        }}
+      />
+      <button className="btn btn-primary btn-sm" disabled={!text.trim()}>
+        Add
+        <kbd className="hide-sm">↵</kbd>
       </button>
-      <div id="add-q" popover="auto" className="menu-pop type-pop">
-        {TYPES.map((t) => (
-          <button
-            key={t.type}
-            onClick={() => {
-              document.getElementById('add-q')?.hidePopover()
-              onAdd(t.type)
-            }}
-          >
-            <Icon name={t.icon} size={18} />
-            <span>
-              {t.name}
-              <span className="type-hint">{t.hint}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-    </div>
+    </form>
   )
 }
 
@@ -359,7 +421,9 @@ function QuestionCard({
   const info = typeInfo(q.type)
   const label = tr(q.label, lang)
   const optRefs = useRef<(HTMLInputElement | null)[]>([])
-  const focusOpt = useRef<number | null>(null)
+  // Just added from the composer with its text typed: go straight to the first option.
+  const freshChoice = !!label && !!q.choices && q.choices.length === 1 && !tr(q.choices[0].label, lang)
+  const focusOpt = useRef<number | null>(freshChoice ? 0 : null)
   useEffect(() => {
     if (focusOpt.current !== null) {
       optRefs.current[focusOpt.current]?.focus()
@@ -380,6 +444,17 @@ function QuestionCard({
               {q.required ? '' : ' · optional'}
               {q.showIf ? ' · conditional' : ''}
             </span>
+            {q.choices && q.choices.some((c) => tr(c.label, lang)) && (
+              <span className="ed-q-opts">
+                {q.choices
+                  .filter((c) => tr(c.label, lang))
+                  .slice(0, 6)
+                  .map((c) => (
+                    <span key={c.code || tr(c.label, lang)}>{tr(c.label, lang)}</span>
+                  ))}
+                {q.choices.length > 6 && <span>+{q.choices.length - 6}</span>}
+              </span>
+            )}
           </span>
           <Icon name="pencil" size={16} />
         </button>
@@ -428,20 +503,10 @@ function QuestionCard({
             placeholder="Type the question"
             value={label}
             onChange={(e) => onChange((q) => ({ ...q, label: { ...q.label, [lang]: e.target.value } }))}
-            autoFocus
+            autoFocus={!freshChoice}
           />
         </label>
-        <label className="ed-type">
-          <span className="sr-only">Answer type</span>
-          <select value={q.type} onChange={(e) => setType(e.target.value as QuestionType)}>
-            {TYPES.map((t) => (
-              <option key={t.type} value={t.type}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-          <Icon name="down" size={16} />
-        </label>
+        <TypePicker value={q.type} onPick={setType} />
       </div>
 
       <input
@@ -531,6 +596,11 @@ function AiDraft({ language, open: startOpen, onDraft }: { language: string; ope
   const [err, setErr] = useState('')
   const [listening, setListening] = useState(false)
   const rec = useRef<SR | null>(null)
+  // Fold away once questions are being added by hand.
+  useEffect(() => {
+    if (!startOpen && !text) setOpen(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startOpen])
   const Speech = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition
   const langTag = LANGUAGES.find((l) => l.code === language) ? `${language}-IN` : 'en-IN'
 
