@@ -1141,3 +1141,12 @@ kbd {
   background: var(--ink);
   color: var(--bg);
 }
+/* The transcript keeps its own sides on the response page (interviewer right, respondent left). */
+.resp-log .transcript-list .t-turn {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+.resp-log .transcript-list .t-turn[data-speaker='interviewer'] {
+  align-self: flex-end;
+  align-items: flex-end;
+}
