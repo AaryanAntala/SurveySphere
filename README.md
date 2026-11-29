@@ -15,7 +15,7 @@ Open **http://localhost:3000**:
 - **Watch a demo** (no login): a scripted Hindi household-health interview plays through the real server pipeline. You'll see one answer fill several fields, a contradiction caught, the interviewer saying "बस, खत्म करो" (that's it, finish) to open the review, "हाँ" (yes) to confirm, and the CSV at the end.
 - **Create an account** to build your own forms. Every new account starts with a copy of the sample health survey.
 
-No API key is needed: without keys the app uses its built-in rule extractor and Chrome's speech recognition. To use the cloud models, copy `.env.example` to `.env` and add any of the keys. Every key is optional. Settings (the gear icon) shows which providers are live.
+No API key is needed: without keys the app uses its built-in rule extractor and Chrome's speech recognition. The built-in extractor is tuned to the sample survey; on your own forms it fills choices, multiple choice and yes/no, and an LLM key fills the rest. To use the cloud models, copy `.env.example` to `.env` and add any of the keys. Every key is optional. Settings (the gear icon) shows which providers are live.
 
 ## What you can do
 
