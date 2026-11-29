@@ -116,6 +116,10 @@ export function createApp(opts: AppOptions = {}) {
   app.patch('/api/sessions/:id/answers/:questionId', (req, res) =>
     res.json(sessions.setAnswer(req.params.id, req.params.questionId, req.body?.value, viewer(res))),
   )
+  // Fix a wrong speaker label on a log line (docs/V2.md §2). Re-runs nothing.
+  app.patch('/api/sessions/:id/log/:entryId', (req, res) =>
+    res.json(sessions.setSpeaker(req.params.id as string, req.params.entryId as string, req.body?.speaker, viewer(res))),
+  )
   app.post('/api/sessions/:id/confirm', (req, res) => res.json(sessions.confirm(req.params.id, viewer(res))))
   // Withdraw consent: removes the interview, its answers and every audio clip. 204, or 404 if unknown.
   app.delete(

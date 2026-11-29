@@ -45,8 +45,8 @@ function gpuStatus(): Provider {
 export function providerStatus(): Record<'stt' | 'llm' | 'tts', Provider[]> {
   return {
     stt: [
-      gpuStatus(),
       status('elevenlabs', 'ELEVENLABS_API_KEY'),
+      gpuStatus(),
       status('sarvam', 'SARVAM_API_KEY'),
       status('groq-whisper', 'GROQ_API_KEY'),
       status('gemini', 'GEMINI_API_KEY'),
