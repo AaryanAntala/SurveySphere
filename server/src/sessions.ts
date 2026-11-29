@@ -102,7 +102,8 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
     if (session.status === 'confirmed') throw new ApiError(409, 'confirmed', 'Session is already confirmed')
   }
 
-  return {
+  const queues = new Map<string, Promise<unknown>>()
+  const api = {
     create(body: any): Session {
       const survey = surveys[body?.surveyId]
       if (!survey) throw new ApiError(400, 'bad_survey', 'Unknown surveyId')
@@ -157,7 +158,17 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       return session
     },
 
-    async turn(id: string, input: TurnInput): Promise<TurnResult> {
+    // Turns of one session run one at a time, in arrival order. Run in parallel, each would read the
+    // old answers and the slower one would save over the faster one's fields.
+    turn(id: string, input: TurnInput): Promise<TurnResult> {
+      const run = (queues.get(id) ?? Promise.resolve()).then(() => api.runTurn(id, input))
+      const tail = run.catch(() => {})
+      queues.set(id, tail)
+      void tail.then(() => queues.get(id) === tail && queues.delete(id))
+      return run
+    },
+
+    async runTurn(id: string, input: TurnInput): Promise<TurnResult> {
       const { session, history, survey } = load(id)
       assertEditable(session)
 
@@ -208,4 +219,5 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       }
     },
   }
+  return api
 }

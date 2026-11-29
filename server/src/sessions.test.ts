@@ -97,3 +97,29 @@ test('manual edits are typed and validated', async () => {
 test('tts says no key so the client speaks', async () => {
   assert.equal((await json('POST', '/tts', { text: 'namaste', language: 'hi' })).status, 404)
 })
+
+test('turns sent at the same time keep both answers (slow first turn does not overwrite)', async () => {
+  // The first turn's extraction is slow, the second is fast: both must end up saved.
+  const slowFirst: Extractor = async ({ transcript }) => {
+    if (transcript.includes('umar')) await new Promise((r) => setTimeout(r, 150))
+    return fakeExtract({ transcript } as any)
+  }
+  const app = createApp({ store, extract: slowFirst }).listen(0)
+  const url = `http://localhost:${(app.address() as { port: number }).port}/api`
+  try {
+    const post = (u: string, b: unknown) =>
+      fetch(url + u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then((r) => r.json())
+    const s = await post('/sessions', { surveyId: 'health_household_v1', language: 'hi', consent: true })
+    const turn = (t: string) => {
+      const fd = new FormData()
+      fd.append('transcript', t)
+      return fetch(`${url}/sessions/${s.id}/turns`, { method: 'POST', body: fd }).then((r) => r.json())
+    }
+    await Promise.all([turn('meri umar 34 hai'), turn('hum kheti karte hain')])
+    const final = await (await fetch(`${url}/sessions/${s.id}`)).json()
+    assert.equal(final.answers.respondent_age?.value, 34)
+    assert.ok(final.answers.main_income_source, 'the faster turn is not lost')
+  } finally {
+    app.close()
+  }
+})
