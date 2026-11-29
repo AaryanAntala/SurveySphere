@@ -213,6 +213,7 @@ export function createApp(opts: AppOptions = {}) {
   // Each clip is detected on its own, so the interviewer's and the respondent's languages never mix up.
   app.post(
     '/api/stt',
+    requireUser,
     turnLimit,
     wrap(async (req, res) => {
       const { audio } = await readTurn(req)
@@ -227,6 +228,7 @@ export function createApp(opts: AppOptions = {}) {
   // straight to Scribe and words show while people talk. The API key never leaves the server.
   app.post(
     '/api/stt/token',
+    requireUser,
     ttsLimit,
     wrap(async (_req, res) => {
       if (!process.env.ELEVENLABS_API_KEY?.trim()) throw new ApiError(404, 'stt_unavailable', 'ElevenLabs key not set')
