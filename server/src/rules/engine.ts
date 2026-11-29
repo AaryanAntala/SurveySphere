@@ -1,5 +1,6 @@
 import type { Answer, Prompt, Question, Survey } from '../types.js'
 import { compile, test } from './expr.js'
+import { textIn } from '../forms.js'
 
 // Validation and prompts in plain code. The AI never decides what is valid.
 // Order of prompts: contradictions, out-of-range, unclear (low confidence), then missing questions.
@@ -17,7 +18,7 @@ export function visibleQuestionIds(survey: Survey, answers: Record<string, Answe
 }
 
 function rangeProblem(q: Question, a: Answer): boolean {
-  if (q.type !== 'int' || typeof a.value !== 'number') return false
+  if ((q.type !== 'int' && q.type !== 'number') || typeof a.value !== 'number') return false
   return (q.min !== undefined && a.value < q.min) || (q.max !== undefined && a.value > q.max)
 }
 
@@ -25,9 +26,14 @@ export function evaluate(survey: Survey, answers: Record<string, Answer>): Promp
   const v = values(answers)
   const visible = visibleQuestionIds(survey, answers)
   const prompts: Prompt[] = []
+  // v2 labels are maps by language; prompts keep { en, hi }, falling back to the form language.
+  const lang = survey.language
+  const en = (q: Question) => textIn(q.label, 'en', lang)
+  const hi = (q: Question) => textIn(q.label, 'hi', lang)
 
   for (const rule of survey.consistency ?? []) {
-    if (test(rule.when, v) === true) prompts.push({ kind: 'contradiction', ruleId: rule.id, text: rule.message })
+    if (test(rule.when, v) === true)
+      prompts.push({ kind: 'contradiction', ruleId: rule.id, text: { en: textIn(rule.message, 'en', lang), hi: textIn(rule.message, 'hi', lang) } })
   }
 
   for (const q of survey.questions) {
@@ -39,15 +45,15 @@ export function evaluate(survey: Survey, answers: Record<string, Answer>): Promp
         kind: 'range',
         questionId: q.id,
         text: {
-          en: `${q.label.en}: ${a.value} is outside ${range}. Please check.`,
-          hi: `${q.label.hi}: ${a.value} सही नहीं लगता (${range})। दोबारा पूछें।`,
+          en: `${en(q)}: ${a.value} is outside ${range}. Please check.`,
+          hi: `${hi(q)}: ${a.value} सही नहीं लगता (${range})। दोबारा पूछें।`,
         },
       })
     } else if (a.source === 'voice' && a.confidence < LOW_CONFIDENCE) {
       prompts.push({
         kind: 'unclear',
         questionId: q.id,
-        text: { en: `Not sure about "${q.label.en}". Please ask again.`, hi: `"${q.label.hi}" साफ़ नहीं सुना। दोबारा पूछें।` },
+        text: { en: `Not sure about "${en(q)}". Please ask again.`, hi: `"${hi(q)}" साफ़ नहीं सुना। दोबारा पूछें।` },
       })
     }
   }
@@ -57,7 +63,7 @@ export function evaluate(survey: Survey, answers: Record<string, Answer>): Promp
       prompts.push({
         kind: 'missing',
         questionId: q.id,
-        text: { en: `Still to ask: ${q.label.en}`, hi: `"${q.label.hi}" का सवाल बाकी है` },
+        text: { en: `Still to ask: ${en(q)}`, hi: `"${hi(q)}" का सवाल बाकी है` },
       })
     }
   }

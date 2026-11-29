@@ -1,13 +1,20 @@
-// Contract types from docs/ARCHITECTURE.md §3 and §4. Keep in sync with the docs.
+// Contract types from docs/ARCHITECTURE.md §3–4 and docs/V2.md (V2 wins). Keep in sync with the docs.
 
 export type Bilingual = { en: string; hi: string }
 
-export type Choice = { code: string; en: string; hi: string; aliases: string[] }
+// docs/V2.md §1: labels are maps keyed by language code.
+export type Text = Record<string, string>
+
+// v2 choices carry `label`. The sample's old `en`/`hi` fields are kept alongside (see normalizeForm).
+export type Choice = { code: string; label: Text; aliases: string[]; en?: string; hi?: string }
+
+export type QuestionType = 'text' | 'long_text' | 'int' | 'number' | 'choice' | 'multi_choice' | 'yes_no' | 'date' | 'audio'
 
 export type Question = {
   id: string
-  label: Bilingual
-  type: 'int' | 'text' | 'choice' | 'yes_no'
+  label: Text
+  help?: Text
+  type: QuestionType
   required: boolean
   min?: number
   max?: number
@@ -15,17 +22,22 @@ export type Question = {
   showIf?: string
 }
 
-export type Survey = {
+export type Form = {
   id: string
-  title: Bilingual
+  title: Text
+  language: string
   version: number
   questions: Question[]
-  consistency: { id: string; when: string; message: Bilingual }[]
+  consistency: { id: string; when: string; message: Text }[]
+  ownerId?: string
+  createdAt?: string
+  updatedAt?: string
 }
+export type Survey = Form // the sample/demo survey is just a form
 
 export type User = { id: string; username: string; createdAt: string }
 
-export type AnswerValue = string | number | boolean
+export type AnswerValue = string | number | boolean | string[]
 
 export type Answer = {
   questionId: string
@@ -36,6 +48,21 @@ export type Answer = {
   clipId?: string
   turn: number
   source: 'voice' | 'manual'
+  translation?: string // free text / audio: the value in the form language (docs/V2.md §2)
+  language?: string // spoken language of the evidence
+}
+
+// One line of the conversation (docs/V2.md §2).
+export type LogEntry = {
+  id: string
+  turn: number
+  at: string
+  speaker: 'interviewer' | 'respondent'
+  text: string // exact words, original language and script
+  translation?: string // into the form language, if different
+  language?: string // detected spoken language
+  clipId?: string
+  filled: string[] // questionIds this entry filled or changed
 }
 
 export type Prompt = {
@@ -47,13 +74,18 @@ export type Prompt = {
 
 export type Session = {
   id: string
-  surveyId: string
+  surveyId: string // = formId; kept for v1 clients and the demo
+  formId?: string
+  ownerId?: string
+  interviewer?: string
+  respondent?: string
   language: string
   status: 'active' | 'review' | 'confirmed'
   answers: Record<string, Answer>
   prompts: Prompt[]
   turns: number
   createdAt: string
+  log?: LogEntry[] // v2 conversation log (#60); absent on v1 sessions
 }
 
 export type Command = 'next' | 'finish' | 'confirm' | 'undo'

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import type { Answer, Session, User } from '../types.js'
+import type { Answer, Form, Session, User } from '../types.js'
 
 // Sessions live in SQLite (one JSON row each). Audio clips are plain files next to it.
 // `history` keeps a snapshot of the answers before each turn so "undo" can roll back.
@@ -46,13 +46,26 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
     data TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS forms_by_owner ON forms (owner_id)`)
+  // v2: sessions belong to a form. Databases from v1 get the column added and filled from surveyId.
+  const cols = (db.prepare('PRAGMA table_info(sessions)').all() as { name: string }[]).map((c) => c.name)
+  if (!cols.includes('form_id')) {
+    db.exec(`ALTER TABLE sessions ADD COLUMN form_id TEXT;
+    UPDATE sessions SET form_id = json_extract(data, '$.surveyId') WHERE form_id IS NULL`)
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS sessions_by_form ON sessions (form_id, created_at)')
 
-  const insert = db.prepare('INSERT INTO sessions (id, created_at, data) VALUES (?, ?, ?)')
+  const insert = db.prepare('INSERT INTO sessions (id, created_at, data, form_id) VALUES (?, ?, ?, ?)')
+  const sessionsOf = db.prepare('SELECT data FROM sessions WHERE form_id = ? ORDER BY created_at DESC')
+  const sessionIdsOf = db.prepare('SELECT id FROM sessions WHERE form_id = ?')
+  const selectForm = db.prepare('SELECT data FROM forms WHERE id = ?')
+  const updateForm = db.prepare('UPDATE forms SET updated_at = ?, data = ? WHERE id = ?')
+  const dropForm = db.prepare('DELETE FROM forms WHERE id = ?')
   const select = db.prepare('SELECT data, history FROM sessions WHERE id = ?')
   const update = db.prepare('UPDATE sessions SET data = ?, history = ? WHERE id = ?')
   const selectAll = db.prepare('SELECT data FROM sessions ORDER BY created_at')
   const insertClip = db.prepare('INSERT INTO clips (id, session_id) VALUES (?, ?)')
   const clipsOf = db.prepare('SELECT id FROM clips WHERE session_id = ?')
+  const clipOwner = db.prepare('SELECT session_id FROM clips WHERE id = ?')
   const dropClips = db.prepare('DELETE FROM clips WHERE session_id = ?')
   const dropSession = db.prepare('DELETE FROM sessions WHERE id = ?')
   const clipFile = (id: string) => path.join(clipDir, `${id}.webm`)
@@ -70,7 +83,10 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
 
   return {
     create(session: Session) {
-      insert.run(session.id, session.createdAt, JSON.stringify(session))
+      insert.run(session.id, session.createdAt, JSON.stringify(session), session.formId ?? session.surveyId)
+    },
+    sessionsOfForm(formId: string): Session[] {
+      return (sessionsOf.all(formId) as { data: string }[]).map((r) => JSON.parse(r.data))
     },
     get(id: string): { session: Session; history: Record<string, Answer>[] } | null {
       const row = select.get(id) as { data: string; history: string } | undefined
@@ -100,6 +116,12 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
       dropClips.run(id)
       dropSession.run(id)
       return true
+    },
+    clipIdsOf(sessionId: string): string[] {
+      return (clipsOf.all(sessionId) as { id: string }[]).map((r) => r.id)
+    },
+    clipSessionId(id: string): string | null {
+      return (clipOwner.get(id) as { session_id: string } | undefined)?.session_id ?? null
     },
     readClip(id: string): Buffer | null {
       if (!CLIP_ID.test(id)) return null
@@ -139,10 +161,24 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
       dropAuth.run(tokenHash)
     },
     // --- forms (the full API comes in #58)
-    createForm(form: { id: string; ownerId?: string; updatedAt: string }) {
-      insertForm.run(form.id, form.ownerId ?? null, form.updatedAt, JSON.stringify(form))
+    createForm(form: Form) {
+      insertForm.run(form.id, form.ownerId ?? null, form.updatedAt ?? new Date().toISOString(), JSON.stringify(form))
     },
-    listForms(ownerId: string): any[] {
+    getForm(id: string): Form | null {
+      const r = selectForm.get(id) as { data: string } | undefined
+      return r ? JSON.parse(r.data) : null
+    },
+    saveForm(form: Form) {
+      updateForm.run(form.updatedAt ?? new Date().toISOString(), JSON.stringify(form), form.id)
+    },
+    // Deleting a form deletes its responses and their clips too (docs/V2.md §2).
+    deleteForm(id: string): boolean {
+      if (!selectForm.get(id)) return false
+      for (const r of sessionIdsOf.all(id) as { id: string }[]) this.deleteSession(r.id)
+      dropForm.run(id)
+      return true
+    },
+    listForms(ownerId: string): Form[] {
       return (formsOf.all(ownerId) as { data: string }[]).map((r) => JSON.parse(r.data))
     },
     close() {
