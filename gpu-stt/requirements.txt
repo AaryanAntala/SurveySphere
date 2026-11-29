@@ -1,0 +1,7 @@
+faster-whisper==1.2.1
+av<19  # av 19 dropped an argument faster-whisper 1.2.1 passes to av.open()
+fastapi
+uvicorn
+python-multipart
+nvidia-cublas-cu12==12.*
+nvidia-cudnn-cu12==9.*

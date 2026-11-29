@@ -9,7 +9,22 @@ services:
         required: false
     volumes:
       - data:/data
-  # K3 (Kanav) adds an optional `gpu-stt` service here under `profiles: ["gpu"]`.
+  # Optional local Whisper on an NVIDIA GPU: `docker compose --profile gpu up`, with LOCAL_STT_URL=http://gpu-stt:8000 in .env.
+  gpu-stt:
+    build: ./gpu-stt
+    profiles: ["gpu"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - models:/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
 
 volumes:
   data:
+  models:
