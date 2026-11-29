@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Header, useTitle } from '../components/Header'
 import { Icon } from '../components/Icon'
+import { PlayButton } from '../components/PlayButton'
+import { Transcript, useTranscriptPolling } from '../components/Transcript'
 import { api } from '../lib/api'
 import { displayValue, visibleQuestions } from '../lib/form'
 import { langName } from '../lib/languages'
@@ -9,7 +11,6 @@ import { tr, type Form, type Session } from '../lib/types'
 import { loadForm, STATUS } from '../lib/responses'
 import './responses.css'
 
-const play = (clipId: string) => new Audio(api.clipUrl(clipId)).play().catch(() => {})
 
 export function ResponseDetail({ formId, sessionId }: { formId: string; sessionId: string }) {
   const [form, setForm] = useState<Form | null>(null)
@@ -17,6 +18,7 @@ export function ResponseDetail({ formId, sessionId }: { formId: string; sessionI
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
   useTitle(session?.respondent ? `Response · ${session.respondent}` : 'Response')
+  useTranscriptPolling(session, setSession)
 
   useEffect(() => {
     Promise.all([loadForm(formId), api.session(sessionId)])
@@ -90,9 +92,7 @@ export function ResponseDetail({ formId, sessionId }: { formId: string; sessionI
                             {original && <p className="ra-original">Said: {original}</p>}
                             <p className="evidence">
                               {a.clipId && (
-                                <button className="play" onClick={() => play(a.clipId!)} aria-label={`Play the answer to “${tr(q.label, lang)}”`}>
-                                  <Icon name="play" size={14} />
-                                </button>
+                                <PlayButton id={`clip-${a.clipId}`} url={api.clipUrl(a.clipId!)} size={14} label={`Play the answer to “${tr(q.label, lang)}”`} />
                               )}
                               {a.source === 'manual' ? <span className="src">Typed in by the interviewer</span> : <q>{a.evidence}</q>}
                               {a.source === 'voice' && a.confidence < 0.6 && <span className="src">· unsure</span>}
@@ -109,7 +109,10 @@ export function ResponseDetail({ formId, sessionId }: { formId: string; sessionI
 
               <section aria-labelledby="log-h" className="resp-log">
                 <h2 id="log-h">Conversation</h2>
-                {log.length === 0 ? (
+                {(session.recordings?.length ?? 0) > 0 ? (
+                  // Made after the interview from the whole recording: voices separated, Q → A.
+                  <Transcript form={form} session={session} />
+                ) : log.length === 0 ? (
                   <p className="muted">No conversation log for this response.</p>
                 ) : (
                   <ol>
@@ -123,9 +126,7 @@ export function ResponseDetail({ formId, sessionId }: { formId: string; sessionI
                           {e.text}
                           {e.translation && <span className="translation">{e.translation}</span>}
                           {e.clipId && (
-                            <button className="play" onClick={() => play(e.clipId!)} aria-label="Play this part of the conversation">
-                              <Icon name="play" size={14} />
-                            </button>
+                            <PlayButton id={`clip-${e.clipId}`} url={api.clipUrl(e.clipId!)} size={14} label="Play this part of the conversation" />
                           )}
                         </span>
                       </li>

@@ -156,6 +156,16 @@ export function createApp(opts: AppOptions = {}) {
     turnLimit,
     wrap(async (req, res) => res.json(await sessions.turn(req.params.id as string, await readTurn(req), viewer(res)))),
   )
+  // The whole interview's audio, uploaded at Finish. 202: the transcript is made in the background.
+  app.post(
+    '/api/sessions/:id/recording',
+    turnLimit,
+    wrap(async (req, res) => {
+      const { audio } = await readTurn(req)
+      if (!audio) throw new ApiError(400, 'no_audio', 'audio is required')
+      res.status(202).json(sessions.addRecording(req.params.id as string, audio, viewer(res)))
+    }),
+  )
   app.patch('/api/sessions/:id/answers/:questionId', (req, res) =>
     res.json(sessions.setAnswer(req.params.id, req.params.questionId, req.body?.value, viewer(res))),
   )

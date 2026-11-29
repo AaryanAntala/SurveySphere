@@ -1,4 +1,5 @@
 import { speechTag } from './languages'
+import { stopPlayback } from './player'
 
 let serverTts: boolean | null = null // learned on first call
 let current: HTMLAudioElement | null = null
@@ -47,6 +48,7 @@ export async function speak(text: string, lang: string): Promise<void> {
 
 export function stopSpeaking() {
   generation++
+  stopPlayback() // a prompt and a clip never play over each other
   current?.pause()
   current = null
   if ('speechSynthesis' in window) window.speechSynthesis.cancel()

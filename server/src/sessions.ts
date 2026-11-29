@@ -6,6 +6,7 @@ import type { Store } from './store/db.js'
 import { normalizeForm } from './forms.js'
 import { buildLog } from './log.js'
 import { chainFor, transcribe as defaultTranscribe, type SttResult } from './stt/index.js'
+import { asText, transcribeRecording, type Recording, type TranscriptTurn } from './transcript.js'
 import {
   ApiError,
   type Answer,
@@ -276,6 +277,56 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
     // old answers and the slower one would save over the faster one's fields.
     turn(id: string, input: TurnInput, viewerId?: string): Promise<TurnResult> {
       return enqueue(id, () => api.runTurn(id, input, viewerId))
+    },
+
+    // The whole interview's recording (one per listening stretch). Saved now; the transcript is made in
+    // the background and the session shows it when ready (status processing → ready / failed).
+    addRecording(id: string, audio: { data: Buffer; mime: string }, viewerId?: string): Session {
+      const { session, history } = load(id, viewerId)
+      const clipId = store.saveClip(audio.data, session.id)
+      const rec: Recording = { clipId, status: 'processing', createdAt: new Date().toISOString() }
+      session.recordings = [...(session.recordings ?? []), rec]
+      store.save(session, history)
+      void api.finishRecording(id, clipId)
+      return session
+    },
+
+    async finishRecording(id: string, clipId: string) {
+      const file = store.clipPath(clipId)
+      let turns: TranscriptTurn[] | undefined
+      let error: string | undefined
+      try {
+        // A background job: no viewer to check (the upload route already did).
+        const session = store.get(id)?.session
+        const survey = session && resolveForm(session.formId ?? session.surveyId)
+        turns = file && session && survey ? await transcribeRecording(file, survey, session) : undefined
+      } catch (e) {
+        error = (e as Error).message
+      }
+      // Apply in the session's queue so a late turn and the transcript don't overwrite each other.
+      await enqueue(id, async () => {
+        const row = store.get(id)
+        if (!row) return
+        const { session, history } = row
+        const survey = resolveForm(session.formId ?? session.surveyId)
+        const rec = session.recordings?.find((r) => r.clipId === clipId)
+        if (!rec || !survey) return
+        if (turns) Object.assign(rec, { status: 'ready', turns, error: undefined })
+        else Object.assign(rec, { status: 'failed', error: error ?? 'no transcript' })
+        // Fallback: anything the live pass missed is filled from the whole conversation, never overwriting.
+        if (turns?.length && session.status !== 'confirmed' && survey.questions.some((q) => !session.answers[q.id])) {
+          const text = asText(turns)
+          const r = await extract({ survey, answers: session.answers, transcript: text, language: session.language, formLanguage: survey.language }).catch(() => null)
+          const fresh = verifyUpdates(survey, text, r?.updates ?? []).filter((u) => !session.answers[u.questionId])
+          if (fresh.length) {
+            history.push(structuredClone(session.answers))
+            for (const u of fresh) session.answers[u.questionId] = { ...u, turn: session.turns, source: 'voice', fromTranscript: true }
+            refresh(session, survey)
+          }
+        }
+        if (!session.respondent?.trim()) session.respondent = respondentName(session, survey.questions)
+        store.save(session, history)
+      })
     },
 
     // Respondent withdraws consent: delete the interview and all its audio. Queued behind any turn

@@ -40,6 +40,7 @@ export type Answer = {
   source: 'voice' | 'manual'
   translation?: string
   language?: string
+  fromTranscript?: boolean // filled after the interview from the whole transcript
 }
 export type Prompt = {
   kind: 'missing' | 'contradiction' | 'range' | 'unclear' | 'confirm'
@@ -58,6 +59,17 @@ export type LogEntry = {
   clipId?: string
   filled: string[]
 }
+export type TranscriptTurn = {
+  speaker: 'interviewer' | 'respondent' | 'other'
+  speakerId: string
+  text: string
+  translation?: string
+  language?: string
+  start: number
+  end: number
+  questionIds: string[]
+}
+export type Recording = { clipId: string; status: 'processing' | 'ready' | 'failed'; createdAt: string; turns?: TranscriptTurn[]; error?: string }
 export type Session = {
   id: string
   surveyId: string
@@ -71,6 +83,7 @@ export type Session = {
   interviewer?: string
   respondent?: string
   log?: LogEntry[]
+  recordings?: Recording[]
 }
 export type TurnResult = {
   transcript: string

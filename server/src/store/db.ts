@@ -123,6 +123,10 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
     clipSessionId(id: string): string | null {
       return (clipOwner.get(id) as { session_id: string } | undefined)?.session_id ?? null
     },
+    /** Where a clip lives on disk (the transcript job cuts turns out of the interview recording). */
+    clipPath(id: string): string | null {
+      return CLIP_ID.test(id) ? clipFile(id) : null
+    },
     readClip(id: string): Buffer | null {
       if (!CLIP_ID.test(id)) return null
       const file = path.join(clipDir, `${id}.webm`)
