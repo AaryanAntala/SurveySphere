@@ -1,50 +1,76 @@
-// Mirrors docs/ARCHITECTURE.md §3–4. Change only via a `contract` PR.
-export type L10n = { en: string; hi: string }
+// Mirrors docs/V2.md (overrides ARCHITECTURE.md §3–4). Change only via a `contract` PR.
+export type Text = Record<string, string>
 
-export type Choice = { code: string; en: string; hi: string; aliases: string[] }
+export type QuestionType = 'text' | 'long_text' | 'int' | 'number' | 'choice' | 'multi_choice' | 'yes_no' | 'date' | 'audio'
+export type Choice = { code: string; label: Text; aliases?: string[] }
 export type Question = {
   id: string
-  label: L10n
-  type: 'int' | 'text' | 'choice' | 'yes_no'
+  type: QuestionType
+  label: Text
+  help?: Text
   required: boolean
   min?: number
   max?: number
   choices?: Choice[]
   showIf?: string
 }
-export type Survey = {
+export type Form = {
   id: string
+  title: Text
+  language: string
   version: number
-  title: L10n
   questions: Question[]
-  consistency: { id: string; when: string; message: L10n }[]
+  consistency: { id: string; when: string; message: Text }[]
+  ownerId?: string
+  createdAt?: string
+  updatedAt?: string
 }
+/** Older name; the demo survey is a Form too. */
+export type Survey = Form
 
+export type AnswerValue = string | number | boolean | string[]
 export type Answer = {
   questionId: string
-  value: string | number | boolean
+  value: AnswerValue
   code?: string
   evidence: string
   confidence: number
   clipId?: string
   turn: number
   source: 'voice' | 'manual'
+  translation?: string
+  language?: string
 }
 export type Prompt = {
   kind: 'missing' | 'contradiction' | 'range' | 'unclear' | 'confirm'
   questionId?: string
   ruleId?: string
-  text: L10n
+  text: Text
+}
+export type LogEntry = {
+  id: string
+  turn: number
+  at: string
+  speaker: 'interviewer' | 'respondent'
+  text: string
+  translation?: string
+  language?: string
+  clipId?: string
+  filled: string[]
 }
 export type Session = {
   id: string
   surveyId: string
+  formId?: string
   language: string
   status: 'active' | 'review' | 'confirmed'
   answers: Record<string, Answer>
   prompts: Prompt[]
   turns: number
   createdAt: string
+  interviewer?: string
+  respondent?: string
+  log?: LogEntry[]
 }
 export type TurnResult = {
   transcript: string
@@ -53,6 +79,33 @@ export type TurnResult = {
   updates: Answer[]
   command?: 'next' | 'finish' | 'confirm' | 'undo' | null
   session: Session
+  log?: LogEntry[]
+}
+export type User = { id: string; username: string; createdAt: string }
+export type FormSummary = {
+  id: string
+  title: Text
+  language: string
+  questionCount: number
+  responseCount: number
+  lastResponseAt: string | null
+  updatedAt: string
+}
+export type ResponseSummary = {
+  id: string
+  status: Session['status']
+  createdAt: string
+  interviewer?: string
+  respondent?: string
+  language: string
+  answered: number
+  total: number
 }
 export type Provider = { name: string; ready: boolean; reason?: 'no-key' | 'unreachable' }
 export type Health = { ok: boolean; providers: Record<'stt' | 'llm' | 'tts', Provider[]> }
+
+/** Pick a label in `lang`, else the form language, else English, else whatever exists. */
+export function tr(text: Text | undefined, lang?: string, fallback?: string): string {
+  if (!text) return ''
+  return (lang && text[lang]) || (fallback && text[fallback]) || text.en || Object.values(text)[0] || ''
+}

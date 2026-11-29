@@ -1,89 +1,182 @@
-import { useEffect, useState } from 'react'
-import { Icon } from './components/Icon'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Header, useTitle } from './components/Header'
 import { SettingsSheet } from './components/Sheets'
-import { api, localSession } from './lib/api'
-import type { Health, Session, Survey } from './lib/types'
+import { api } from './lib/api'
+import { loadUser, useAuth } from './lib/auth'
+import { back, Link, match, navigate, usePath } from './lib/router'
+import type { Form, Health, Session } from './lib/types'
+import { Dashboard } from './screens/Dashboard'
 import { Done } from './screens/Done'
+import { FormEditor } from './screens/FormEditor'
 import { Interview } from './screens/Interview'
+import { Login } from './screens/Login'
+import { ResponseDetail } from './screens/ResponseDetail'
+import { Responses } from './screens/Responses'
 import { Start } from './screens/Start'
 import './styles/app.css'
+import './styles/pages.css'
 
-export const PRODUCT_NAME = 'Survey Bol' // placeholder; the name isn't final
+export const PRODUCT_NAME = 'SurveySphere'
 
-type Screen = { name: 'start' } | { name: 'interview'; session: Session; demo: boolean } | { name: 'done'; session: Session }
+// Sessions made without a server (local-…) can't be fetched again, so keep them for the next route.
+export const sessionCache = new Map<string, Session>()
 
 export default function App() {
+  const path = usePath()
+  const auth = useAuth()
   const [health, setHealth] = useState<Health | null>(null)
-  const [survey, setSurvey] = useState<Survey | null>(null)
   const [offline, setOffline] = useState(false)
-  const [language, setLanguage] = useState(() => localStorage.getItem('sb.lang') ?? 'hi')
-  const [screen, setScreen] = useState<Screen>({ name: 'start' })
-  const [settings, setSettings] = useState(false)
 
   useEffect(() => {
+    loadUser()
     api.health().then(setHealth).catch(() => setOffline(true))
-    api
-      .surveys()
-      .then((list) => api.survey(list[0].id))
-      .then(setSurvey)
-      .catch(() => setOffline(true))
   }, [])
 
+  const settings = <SettingsPage health={health} />
+  const page = route(path, health, settings)
+  const needsLogin = page.auth && auth.status === 'out'
   useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [screen.name])
-
-  const pickLanguage = (c: string) => {
-    setLanguage(c)
-    localStorage.setItem('sb.lang', c)
-  }
-
-  const start = async (demo: boolean) => {
-    if (!survey) return
-    const lang = demo ? 'hi' : language // the demo script is in Hindi
-    const session = await api.createSession(survey.id, lang).catch(() => localSession(survey.id, lang))
-    setScreen({ name: 'interview', session, demo })
-  }
+    if (needsLogin) navigate(`/login?next=${encodeURIComponent(path)}`, { replace: true })
+    if (page.guestOnly && auth.status === 'in' && auth.user.id !== 'guest') navigate('/', { replace: true })
+  }, [needsLogin, page.guestOnly, auth, path])
 
   return (
     <div className="shell">
-      <header className="topbar">
-        <button className="brand" onClick={() => screen.name !== 'interview' && setScreen({ name: 'start' })} aria-label={`${PRODUCT_NAME} home`}>
-          <span className="brand-mark" aria-hidden>
-            <span />
-          </span>
-          {PRODUCT_NAME}
-        </button>
-        {screen.name !== 'interview' && (
-          <button className="icon-btn" onClick={() => setSettings(true)} aria-label="Settings">
-            <Icon name="gear" />
-          </button>
-        )}
-      </header>
-
       {offline && (
-        <p className="banner" role="alert" style={{ marginTop: 16 }}>
-          <Icon name="alert" size={18} />
+        <p className="banner banner-top" role="alert">
           Can’t reach the server. Check the connection, then reload.
         </p>
       )}
-
-      {screen.name === 'start' && (
-        <Start survey={survey} health={health} language={language} onLanguage={pickLanguage} onStart={() => start(false)} onDemo={() => start(true)} />
-      )}
-      {screen.name === 'interview' && survey && (
-        <Interview
-          key={screen.session.id}
-          survey={survey}
-          initial={screen.session}
-          health={health}
-          demo={screen.demo}
-          onDone={(session) => setScreen({ name: 'done', session })}
-        />
-      )}
-      {screen.name === 'done' && survey && <Done survey={survey} session={screen.session} onNew={() => setScreen({ name: 'start' })} />}
-
-      {settings && <SettingsSheet health={health} onClose={() => setSettings(false)} />}
+      {page.auth && auth.status !== 'in' ? <div className="page-loading" aria-busy="true" /> : page.el}
     </div>
+  )
+}
+
+type Page = { el: ReactNode; auth?: boolean; guestOnly?: boolean }
+
+function route(path: string, health: Health | null, settings: ReactNode): Page {
+  let m: Record<string, string> | null
+  if (match('/login', path)) return { el: <Login mode="login" />, guestOnly: true }
+  if (match('/signup', path)) return { el: <Login mode="signup" />, guestOnly: true }
+  if (match('/demo', path)) return { el: <DemoRoute health={health} /> }
+  if (match('/', path)) return { el: <Dashboard onSettings={() => navigate('/settings')} />, auth: true }
+  if (match('/settings', path)) return { el: settings, auth: true }
+  if (match('/forms/new', path)) return { el: <FormEditor key="new" />, auth: true }
+  if ((m = match('/forms/:id/edit', path))) return { el: <FormEditor key={m.id} formId={m.id} />, auth: true }
+  if ((m = match('/forms/:id/responses', path))) return { el: <Responses formId={m.id} />, auth: true }
+  if ((m = match('/forms/:id/responses/:sessionId', path))) return { el: <ResponseDetail formId={m.id} sessionId={m.sessionId} />, auth: true }
+  if ((m = match('/forms/:id/start', path))) return { el: <StartRoute key={m.id} formId={m.id} health={health} />, auth: true }
+  if ((m = match('/interview/:sid', path))) return { el: <SessionRoute key={m.sid} sid={m.sid} health={health} view="live" />, auth: true }
+  if ((m = match('/interview/:sid/review', path))) return { el: <SessionRoute key={m.sid} sid={m.sid} health={health} view="review" />, auth: true }
+  if ((m = match('/interview/:sid/done', path))) return { el: <SessionRoute key={m.sid} sid={m.sid} health={health} view="done" /> }
+  return { el: <NotFound /> }
+}
+
+/** Form by id, falling back to the sample survey route before the forms API exists. */
+export async function loadForm(id: string): Promise<Form> {
+  try {
+    return await api.form(id)
+  } catch (e) {
+    if ((e as { status?: number }).status === 404 && id === 'health_household_v1') return api.survey(id)
+    throw e
+  }
+}
+
+function Loading({ error, backTo = '/' }: { error?: string; backTo?: string }) {
+  return (
+    <>
+      <Header backTo={backTo} />
+      <main className="page">{error ? <p className="banner" role="alert">{error}</p> : <div className="page-loading" aria-busy="true" />}</main>
+    </>
+  )
+}
+
+function StartRoute({ formId, health }: { formId: string; health: Health | null }) {
+  const [form, setForm] = useState<Form | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    loadForm(formId).then(setForm, (e) => setError(e.status === 404 ? 'This form doesn’t exist, or isn’t yours.' : e.message))
+  }, [formId])
+  if (!form) return <Loading error={error} />
+  return (
+    <Start
+      form={form}
+      health={health}
+      onStart={async (input) => {
+        const s = await api.createSession({ formId: form.id, ...input })
+        sessionCache.set(s.id, s)
+        navigate(`/interview/${s.id}`, { replace: true })
+      }}
+    />
+  )
+}
+
+function SessionRoute({ sid, health, view }: { sid: string; health: Health | null; view: 'live' | 'review' | 'done' }) {
+  const [data, setData] = useState<{ session: Session; form: Form } | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const cached = sessionCache.get(sid)
+    ;(cached ? Promise.resolve(cached) : api.session(sid))
+      .then(async (session) => ({ session, form: await loadForm(session.formId ?? session.surveyId) }))
+      .then(setData, (e) => setError(e.status === 404 ? 'This interview doesn’t exist any more.' : e.message))
+  }, [sid])
+  if (!data) return <Loading error={error} />
+  const { session, form } = data
+  const toDone = (s: Session) => {
+    sessionCache.set(s.id, s)
+    navigate(`/interview/${s.id}/done`, { replace: true })
+  }
+  if (view === 'done' || session.status === 'confirmed') return <Done form={form} session={session} />
+  return <Interview key={view} form={form} initial={session} health={health} demo={false} review={view === 'review'} onDone={toDone} />
+}
+
+function DemoRoute({ health }: { health: Health | null }) {
+  useTitle('Demo interview')
+  const [data, setData] = useState<{ session: Session; form: Form } | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    api
+      .survey('health_household_v1')
+      .then(async (form) => ({ form, session: await api.createSession({ surveyId: form.id, language: 'hi' }) })) // the demo script is Hindi
+      .then(setData, (e) => setError(e.message))
+  }, [])
+  if (!data) return <Loading error={error} />
+  return (
+    <Interview
+      form={data.form}
+      initial={data.session}
+      health={health}
+      demo
+      onDone={(s) => {
+        sessionCache.set(s.id, s)
+        navigate(`/interview/${s.id}/done`, { replace: true })
+      }}
+    />
+  )
+}
+
+function SettingsPage({ health }: { health: Health | null }) {
+  useTitle('Settings')
+  return (
+    <>
+      <Dashboard onSettings={() => {}} />
+      <SettingsSheet health={health} onClose={() => back('/')} />
+    </>
+  )
+}
+
+function NotFound() {
+  useTitle('Page not found')
+  return (
+    <>
+      <Header backTo="/" />
+      <main className="page empty">
+        <h1>Page not found</h1>
+        <p>The link may be old, or the form was deleted.</p>
+        <Link to="/" className="btn btn-primary">
+          Go to your forms
+        </Link>
+      </main>
+    </>
   )
 }
