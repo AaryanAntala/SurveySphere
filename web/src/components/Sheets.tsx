@@ -58,7 +58,7 @@ export function LanguageSheet({ value, onPick, onClose }: { value: string; onPic
 }
 
 const LABEL: Record<string, string> = {
-  sarvam: 'Sarvam', elevenlabs: 'ElevenLabs', 'groq-whisper': 'Groq Whisper', gemini: 'Gemini', 'local-gpu': 'Local GPU Whisper',
+  sarvam: 'Sarvam', elevenlabs: 'ElevenLabs', 'groq-whisper': 'Groq Whisper', gemini: 'Gemini', 'local-gpu': 'Team GPU Whisper',
   claude: 'Claude Haiku', groq: 'Groq', rules: 'Built-in rules',
 }
 
@@ -81,7 +81,7 @@ export function SettingsSheet({ health, onClose }: { health: Health | null; onCl
                   {health.providers[k].map((p) => (
                     <li key={p.name}>
                       <span>{LABEL[p.name] ?? p.name}</span>
-                      <span className="state" data-ready={p.ready}>{p.ready ? 'Ready' : 'Key not set'}</span>
+                      <span className="state" data-ready={p.ready}>{p.ready ? 'Ready' : p.reason === 'unreachable' ? 'Not reachable' : 'Key not set'}</span>
                     </li>
                   ))}
                   {k === 'stt' && (
