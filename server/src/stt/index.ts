@@ -1,7 +1,7 @@
 import { geminiClient, geminiModel, logProvider, okJson, withTimeout } from '../http.js'
 import { has } from '../providers.js'
 
-// Speech-to-text chain: local GPU Whisper (LOCAL_STT_URL) → Sarvam Saaras → Groq Whisper → Gemini (audio).
+// Speech-to-text chain: local GPU Whisper (LOCAL_STT_URL) → ElevenLabs Scribe → Sarvam Saaras → Groq Whisper → Gemini (audio).
 // Providers without a key are skipped. Each gets 8 s. Returns null when none could transcribe,
 // and the client then falls back to its own Web Speech transcript.
 
@@ -26,6 +26,25 @@ export const providers: Stt[] = [
       fd.append('language', base(lang))
       const url = `${process.env.LOCAL_STT_URL!.replace(/\/$/, '')}/transcribe`
       return (await okJson('local-gpu', await fetch(url, { method: 'POST', body: fd, signal }))).text ?? ''
+    },
+  },
+  {
+    // ElevenLabs Scribe: strong on Hindi and code-mixed speech.
+    name: 'elevenlabs',
+    ready: () => has('ELEVENLABS_API_KEY'),
+    async run(audio, mime, lang, signal) {
+      const fd = new FormData()
+      fd.append('file', blob(audio, mime), `turn.${ext(mime)}`)
+      fd.append('model_id', process.env.ELEVENLABS_STT_MODEL?.trim() || 'scribe_v3')
+      fd.append('language_code', base(lang))
+      fd.append('tag_audio_events', 'false')
+      const r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
+        method: 'POST',
+        headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY! },
+        body: fd,
+        signal,
+      })
+      return (await okJson('elevenlabs', r)).text ?? ''
     },
   },
   {

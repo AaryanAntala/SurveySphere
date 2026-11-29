@@ -1,10 +1,39 @@
-import { logProvider, okJson, withTimeout } from './http.js'
+import { logProvider, okJson, ProviderError, withTimeout } from './http.js'
 import { has } from './providers.js'
 
-// Server TTS with Sarvam Bulbul. Returns null without a key, and the client uses speechSynthesis.
+// Server TTS: ElevenLabs, then Sarvam Bulbul. Returns null without a key, and the client uses speechSynthesis.
 const LANGS = new Set(['hi', 'bn', 'ta', 'te', 'gu', 'kn', 'ml', 'mr', 'pa', 'en'])
 
-export async function speak(text: string, language: string): Promise<{ audio: Buffer; mime: string } | null> {
+type Audio = { audio: Buffer; mime: string }
+
+export async function speak(text: string, language: string): Promise<Audio | null> {
+  return (await elevenlabs(text)) ?? (await sarvam(text, language))
+}
+
+async function elevenlabs(text: string): Promise<Audio | null> {
+  if (!has('ELEVENLABS_API_KEY')) return null
+  const voice = process.env.ELEVENLABS_VOICE_ID?.trim() || 'JBFqnCBsd6RMkjVDRZzb'
+  const start = Date.now()
+  try {
+    const audio = await withTimeout(async (signal) => {
+      const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_64`, {
+        method: 'POST',
+        headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY!, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text.slice(0, 2500), model_id: process.env.ELEVENLABS_TTS_MODEL?.trim() || 'eleven_multilingual_v2' }),
+        signal,
+      })
+      if (!r.ok) throw new ProviderError('elevenlabs-tts', r.status)
+      return Buffer.from(await r.arrayBuffer())
+    })
+    logProvider('tts', 'elevenlabs', Date.now() - start)
+    return audio.length ? { audio, mime: 'audio/mpeg' } : null
+  } catch (e) {
+    logProvider('tts', 'elevenlabs', Date.now() - start, e)
+    return null
+  }
+}
+
+async function sarvam(text: string, language: string): Promise<Audio | null> {
   if (!has('SARVAM_API_KEY')) return null
   const lang = language.split('-')[0]
   const start = Date.now()
