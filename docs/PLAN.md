@@ -28,7 +28,7 @@ Each person's Claude Code works from GitHub issues (see `CLAUDE.md`).
 1. **Questionnaire:** a preloaded household health survey (`survey/health_household_v1.json`, 12 questions, English and Hindi labels).
 2. **Consent:** a consent screen comes before any recording.
 3. **One-tap continuous listening:** Start → the mic stays on, and the client cuts audio at natural pauses into turns (UX brief v2). Pause and Finish. Opus audio with noise suppression.
-4. **Speech-to-text chain:** Sarvam Saaras → Groq Whisper → local GPU Whisper (optional) → browser Web Speech (needs no key).
+4. **Speech-to-text chain:** team GPU Whisper (`LOCAL_STT_URL`, tried first) → Sarvam Saaras → Groq Whisper → Gemini → browser Web Speech (needs no key).
 5. **Multi-field extraction:** one answer can fill several fields. Claude Haiku with structured output, then Gemini, then Groq, then a rule-based extractor when there's no key.
 6. **Evidence on every field:** the quoted source words, a confidence score and a playable audio clip.
 7. **Prompts:**
