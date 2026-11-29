@@ -12,7 +12,6 @@ import { demoScript, loadSurveys } from './surveys.js'
 import { speak } from './tts.js'
 import { toCsv } from './export.js'
 import { limits } from './ratelimit.js'
-import { timingSafeEqual } from 'node:crypto'
 import { ApiError } from './types.js'
 import type { Extractor } from './extract/index.js'
 import type { transcribe } from './stt/index.js'
@@ -127,15 +126,10 @@ export function createApp(opts: AppOptions = {}) {
     }),
   )
 
-  // Exports: one session or all sessions of a survey (default: the first survey), as CSV or JSON.
+  // Per-session exports (v1, still used by older clients). Per-form exports live in forms-api.ts.
   const clipUrl = (req: Request) => (id: string) => `${req.protocol}://${req.get('host')}/api/clips/${id}`
   const sendCsv = (res: Response, name: string, csv: string) =>
     res.type('text/csv; charset=utf-8').attachment(`${name}.csv`).send(csv)
-  const surveyFor = (id: unknown) => {
-    const s = surveys[typeof id === 'string' && id ? id : Object.keys(surveys)[0]]
-    if (!s) throw new ApiError(404, 'not_found', 'Unknown survey')
-    return s
-  }
   app.get('/api/sessions/:id/export.csv', (req, res) => {
     const { session: s, form } = sessions.withForm(req.params.id, viewer(res))
     sendCsv(res, `survey-bol-${s.id}`, toCsv(form, [s], clipUrl(req)))
@@ -144,32 +138,7 @@ export function createApp(opts: AppOptions = {}) {
     const { session: s, form } = sessions.withForm(req.params.id, viewer(res))
     res.attachment(`survey-bol-${s.id}.json`).json({ survey: { id: form.id, version: form.version }, sessions: [s] })
   })
-  // All-sessions exports hold every respondent's answers, so on a public URL they're locked: they need
-  // EXPORT_TOKEN set on the server and sent as X-Export-Token. Per-session export stays open (it needs
-  // the session's unguessable id), and the Done screen builds its own CSV.
-  const exportAllowed = (req: Request) => {
-    const want = process.env.EXPORT_TOKEN?.trim()
-    if (!want) throw new ApiError(403, 'export_locked', 'Exporting all interviews is off. Set EXPORT_TOKEN on the server to enable it.')
-    const got = req.get('x-export-token') ?? ''
-    // Compare byte lengths: a non-ASCII header can match in characters but not bytes, and
-    // timingSafeEqual throws on unequal buffers (that was a 500 instead of a 403).
-    const a = Buffer.from(got)
-    const b = Buffer.from(want)
-    if (a.length !== b.length || !timingSafeEqual(a, b))
-      throw new ApiError(403, 'export_locked', 'Missing or wrong X-Export-Token')
-  }
-  app.get('/api/export.csv', (req, res) => {
-    exportAllowed(req)
-    const survey = surveyFor(req.query.surveyId)
-    sendCsv(res, `survey-bol-${survey.id}`, toCsv(survey, sessions.list().filter((s) => s.surveyId === survey.id), clipUrl(req)))
-  })
-  app.get('/api/export.json', (req, res) => {
-    exportAllowed(req)
-    const survey = surveyFor(req.query.surveyId)
-    res
-      .attachment(`survey-bol-${survey.id}.json`)
-      .json({ survey: { id: survey.id, version: survey.version }, sessions: sessions.list().filter((s) => s.surveyId === survey.id) })
-  })
+  // All-sessions exports moved to per-form, owner-only routes (docs/V2.md §2): /api/forms/:id/export.{csv,zip}.
 
   app.get('/api/clips/:clipId', (req, res) => {
     // A clip of a user's interview needs that user (sessions.get does the owner check).
