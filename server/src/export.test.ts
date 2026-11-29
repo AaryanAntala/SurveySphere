@@ -86,6 +86,8 @@ test('export routes return csv and json for one and all sessions', async () => {
   try {
     assert.equal((await fetch(`${base}/export.json`)).status, 403, 'no header')
     assert.equal((await fetch(`${base}/export.json`, { headers: { 'X-Export-Token': 'wrong-secret' } })).status, 403)
+    // Same character count, more bytes (latin1 é): must be a 403, not a 500 from timingSafeEqual.
+    assert.equal((await fetch(`${base}/export.json`, { headers: { 'X-Export-Token': 'é'.repeat('team-secret'.length) } })).status, 403)
     const h = { headers: { 'X-Export-Token': 'team-secret' } }
     const all = (await (await fetch(`${base}/export.csv`, h)).text()).trim().split('\r\n')
     assert.equal(all.length, 2)

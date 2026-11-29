@@ -129,7 +129,11 @@ export function createApp(opts: AppOptions = {}) {
     const want = process.env.EXPORT_TOKEN?.trim()
     if (!want) throw new ApiError(403, 'export_locked', 'Exporting all interviews is off. Set EXPORT_TOKEN on the server to enable it.')
     const got = req.get('x-export-token') ?? ''
-    if (got.length !== want.length || !timingSafeEqual(Buffer.from(got), Buffer.from(want)))
+    // Compare byte lengths: a non-ASCII header can match in characters but not bytes, and
+    // timingSafeEqual throws on unequal buffers (that was a 500 instead of a 403).
+    const a = Buffer.from(got)
+    const b = Buffer.from(want)
+    if (a.length !== b.length || !timingSafeEqual(a, b))
       throw new ApiError(403, 'export_locked', 'Missing or wrong X-Export-Token')
   }
   app.get('/api/export.csv', (req, res) => {
