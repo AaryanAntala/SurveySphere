@@ -223,6 +223,12 @@ export function extractRules(survey: Survey, transcript: string, askedQuestionId
   const parts = splitSpeakers(survey, transcript)
   const utterances = parts.map(({ speaker, text }) => ({ speaker, text }))
   if (!parts.some((p) => p.speaker === 'interviewer')) return { utterances, ...extractTurn(survey, transcript, askedQuestionId) }
+  // Only question-like lines: either the interviewer asking, or STT put a "?" on an answer ("ಸಿಲಿಂಡರ್ ಇದೆ?").
+  // Read it anyway, but below 0.6, so the app shows it amber and re-asks instead of trusting it.
+  if (!parts.some((p) => p.speaker === 'respondent')) {
+    const r = extractTurn(survey, transcript, askedQuestionId)
+    return { ...r, utterances, updates: r.updates.map((u) => ({ ...u, confidence: Math.min(u.confidence, 0.55) })) }
+  }
   const updates = new Map<string, Update>()
   let command: Extraction['command'] = null
   let asked = askedQuestionId

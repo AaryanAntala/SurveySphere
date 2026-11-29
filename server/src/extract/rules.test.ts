@@ -126,6 +126,10 @@ test('v2: interviewer lines are split off and never fill a field', () => {
   assert.deepEqual(values(run('पाँच साल से छोटे कितने बच्चे हैं?', 'children_under_5')), {})
   // An answer that is part of a question label is still the respondent ("कोई स्वास्थ्य बीमा (जैसे आयुष्मान कार्ड)?").
   assert.deepEqual(run('आयुष्मान कार्ड', 'health_insurance').utterances, [{ speaker: 'respondent', text: 'आयुष्मान कार्ड' }])
+  // STT sometimes ends an answer with "?": it still fills, but amber (below 0.6).
+  const q = run('हमारे घर में गैस सिलेंडर है?', 'cooking_fuel')
+  assert.deepEqual(values(q), { cooking_fuel: 'lpg' })
+  assert.ok(q.updates[0].confidence < 0.6)
   // A plain answer stays one respondent utterance, exactly as before.
   assert.deepEqual(run('हम पाँच लोग हैं', 'household_size').utterances, [{ speaker: 'respondent', text: 'हम पाँच लोग हैं' }])
 })
