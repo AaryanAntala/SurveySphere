@@ -44,7 +44,7 @@ Typed survey tools (ODK, SurveyCTO, Kobo) make the interviewer type. AI phone-su
 ## Capabilities and Constraints
 
 - **Questionnaires:** JSON files (`survey/*.json`). The current one is a 12-question household health survey with English and Hindi labels and consistency rules.
-- **Speech-to-text chain:** Sarvam → Groq Whisper → Gemini → local GPU Whisper → browser Web Speech. Text-to-speech: Sarvam or browser speechSynthesis.
+- **Speech-to-text chain:** team GPU Whisper → ElevenLabs Scribe → Sarvam → Groq Whisper → Gemini → browser Web Speech. Text-to-speech: ElevenLabs, then Sarvam, then browser speechSynthesis.
 - **Extraction chain:** Claude Haiku → Gemini → Groq → rule-based extractor.
 - **Logic:** validation and consistency logic is plain code. The AI only extracts.
 - **Languages:** respondent speech and the language picker should cover **every language Wispr Flow supports** (100+). The quality of each depends on what the speech-to-text provider supports: Sarvam is strongest for Indian languages, and Whisper covers the long tail. Prompt text exists in English and Hindi today. Other languages fall back to English prompt text, spoken through text-to-speech where available.
