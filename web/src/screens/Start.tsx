@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Header, useTitle } from '../components/Header'
 import { useAuth } from '../lib/auth'
+import { api } from '../lib/api'
 import { Icon } from '../components/Icon'
 import { LanguageSheet } from '../components/Sheets'
 import { LANGUAGES, langName } from '../lib/languages'
-import { speak } from '../lib/speak'
+import { speak, stopSpeaking } from '../lib/speak'
 import { tr, type Form, type Health } from '../lib/types'
 
 const CONSENT = {
@@ -32,6 +33,16 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
   const serverStt = health?.providers.stt.some((p) => p.ready)
   const survey = form
   const visible = form.questions.length
+
+  const langRef = useRef(language)
+  langRef.current = language
+  // The consent in the respondent's own language (translated once, cached on the server).
+  const readConsent = async () => {
+    if (language === 'hi' || language === 'en') return speak(CONSENT[language], language)
+    const lang = language
+    const t = await api.translateText(CONSENT.en, lang).catch(() => null)
+    if (langRef.current === lang) speak(t?.text ?? CONSENT.en, t ? lang : 'en') // not if the language changed meanwhile
+  }
 
   const start = async () => {
     setBusy(true)
@@ -90,7 +101,7 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
               className="link"
               onClick={(e) => {
                 e.preventDefault()
-                speak(language === 'hi' ? CONSENT.hi : CONSENT.en, language === 'hi' ? 'hi' : 'en')
+                readConsent()
               }}
             >
               Read consent aloud
@@ -149,6 +160,7 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
           value={language}
           onClose={() => setPicking(false)}
           onPick={(c) => {
+            stopSpeaking() // the consent in the old language stops
             setLanguage(c)
             setPicking(false)
           }}
