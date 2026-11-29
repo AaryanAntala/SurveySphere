@@ -2,7 +2,8 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
-import { loadUser, mountAuth } from './auth.js'
+import { currentUser, loadUser, mountAuth, requireUser } from './auth.js'
+import { mountForms } from './forms-api.js'
 import { sampleCopy, SAMPLE_FORM_ID } from './forms.js'
 import { providerStatus, refreshGpuStatus } from './providers.js'
 import { createSessions, type TurnInput } from './sessions.js'
@@ -75,6 +76,8 @@ export function createApp(opts: AppOptions = {}) {
     if (sample) store.createForm(sampleCopy(sample, user.id))
   })
 
+  mountForms(app, store, wrap, requireUser)
+
   app.get(
     '/api/health',
     wrap(async (_req, res) => {
@@ -102,22 +105,24 @@ export function createApp(opts: AppOptions = {}) {
   const ttsLimit = limits.tts()
   const sessionLimit = limits.sessions()
 
-  app.post('/api/sessions', sessionLimit, (req, res) => res.status(201).json(sessions.create(req.body)))
-  app.get('/api/sessions/:id', (req, res) => res.json(sessions.get(req.params.id)))
+  // docs/V2.md §2: a user's sessions need that user; demo sessions (no owner) stay public.
+  const viewer = (res: Response) => currentUser(res)?.id
+  app.post('/api/sessions', sessionLimit, (req, res) => res.status(201).json(sessions.create(req.body, viewer(res))))
+  app.get('/api/sessions/:id', (req, res) => res.json(sessions.get(req.params.id, viewer(res))))
   app.post(
     '/api/sessions/:id/turns',
     turnLimit,
-    wrap(async (req, res) => res.json(await sessions.turn(req.params.id as string, await readTurn(req)))),
+    wrap(async (req, res) => res.json(await sessions.turn(req.params.id as string, await readTurn(req), viewer(res)))),
   )
   app.patch('/api/sessions/:id/answers/:questionId', (req, res) =>
-    res.json(sessions.setAnswer(req.params.id, req.params.questionId, req.body?.value)),
+    res.json(sessions.setAnswer(req.params.id, req.params.questionId, req.body?.value, viewer(res))),
   )
-  app.post('/api/sessions/:id/confirm', (req, res) => res.json(sessions.confirm(req.params.id)))
+  app.post('/api/sessions/:id/confirm', (req, res) => res.json(sessions.confirm(req.params.id, viewer(res))))
   // Withdraw consent: removes the interview, its answers and every audio clip. 204, or 404 if unknown.
   app.delete(
     '/api/sessions/:id',
     wrap(async (req, res) => {
-      await sessions.remove(req.params.id as string)
+      await sessions.remove(req.params.id as string, viewer(res))
       res.status(204).end()
     }),
   )
@@ -132,12 +137,12 @@ export function createApp(opts: AppOptions = {}) {
     return s
   }
   app.get('/api/sessions/:id/export.csv', (req, res) => {
-    const s = sessions.get(req.params.id)
-    sendCsv(res, `survey-bol-${s.id}`, toCsv(surveys[s.surveyId], [s], clipUrl(req)))
+    const { session: s, form } = sessions.withForm(req.params.id, viewer(res))
+    sendCsv(res, `survey-bol-${s.id}`, toCsv(form, [s], clipUrl(req)))
   })
   app.get('/api/sessions/:id/export.json', (req, res) => {
-    const s = sessions.get(req.params.id)
-    res.attachment(`survey-bol-${s.id}.json`).json({ survey: { id: s.surveyId, version: surveys[s.surveyId].version }, sessions: [s] })
+    const { session: s, form } = sessions.withForm(req.params.id, viewer(res))
+    res.attachment(`survey-bol-${s.id}.json`).json({ survey: { id: form.id, version: form.version }, sessions: [s] })
   })
   // All-sessions exports hold every respondent's answers, so on a public URL they're locked: they need
   // EXPORT_TOKEN set on the server and sent as X-Export-Token. Per-session export stays open (it needs
@@ -167,6 +172,9 @@ export function createApp(opts: AppOptions = {}) {
   })
 
   app.get('/api/clips/:clipId', (req, res) => {
+    // A clip of a user's interview needs that user (sessions.get does the owner check).
+    const owner = store.clipSessionId(req.params.clipId)
+    if (owner) sessions.get(owner, viewer(res))
     const clip = store.readClip(req.params.clipId)
     if (!clip) throw new ApiError(404, 'not_found', 'Unknown clip')
     res.type('audio/webm').set('Cache-Control', 'private, max-age=86400').send(clip)

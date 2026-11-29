@@ -3,12 +3,15 @@ import { extract as defaultExtract, type Extractor } from './extract/index.js'
 import { detectCommand } from './commands.js'
 import { evaluate, visibleQuestionIds } from './rules/engine.js'
 import type { Store } from './store/db.js'
+import { normalizeForm } from './forms.js'
 import { transcribe as defaultTranscribe } from './stt/index.js'
 import {
   ApiError,
   type Answer,
   type AnswerValue,
+  type Choice,
   type ExtractUpdate,
+  type Form,
   type Question,
   type Session,
   type Survey,
@@ -34,12 +37,33 @@ const NO = new Set(['false', 'no', 'n', 'nahi', 'nahin', 'na', 'नहीं', '
 const norm = (s: string) => s.toLowerCase().normalize('NFC').replace(/\s+/g, ' ').trim()
 
 // Turns whatever a provider or a manual edit sent into a value of the question's type, or null.
+// docs/V2.md §4: values are stored in the form language: codes for choices, digits, YYYY-MM-DD, booleans.
+const choiceMatches = (c: Choice, w: string) =>
+  norm(c.code) === w ||
+  Object.values(c.label ?? {}).some((l) => norm(l) === w) ||
+  [c.en, c.hi].some((l) => l && norm(l) === w) ||
+  (c.aliases ?? []).some((a) => norm(a) === w)
+
+function toDate(raw: unknown): string | null {
+  const s = String(raw).trim()
+  let y: number, m: number, d: number
+  let r = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+  if (r) [y, m, d] = [+r[1], +r[2], +r[3]]
+  else if ((r = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/))) [d, m, y] = [+r[1], +r[2], +r[3]] // Indian order: DD/MM/YYYY
+  else return null
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null
+  return dt.toISOString().slice(0, 10)
+}
+
 export function coerce(q: Question, raw: unknown, code?: string): { value: AnswerValue; code?: string } | null {
   if (raw === null || raw === undefined) return null
   switch (q.type) {
-    case 'int': {
+    case 'int':
+    case 'number': {
       const n = typeof raw === 'number' ? raw : Number(String(raw).replace(/[,\s₹]/g, ''))
-      return Number.isFinite(n) ? { value: Math.round(n) } : null
+      if (!Number.isFinite(n)) return null
+      return { value: q.type === 'int' ? Math.round(n) : n }
     }
     case 'yes_no': {
       if (typeof raw === 'boolean') return { value: raw }
@@ -51,18 +75,32 @@ export function coerce(q: Question, raw: unknown, code?: string): { value: Answe
     case 'choice': {
       const wanted = [code, raw].filter((x) => x !== undefined && x !== null).map((x) => norm(String(x)))
       for (const w of wanted) {
-        const c = q.choices?.find(
-          (c) => norm(c.code) === w || norm(c.en) === w || norm(c.hi) === w || c.aliases.some((a) => norm(a) === w),
-        )
+        const c = q.choices?.find((c) => choiceMatches(c, w))
         if (c) return { value: c.code, code: c.code }
       }
       return null
     }
-    case 'text': {
+    case 'multi_choice': {
+      // An array of codes/labels, or one string like "gas, lakdi" → known codes in form order, no repeats.
+      const parts = (Array.isArray(raw) ? raw : String(raw).split(/\s*(?:,|;|\/|\band\b|\baur\b|और)\s*/))
+        .map((x) => norm(String(x)))
+        .filter(Boolean)
+      const codes = (q.choices ?? []).filter((c) => parts.some((p) => choiceMatches(c, p))).map((c) => c.code)
+      return codes.length ? { value: codes } : null
+    }
+    case 'date': {
+      const d = toDate(raw)
+      return d ? { value: d } : null
+    }
+    case 'text':
+    case 'long_text':
+    case 'audio': {
+      // audio: the value is the original words; the recording is the answer's clipId.
       const s = String(raw).trim()
-      return s ? { value: s.slice(0, 500) } : null
+      return s ? { value: s.slice(0, q.type === 'text' ? 500 : 5000) } : null
     }
   }
+  return null
 }
 
 // The server, not the model, decides if an update is trustworthy: the evidence must be in the transcript.
@@ -83,11 +121,27 @@ export function verifyUpdates(survey: Survey, transcript: string, updates: Extra
 }
 
 export function createSessions({ store, surveys, transcribe = defaultTranscribe, extract = defaultExtract }: Deps) {
-  function load(id: string) {
+  // A session's form: a user's form from the store, or a shared survey file (the public demo).
+  function resolveForm(formId: string): Form | null {
+    const stored = store.getForm(formId)
+    if (stored) return normalizeForm(stored)
+    return surveys[formId] ? normalizeForm(surveys[formId]) : null
+  }
+
+  // docs/V2.md §2: a session with an owner needs that owner logged in (401 if nobody, 404 for anyone
+  // else, so ids can't be probed). Demo sessions have no owner and stay public.
+  function canSee(session: Session, viewerId?: string) {
+    if (!session.ownerId) return
+    if (!viewerId) throw new ApiError(401, 'auth_required', 'Please log in')
+    if (viewerId !== session.ownerId) throw new ApiError(404, 'not_found', 'Unknown session')
+  }
+
+  function load(id: string, viewerId?: string) {
     const row = store.get(id)
     if (!row) throw new ApiError(404, 'not_found', 'Unknown session')
-    const survey = surveys[row.session.surveyId]
-    if (!survey) throw new ApiError(500, 'survey_missing', 'Survey for this session is gone')
+    canSee(row.session, viewerId)
+    const survey = resolveForm(row.session.formId ?? row.session.surveyId)
+    if (!survey) throw new ApiError(410, 'form_deleted', 'The form for this interview was deleted')
     return { ...row, survey }
   }
 
@@ -112,14 +166,31 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
     return run
   }
   const api = {
-    create(body: any): Session {
-      const survey = surveys[body?.surveyId]
-      if (!survey) throw new ApiError(400, 'bad_survey', 'Unknown surveyId')
+    // { formId, language?, consent, interviewer?, respondent? }. `surveyId` still works for the demo.
+    // A user's form needs its owner logged in; the shared demo survey needs no login.
+    create(body: any, viewerId?: string): Session {
+      const formId = typeof body?.formId === 'string' ? body.formId : body?.surveyId
+      const stored = typeof formId === 'string' ? store.getForm(formId) : null
+      let survey: Form | null
+      if (stored) {
+        if (!viewerId) throw new ApiError(401, 'auth_required', 'Please log in')
+        if (stored.ownerId !== viewerId) throw new ApiError(404, 'not_found', 'Unknown form')
+        survey = normalizeForm(stored)
+      } else {
+        survey = typeof formId === 'string' && surveys[formId] ? normalizeForm(surveys[formId]) : null
+      }
+      if (!survey) throw new ApiError(400, 'bad_survey', 'Unknown formId')
       if (body?.consent !== true) throw new ApiError(400, 'consent_required', 'Consent must be true before recording')
-      const language = typeof body?.language === 'string' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(body.language) ? body.language : 'hi'
+      const language =
+        typeof body?.language === 'string' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(body.language) ? body.language : 'hi' // spoken-language hint; #60 adds auto-detection
+      const name = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : undefined)
       const session: Session = {
         id: randomUUID(),
         surveyId: survey.id,
+        formId: survey.id,
+        ...(stored ? { ownerId: viewerId } : {}),
+        ...(name(body?.interviewer) ? { interviewer: name(body.interviewer) } : {}),
+        ...(name(body?.respondent) ? { respondent: name(body.respondent) } : {}),
         language,
         status: 'active',
         answers: {},
@@ -132,16 +203,22 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       return session
     },
 
-    get(id: string): Session {
-      return load(id).session
+    get(id: string, viewerId?: string): Session {
+      return load(id, viewerId).session
+    },
+
+    // The session plus the form it was taken on (for exports and the responses pages).
+    withForm(id: string, viewerId?: string): { session: Session; form: Form } {
+      const { session, survey } = load(id, viewerId)
+      return { session, form: survey }
     },
 
     list(): Session[] {
       return store.all()
     },
 
-    setAnswer(id: string, questionId: string, raw: unknown): Session {
-      const { session, history, survey } = load(id)
+    setAnswer(id: string, questionId: string, raw: unknown, viewerId?: string): Session {
+      const { session, history, survey } = load(id, viewerId)
       assertEditable(session)
       const q = survey.questions.find((q) => q.id === questionId)
       if (!q) throw new ApiError(404, 'not_found', 'Unknown question')
@@ -158,8 +235,8 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       return session
     },
 
-    confirm(id: string): Session {
-      const { session, history, survey } = load(id)
+    confirm(id: string, viewerId?: string): Session {
+      const { session, history, survey } = load(id, viewerId)
       session.status = 'confirmed'
       refresh(session, survey)
       store.save(session, history)
@@ -168,20 +245,21 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
 
     // Turns of one session run one at a time, in arrival order. Run in parallel, each would read the
     // old answers and the slower one would save over the faster one's fields.
-    turn(id: string, input: TurnInput): Promise<TurnResult> {
-      return enqueue(id, () => api.runTurn(id, input))
+    turn(id: string, input: TurnInput, viewerId?: string): Promise<TurnResult> {
+      return enqueue(id, () => api.runTurn(id, input, viewerId))
     },
 
     // Respondent withdraws consent: delete the interview and all its audio. Queued behind any turn
     // in flight, so a late turn can't write the data back after it's gone.
-    remove(id: string): Promise<void> {
+    remove(id: string, viewerId?: string): Promise<void> {
       return enqueue(id, async () => {
+        load(id, viewerId) // 404 / 401 / owner check before deleting anything
         if (!store.deleteSession(id)) throw new ApiError(404, 'not_found', 'Unknown session')
       })
     },
 
-    async runTurn(id: string, input: TurnInput): Promise<TurnResult> {
-      const { session, history, survey } = load(id)
+    async runTurn(id: string, input: TurnInput, viewerId?: string): Promise<TurnResult> {
+      const { session, history, survey } = load(id, viewerId)
       assertEditable(session)
 
       let transcript = input.transcript?.trim() ?? ''
