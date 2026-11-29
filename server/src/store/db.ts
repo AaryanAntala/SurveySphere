@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import type { Answer, Session } from '../types.js'
+import type { Answer, Session, User } from '../types.js'
 
 // Sessions live in SQLite (one JSON row each). Audio clips are plain files next to it.
 // `history` keeps a snapshot of the answers before each turn so "undo" can roll back.
@@ -27,7 +27,25 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
     id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL
   );
-  CREATE INDEX IF NOT EXISTS clips_by_session ON clips (session_id)`)
+  CREATE INDEX IF NOT EXISTS clips_by_session ON clips (session_id);
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS auth_sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS forms (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT,
+    updated_at TEXT NOT NULL,
+    data TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS forms_by_owner ON forms (owner_id)`)
 
   const insert = db.prepare('INSERT INTO sessions (id, created_at, data) VALUES (?, ?, ?)')
   const select = db.prepare('SELECT data, history FROM sessions WHERE id = ?')
@@ -38,6 +56,17 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
   const dropClips = db.prepare('DELETE FROM clips WHERE session_id = ?')
   const dropSession = db.prepare('DELETE FROM sessions WHERE id = ?')
   const clipFile = (id: string) => path.join(clipDir, `${id}.webm`)
+  const insertUser = db.prepare('INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)')
+  const userByName = db.prepare('SELECT id, username, password_hash, created_at FROM users WHERE username = ?')
+  const userById = db.prepare('SELECT id, username, created_at FROM users WHERE id = ?')
+  const insertAuth = db.prepare('INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
+  const selectAuth = db.prepare('SELECT user_id, expires_at FROM auth_sessions WHERE token_hash = ?')
+  const dropAuth = db.prepare('DELETE FROM auth_sessions WHERE token_hash = ?')
+  const dropExpiredAuth = db.prepare('DELETE FROM auth_sessions WHERE expires_at < ?')
+  const insertForm = db.prepare('INSERT INTO forms (id, owner_id, updated_at, data) VALUES (?, ?, ?, ?)')
+  const formsOf = db.prepare('SELECT data FROM forms WHERE owner_id = ? ORDER BY updated_at DESC')
+  type UserRow = { id: string; username: string; created_at: string }
+  const toUser = (r: UserRow): User => ({ id: r.id, username: r.username, createdAt: r.created_at })
 
   return {
     create(session: Session) {
@@ -76,6 +105,45 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
       if (!CLIP_ID.test(id)) return null
       const file = path.join(clipDir, `${id}.webm`)
       return existsSync(file) ? readFileSync(file) : null
+    },
+    // --- accounts (docs/V2.md §2). Login tokens are stored only as a SHA-256 hash.
+    createUser(username: string, passwordHash: string): User | null {
+      const user = { id: randomUUID(), username, createdAt: new Date().toISOString() }
+      try {
+        insertUser.run(user.id, username, passwordHash, user.createdAt)
+      } catch (e) {
+        if (String((e as Error).message).includes('UNIQUE')) return null // username taken
+        throw e
+      }
+      return user
+    },
+    findLogin(username: string): { user: User; passwordHash: string } | null {
+      const r = userByName.get(username) as (UserRow & { password_hash: string }) | undefined
+      return r ? { user: toUser(r), passwordHash: r.password_hash } : null
+    },
+    getUser(id: string): User | null {
+      const r = userById.get(id) as UserRow | undefined
+      return r ? toUser(r) : null
+    },
+    startAuth(tokenHash: string, userId: string, ttlMs: number) {
+      dropExpiredAuth.run(Date.now())
+      insertAuth.run(tokenHash, userId, Date.now() + ttlMs)
+    },
+    authUser(tokenHash: string): User | null {
+      const r = selectAuth.get(tokenHash) as { user_id: string; expires_at: number } | undefined
+      if (!r || r.expires_at < Date.now()) return null
+      const u = userById.get(r.user_id) as UserRow | undefined
+      return u ? toUser(u) : null
+    },
+    endAuth(tokenHash: string) {
+      dropAuth.run(tokenHash)
+    },
+    // --- forms (the full API comes in #58)
+    createForm(form: { id: string; ownerId?: string; updatedAt: string }) {
+      insertForm.run(form.id, form.ownerId ?? null, form.updatedAt, JSON.stringify(form))
+    },
+    listForms(ownerId: string): any[] {
+      return (formsOf.all(ownerId) as { data: string }[]).map((r) => JSON.parse(r.data))
     },
     close() {
       db.close()
