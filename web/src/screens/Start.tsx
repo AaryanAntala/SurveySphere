@@ -77,8 +77,8 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
           </label>
           <label className="panel-row">
             <span className="grow">
-              <span className="k">Respondent (optional)</span>
-              <input className="input input-bare" placeholder="Name or household ID" value={respondent} onChange={(e) => setRespondent(e.target.value)} />
+              <span className="k">Respondent’s name</span>
+              <input className="input input-bare" placeholder="Type it, or it’s taken from the interview" value={respondent} onChange={(e) => setRespondent(e.target.value)} autoComplete="off" />
             </span>
           </label>
           <button className="panel-row" onClick={() => setPicking(true)}>
