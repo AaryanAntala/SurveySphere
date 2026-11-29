@@ -917,3 +917,99 @@ kbd {
     margin-top: 0;
   }
 }
+
+/* Realtime words + app-asks switch */
+.iv-log .bubble.partial {
+  align-self: flex-start;
+  background: transparent;
+  border: 1.5px dashed var(--ink-4);
+  color: var(--ink-2);
+  animation: none;
+}
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--ink-3);
+  animation: blink 1s steps(2) infinite;
+}
+.bubble-lang {
+  font-size: var(--fs-tiny);
+  opacity: 0.6;
+  margin-left: auto;
+  margin-right: 8px;
+}
+.iv-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 4px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.iv-controls .switch {
+  min-height: 40px;
+}
+.iv-log .bubble[id^='draft'],
+.iv-log .bubble.is-draft {
+  opacity: 0.6;
+}
+
+/* ---------- Start: one screen on laptops (details · Start · how it runs) ---------- */
+.start-v2 {
+  max-width: 1180px;
+}
+.start-v2 section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-row);
+  background: var(--surface);
+  cursor: pointer;
+  font-weight: 600;
+}
+.consent > span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.consent .link {
+  min-height: 32px;
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+}
+.seg-stack {
+  grid-template-columns: 1fr;
+}
+@media (min-width: 1024px) {
+  .start-v2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px minmax(0, 1fr);
+    gap: 40px;
+    align-items: center;
+    min-height: calc(100dvh - 72px);
+    padding-top: 8px;
+    padding-bottom: 24px;
+  }
+  .start-mid {
+    align-items: stretch;
+  }
+  .start-mid .mic-wrap {
+    padding: 8px 0 0;
+  }
+}
+@media (max-width: 1023px) {
+  .start-mid {
+    order: 3;
+  }
+}
