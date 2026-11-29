@@ -153,3 +153,12 @@ test('v2 form shapes: label maps, number, multi_choice, long_text', () => {
   assert.deepEqual(go('do acre zameen hai', 'land'), { land: 2 })
   assert.deepEqual(go('पानी की बहुत दिक्कत है गर्मी में', 'notes'), { notes: 'पानी की बहुत दिक्कत है गर्मी में' })
 })
+
+test('with no model, the asked number or yes/no is still read in any language', async () => {
+  const { extractRules } = await import('./rules.js')
+  const survey = { id: 's', questions: [{ id: 'people', type: 'int', label: { en: 'People' }, required: true }, { id: 'card', type: 'yes_no', label: { en: 'Card?' }, required: true }] } as any
+  assert.equal(extractRules(survey, 'हमारे घर में 6 लोग रहते हैं।', 'people').updates.find((u: any) => u.questionId === 'people')?.value, 6)
+  assert.equal(extractRules(survey, 'ஆம், எங்களிடம் ரேஷன் கார்டு இருக்கிறது.', 'card').updates.find((u: any) => u.questionId === 'card')?.value, true)
+  assert.equal(extractRules(survey, 'ਨਹੀਂ ਜੀ', 'card').updates.find((u: any) => u.questionId === 'card')?.value, false)
+  assert.equal(extractRules(survey, 'हो, आमच्याकडे ration card आहे.', 'card').updates.find((u: any) => u.questionId === 'card')?.value, true)
+})

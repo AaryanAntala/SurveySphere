@@ -54,6 +54,7 @@ export function providerStatus(): Record<'stt' | 'llm' | 'tts', Provider[]> {
     llm: [
       status('claude', 'ANTHROPIC_API_KEY'),
       status('groq', 'GROQ_API_KEY'),
+      status('team-llm', 'LOCAL_LLM_URL'),
       status('gemini', 'GEMINI_API_KEY'),
       { name: 'rules', ready: true },
     ],

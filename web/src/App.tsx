@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Header, useTitle } from './components/Header'
 import { SettingsSheet } from './components/Sheets'
 import { api } from './lib/api'
+import { stopSpeaking } from './lib/speak'
 import { loadUser, useAuth } from './lib/auth'
 import { back, Link, match, navigate, usePath } from './lib/router'
 import type { Form, Health, Session } from './lib/types'
@@ -27,6 +28,9 @@ export default function App() {
   const auth = useAuth()
   const [health, setHealth] = useState<Health | null>(null)
   const [offline, setOffline] = useState(false)
+
+  // Leaving a page silences it: no question or consent keeps talking over the next screen.
+  useEffect(() => stopSpeaking(), [path])
 
   useEffect(() => {
     loadUser()

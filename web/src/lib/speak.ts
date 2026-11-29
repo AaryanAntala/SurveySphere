@@ -2,13 +2,16 @@ import { speechTag } from './languages'
 
 let serverTts: boolean | null = null // learned on first call
 let current: HTMLAudioElement | null = null
+let generation = 0 // each speak() or stopSpeaking() makes every earlier call stale
 
 /**
- * Speak text: server TTS (ElevenLabs) when configured, else the browser's voice.
- * Resolves when the speech has finished (or failed). Never throws.
+ * Speak text: server TTS (Sarvam / ElevenLabs) when configured, else the browser's voice.
+ * Only the latest call is ever heard: a newer speak() or stopSpeaking() silences earlier ones, even
+ * ones still downloading. Resolves when the speech has finished, failed or been stopped. Never throws.
  */
 export async function speak(text: string, lang: string): Promise<void> {
   stopSpeaking()
+  const mine = generation
   try {
     if (serverTts !== false) {
       const res = await fetch('/api/tts', {
@@ -18,7 +21,9 @@ export async function speak(text: string, lang: string): Promise<void> {
       })
       if (res.status === 404) serverTts = false // no TTS key on the server: use the browser voice from now on
       if (res.ok) {
-        const url = URL.createObjectURL(await res.blob())
+        const blob = await res.blob()
+        if (mine !== generation) return // stopped or replaced while downloading
+        const url = URL.createObjectURL(blob)
         const audio = (current = new Audio(url))
         await new Promise<void>((done) => {
           audio.onended = audio.onerror = audio.onpause = () => done()
@@ -29,9 +34,9 @@ export async function speak(text: string, lang: string): Promise<void> {
       }
     }
   } catch {
-    serverTts = false
+    /* fall through to the browser voice */
   }
-  if (!('speechSynthesis' in window)) return
+  if (mine !== generation || !('speechSynthesis' in window)) return
   await new Promise<void>((done) => {
     const u = new SpeechSynthesisUtterance(text)
     u.lang = speechTag(lang)
@@ -41,6 +46,7 @@ export async function speak(text: string, lang: string): Promise<void> {
 }
 
 export function stopSpeaking() {
+  generation++
   current?.pause()
   current = null
   if ('speechSynthesis' in window) window.speechSynthesis.cancel()

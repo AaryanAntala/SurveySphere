@@ -80,6 +80,12 @@ export function Interview({
   const onCommand = useRef<(c: TurnResult['command']) => void>(() => {})
   const sessionRef = useRef(session)
   sessionRef.current = session
+  // Update the ref now, not on the next render: "what to ask next" runs right after a turn and must see
+  // the answer that just arrived (otherwise the app re-asks the question it was just answered).
+  const applySession = (s: Session) => {
+    sessionRef.current = s
+    setSession(s)
+  }
   // The app asks the questions: chosen at start, and switchable any time during the interview.
   const [appAsks, setAppAsks] = useState(ask === 'app' && !demo)
   const guided = appAsks
@@ -93,7 +99,7 @@ export function Interview({
   const [filling, setFilling] = useState<{ done: number; total: number } | null>(null)
   const [asking, setAsking] = useState<{ id: string; phase: 'speaking' | 'listening' } | null>(null)
   const askingRef = useRef<string | null>(null)
-  const tries = useRef(new Map<string, number>())
+  const listeningFor = useRef<string | null>(null) // the asked question, once the app has finished saying it
   const skipped = useRef(new Set<string>())
 
   // System problems only (mic, network). Never spoken.
@@ -154,7 +160,7 @@ export function Interview({
   }
 
   const addTurn = useCallback((r: TurnResult, fallbackText?: string) => {
-    setSession(r.session)
+    applySession(r.session)
     if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
     if (r.log?.length) setLog((l) => [...l, ...r.log!])
     else if (r.transcript || fallbackText)
@@ -173,7 +179,9 @@ export function Interview({
   const sttJobs = useRef<Promise<unknown>[]>([])
   const onSegment = useCallback(
     async (seg: { audio?: Blob; transcript?: string; draft?: string; language?: string; ms?: number }) => {
-      const askedQuestionId = askingRef.current ?? undefined
+      // Only speech heard *after* the app finished asking answers that question. Audio flushed while the
+      // app was starting to speak belongs to the conversation, not to the new question.
+      const askedQuestionId = listeningFor.current ?? undefined
       const fromApp = guidedRef.current && !!askedQuestionId // the app asked, so this is the respondent
       const words = seg.transcript ?? seg.draft
       const guess: LogEntry['speaker'] = fromApp ? 'respondent' : words?.trim().endsWith('?') ? 'interviewer' : 'respondent'
@@ -187,7 +195,7 @@ export function Interview({
       if (later) {
         // Fill after the interview: fix the words now, fill the form once at Finish.
         if (seg.draft !== undefined && seg.audio) {
-          const job = api.stt(seg.audio).then(
+          const job = api.stt(seg.audio, sessionRef.current.language).then(
             (t) => patch({ text: t.text, language: t.language ?? seg.language }),
             () => patch({}),
           )
@@ -203,7 +211,7 @@ export function Interview({
         // Realtime drafts aren't sent as text: the server transcribes the clip (right language and script).
         const input = seg.draft !== undefined ? { audio: seg.audio } : { audio: seg.audio, transcript: seg.transcript }
         const r = await api.turn(sessionRef.current, { ...input, askedQuestionId, speaker: fromApp ? 'respondent' : undefined })
-        setSession(r.session)
+        applySession(r.session)
         if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
         const entries = r.log?.length ? r.log : [{ ...shown, id: shown.id.replace('draft-', ''), text: r.transcript || shown.text, filled: r.updates.map((u) => u.questionId), clipId: r.updates[0]?.clipId }]
         setLog((l) => l.flatMap((e) => (e.id === shown.id ? entries : [e])))
@@ -239,6 +247,7 @@ export function Interview({
     }
     clearTimeout(retry.current)
     askingRef.current = q.id
+    listeningFor.current = null
     setAsking({ id: q.id, phase: 'speaking' })
     listener.current?.pause() // don't record our own voice
     await translation.current
@@ -247,6 +256,7 @@ export function Interview({
     await speak(sp.text, sp.lang)
     if (askingRef.current !== q.id) return // skipped, switched off or finished meanwhile
     setAsking({ id: q.id, phase: 'listening' })
+    listeningFor.current = q.id
     listener.current?.resume()
   }
   // After each answer: filled → next question; not filled → ask once more, then skip.
@@ -256,18 +266,18 @@ export function Interview({
     if (!id) return
     clearTimeout(retry.current)
     if (filled) return void askQuestion(nextToAsk())
-    // Not filled yet: they may still be answering. Give it 6 s of quiet, then ask once more, then skip.
+    // They answered but it didn't fill (unclear, or still mid-sentence): give them 1.5 s to go on, then move
+    // on anyway. Never re-ask on its own: Repeat is one tap, and Before you finish lists what's missing.
     retry.current = setTimeout(() => {
       if (askingRef.current !== id) return
-      const n = (tries.current.get(id) ?? 0) + 1
-      tries.current.set(id, n)
-      if (n >= 2) skipped.current.add(id)
-      askQuestion(n >= 2 ? nextToAsk() : form.questions.find((q) => q.id === id))
-    }, 6000)
+      skipped.current.add(id)
+      askQuestion(nextToAsk())
+    }, 1500)
   }
   const stopAsking = () => {
     clearTimeout(retry.current)
     askingRef.current = null
+    listeningFor.current = null
     setAsking(null)
     stopSpeaking()
     listener.current?.resume()
@@ -353,6 +363,16 @@ export function Interview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode])
 
+  // Leaving the interview: nothing more is asked or spoken.
+  useEffect(
+    () => () => {
+      askingRef.current = null
+      clearTimeout(retry.current)
+      stopSpeaking()
+    },
+    [],
+  )
+
   // Warn before closing the tab mid-interview.
   useEffect(() => {
     if (mode !== 'listen' || demo) return
@@ -429,6 +449,7 @@ export function Interview({
   const finish = async (byHand = true) => {
     if (byHand) demoStopped.current = true
     askingRef.current = null
+    listeningFor.current = null
     setAsking(null)
     setToasts([])
     stopSpeaking()
@@ -456,7 +477,7 @@ export function Interview({
           .join('\n')
         try {
           const r = await api.turn(sessionRef.current, { transcript })
-          setSession(r.session)
+          applySession(r.session)
           if (r.session.log?.length) setLog(r.session.log)
           markFresh(r.updates.map((u) => u.questionId))
         } catch {
@@ -500,7 +521,6 @@ export function Interview({
   const continueInterview = () => {
     setChecklist([...missing.map((q) => q.id), ...unsure.map((q) => q.id)])
     skipped.current.clear()
-    tries.current.clear()
     setMode('listen')
   }
 

@@ -1,3 +1,4 @@
+import { languageName } from '../languages.js'
 import Anthropic from '@anthropic-ai/sdk'
 import { geminiClient, geminiModel, logProvider, okJson, PROVIDER_TIMEOUT_MS, withTimeout } from '../http.js'
 import { has } from '../providers.js'
@@ -122,8 +123,8 @@ function userPrompt(input: ExtractInput): string {
   const current = Object.fromEntries(Object.values(input.answers).map((a) => [a.questionId, a.value]))
   const lines = (xs: { speaker: string; text: string }[]) => xs.map((x) => `${x.speaker}: ${x.text}`).join('\n')
   return [
-    `Form language: ${input.formLanguage ?? 'en'}`,
-    `Spoken language hint: ${input.language}`,
+    `Form language: ${languageName(input.formLanguage ?? 'en')} (code ${input.formLanguage ?? 'en'})`,
+    `Spoken language hint: ${languageName(input.language)} (the respondent may switch languages: trust the transcript)`,
     ...(input.context?.length ? [`Just before this turn:\n${lines(input.context)}`] : []),
     `Question the interviewer is on: ${input.askedQuestionId ?? 'not given'}`,
     `Answers so far: ${JSON.stringify(current)}`,
@@ -239,6 +240,31 @@ export const jsonLlms: JsonLlm[] = [
         return JSON.parse((await okJson('groq', r)).choices?.[0]?.message?.content ?? '')
       }
       throw last
+    },
+  },
+  // Team GPU (Qwen 30B behind Nirbhay's tunnel): OpenAI-compatible, so Ollama or vLLM both work.
+  // Unlimited, so it takes over when Groq's free tier is resting. URL and token live only in .env.
+  {
+    name: 'team-llm',
+    ready: () => has('LOCAL_LLM_URL'),
+    async json(system, user, schema, signal) {
+      const token = process.env.LOCAL_LLM_TOKEN?.trim()
+      const r = await fetch(`${process.env.LOCAL_LLM_URL!.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}`, 'X-STT-Token': token } : {}) },
+        body: JSON.stringify({
+          model: process.env.LOCAL_LLM_MODEL?.trim() || 'qwen3:30b',
+          temperature: 0,
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: user },
+          ],
+          response_format: { type: 'json_schema', json_schema: { name: 'output', strict: true, schema } },
+        }),
+        signal,
+      })
+      const text = (await okJson('team-llm', r)).choices?.[0]?.message?.content ?? ''
+      return JSON.parse(text.replace(/^[\s\S]*<\/think>/, '').trim()) // Qwen3 may think out loud first
     },
   },
   {

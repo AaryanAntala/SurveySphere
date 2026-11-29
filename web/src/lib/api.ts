@@ -100,10 +100,12 @@ export const api = {
   },
 
   clipUrl: (clipId: string) => `/api/clips/${clipId}`,
+  translateText: (text: string, language: string) => send('POST', '/api/translate', { text, language }).then((r) => json<{ text: string }>(r)),
   /** Speech-to-text only: the clip's words and detected language. */
-  async stt(audio: Blob): Promise<{ text: string; language: string | null }> {
+  async stt(audio: Blob, respondentLanguage?: string): Promise<{ text: string; language: string | null }> {
     const form = new FormData()
     form.append('audio', audio, audio.type.includes('wav') ? 'part.wav' : 'part.webm')
+    if (respondentLanguage) form.append('language', respondentLanguage)
     return json(await fetch('/api/stt', { method: 'POST', body: form }))
   },
 }

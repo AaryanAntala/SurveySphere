@@ -12,10 +12,10 @@ import { demoScript, loadSurveys } from './surveys.js'
 import { speak } from './tts.js'
 import { toCsv } from './export.js'
 import { limits, rateLimit } from './ratelimit.js'
-import { draftForm, translateForm, type AnyForm } from './extract/forms-ai.js'
+import { draftForm, translateForm, translateText, type AnyForm } from './extract/forms-ai.js'
 import { ApiError } from './types.js'
 import type { Extractor } from './extract/index.js'
-import { transcribe as defaultTranscribe } from './stt/index.js'
+import { chainFor, transcribe as defaultTranscribe } from './stt/index.js'
 
 const MAX_TURN_BYTES = 15 * 1024 * 1024
 
@@ -209,6 +209,21 @@ export function createApp(opts: AppOptions = {}) {
     }),
   )
 
+  // Short text into another language (the consent read aloud in the respondent's language).
+  app.post(
+    '/api/translate',
+    requireUser,
+    ttsLimit,
+    wrap(async (req, res) => {
+      const text = typeof req.body?.text === 'string' ? req.body.text.trim() : ''
+      const language = typeof req.body?.language === 'string' ? req.body.language : ''
+      if (!text || !/^[a-z]{2,3}$/.test(language)) throw new ApiError(400, 'bad_request', 'text and language are required')
+      const out = await translateText(text, language)
+      if (!out) throw new ApiError(503, 'translate_unavailable', 'No model could translate right now')
+      res.json({ text: out })
+    }),
+  )
+
   // Speech-to-text only (fill after the interview): one clip in, its words and detected language out.
   // Each clip is detected on its own, so the interviewer's and the respondent's languages never mix up.
   app.post(
@@ -216,9 +231,10 @@ export function createApp(opts: AppOptions = {}) {
     requireUser,
     turnLimit,
     wrap(async (req, res) => {
-      const { audio } = await readTurn(req)
+      const { audio, language } = await readTurn(req)
       if (!audio) throw new ApiError(400, 'no_audio', 'audio is required')
-      const t = await (opts.transcribe ?? defaultTranscribe)(audio.data, audio.mime, undefined)
+      // `language` is the respondent's language: it only picks which provider goes first.
+      const t = await (opts.transcribe ?? defaultTranscribe)(audio.data, audio.mime, undefined, chainFor(language))
       if (!t) throw new ApiError(422, 'no_transcript', 'Could not hear anything')
       res.json({ text: t.text, language: t.language ?? null, provider: t.provider })
     }),

@@ -59,7 +59,7 @@ export function LanguageSheet({ value, onPick, onClose, title }: { value: string
 
 const LABEL: Record<string, string> = {
   sarvam: 'Sarvam', elevenlabs: 'ElevenLabs', 'groq-whisper': 'Groq Whisper', gemini: 'Gemini', 'local-gpu': 'Team GPU Whisper',
-  claude: 'Claude Haiku', groq: 'Groq', rules: 'Built-in rules',
+  claude: 'Claude Haiku', groq: 'Groq', 'team-llm': 'Team GPU (Qwen)', rules: 'Built-in rules',
 }
 
 export function SettingsSheet({ health, onClose }: { health: Health | null; onClose: () => void }) {

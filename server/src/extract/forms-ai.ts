@@ -1,3 +1,4 @@
+import { languageName } from '../languages.js'
 import { askJson, jsonLlms } from './index.js'
 
 // docs/V2.md §2: translate a form's questions for read-aloud, and draft a new form from a description.
@@ -61,7 +62,7 @@ export async function translateForm(form: AnyForm, language: string, chain = jso
     }))
     const r = await askJson(
       `You translate survey questions for an interviewer to read aloud to a respondent in India.
-Translate every label into the language with code "${language}", in its usual script, plain and spoken (not formal).
+Translate every label into ${languageName(language)}, plain and spoken (not formal). Use that language and script only.
 Keep each id and code exactly as given. Return every question you are given, with its choices in the same order.`,
       JSON.stringify(items),
       translationSchema,
@@ -164,7 +165,7 @@ export function cleanDraft(raw: any, language: string): Draft {
 export async function draftForm(description: string, language: string, chain = jsonLlms): Promise<Draft | null> {
   const r = await askJson(
     `You draft a short survey form for a field interviewer in India, from the author's description.
-Write the title, every question label and every choice in the language with code "${language}", in its usual script.
+Write the title, every question label and every choice in ${languageName(language)}.
 Pick the best type per question: text (short answer), long_text (paragraph), int (whole number), number (decimal),
 choice (one option), multi_choice (several options), yes_no, date, audio (a spoken note).
 Give choices only for choice and multi_choice (2 to 8 options). Mark the questions the description says are needed as required.
@@ -175,4 +176,22 @@ Keep it to what the description asks for: usually 5 to 15 questions, in the orde
     chain,
   )
   return r ? cleanDraft(r.out, language) : null
+}
+
+const textCache = new Map<string, string>()
+/** One short text (the consent) in another language, for reading aloud. Cached; null if no model answered. */
+export async function translateText(text: string, language: string, chain = jsonLlms): Promise<string | null> {
+  const key = `${language}\u0000${text}`
+  if (textCache.has(key)) return textCache.get(key)!
+  const r = await askJson(
+    `Translate the text into ${languageName(language)}, plain and spoken, for reading aloud to a respondent in India. Use that language and script only.`,
+    text.slice(0, 2000),
+    { type: 'object', properties: { text: { type: 'string' } }, required: ['text'], additionalProperties: false },
+    undefined,
+    chain,
+  )
+  const out = typeof (r?.out as any)?.text === 'string' ? (r!.out as any).text.trim() : ''
+  if (!out) return null
+  textCache.set(key, out)
+  return out
 }
