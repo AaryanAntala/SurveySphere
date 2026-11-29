@@ -1,6 +1,6 @@
 # Eval results
 
-Generated 2026-11-29 18:21 UTC by `eval/run.mts` on 40 answers x 3 noise levels (`eval/testset.json`).
+Generated 2026-11-29 18:28 UTC by `eval/run.mts` on 40 answers x 3 noise levels (`eval/testset.json`).
 
 **Field accuracy** = expected fields filled with the right value / all expected fields. A range ("आठ-दस हज़ार") counts as right at its midpoint; a text field counts as right if it contains an accepted spelling.
 **Wrong fills** = fields filled that the answer did not contain, or filled with a wrong value. These are worse than misses: the interviewer may not notice them.
@@ -15,33 +15,19 @@ Generated 2026-11-29 18:21 UTC by `eval/run.mts` on 40 answers x 3 noise levels 
 | Tamil | 75% (6/8) | 75% (6/8) | 75% (6/8) | 0 |
 | **All** | **94%** | **94%** | **94%** | 0 |
 
-Latency per answer: STT median 0 ms, p90 0 ms · extraction median 0.7 ms, p90 5.3 ms.
-
-## STT: reference text · extraction: Groq LLM
-
-| Language | clean | noise 10 dB | noise 3 dB | Wrong fills |
-|---|---:|---:|---:|---:|
-| Hindi | — | — | — | 0 |
-| Hinglish | — | — | — | 0 |
-| Kannada | — | — | — | 0 |
-| Tamil | — | — | 100% (2/2) | 0 |
-| **All** | **—** | **—** | **100%** | 0 |
-
-Latency per answer: STT median 0 ms, p90 0 ms · extraction median 1776.0 ms, p90 1776.0 ms.
-
-119 answers left out: the extractor failed 3 times (rate limit or timeout).
+Latency per answer: STT median 0 ms, p90 0 ms · extraction median 0.7 ms, p90 5.1 ms.
 
 ## STT: reference text · extraction: Gemini
 
 | Language | clean | noise 10 dB | noise 3 dB | Wrong fills |
 |---|---:|---:|---:|---:|
 | Hindi | 100% (17/17) | 100% (17/17) | 100% (17/17) | 0 |
-| Hinglish | 95% (19/20) | 95% (19/20) | 95% (19/20) | 0 |
+| Hinglish | 100% (20/20) | 100% (20/20) | 100% (20/20) | 0 |
 | Kannada | 100% (9/9) | 100% (9/9) | 100% (9/9) | 0 |
 | Tamil | 100% (8/8) | 100% (8/8) | 100% (8/8) | 0 |
-| **All** | **98%** | **98%** | **98%** | 0 |
+| **All** | **100%** | **100%** | **100%** | 0 |
 
-Latency per answer: STT median 0 ms, p90 0 ms · extraction median 1606.0 ms, p90 8975.0 ms.
+Latency per answer: STT median 0 ms, p90 0 ms · extraction median 1508.0 ms, p90 2099.0 ms.
 
 ## STT: local Whisper large-v3 (GPU) · extraction: rules (no key)
 
@@ -53,7 +39,7 @@ Latency per answer: STT median 0 ms, p90 0 ms · extraction median 1606.0 ms, p9
 | Tamil | 88% (7/8) | 88% (7/8) | 50% (4/8) | 2 |
 | **All** | **83%** | **83%** | **78%** | 4 |
 
-Latency per answer: STT median 1376 ms, p90 1748 ms · extraction median 3.7 ms, p90 10.6 ms.
+Latency per answer: STT median 1376 ms, p90 1748 ms · extraction median 0.6 ms, p90 0.9 ms.
 
 ## STT: ElevenLabs Scribe · extraction: rules (no key)
 
@@ -65,7 +51,7 @@ Latency per answer: STT median 1376 ms, p90 1748 ms · extraction median 3.7 ms,
 | Tamil | 88% (7/8) | 88% (7/8) | 88% (7/8) | 0 |
 | **All** | **98%** | **98%** | **98%** | 0 |
 
-Latency per answer: STT median 666 ms, p90 896 ms · extraction median 1.7 ms, p90 2.4 ms.
+Latency per answer: STT median 666 ms, p90 896 ms · extraction median 0.7 ms, p90 0.9 ms.
 
 ## STT: Groq Whisper · extraction: rules (no key)
 
@@ -77,7 +63,7 @@ Latency per answer: STT median 666 ms, p90 896 ms · extraction median 1.7 ms, p
 | Tamil | 88% (7/8) | 88% (7/8) | 50% (4/8) | 2 |
 | **All** | **83%** | **80%** | **76%** | 7 |
 
-Latency per answer: STT median 317 ms, p90 403 ms · extraction median 1.5 ms, p90 2.1 ms.
+Latency per answer: STT median 317 ms, p90 403 ms · extraction median 0.6 ms, p90 0.8 ms.
 
 ## Caveats
 
