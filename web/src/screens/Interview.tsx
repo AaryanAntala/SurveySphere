@@ -7,6 +7,7 @@ import { api, applyLocal, PipelineUnavailable } from '../lib/api'
 import { conflicts, missingRequired, statusOf, visibleQuestions } from '../lib/form'
 import { langName } from '../lib/languages'
 import { Listener } from '../lib/listener'
+import { RealtimeListener } from '../lib/realtime'
 import { speak, stopSpeaking } from '../lib/speak'
 import { tr, type Answer, type Form, type Health, type LogEntry, type Question, type Session, type TurnResult } from '../lib/types'
 
@@ -64,11 +65,14 @@ export function Interview({
   const [level, setLevel] = useState(0)
   const [busy, setBusy] = useState(0)
   const [log, setLog] = useState<LogEntry[]>(initial.log ?? [])
+  const logRef = useRef(log)
+  logRef.current = log
   const [fresh, setFresh] = useState<Set<string>>(new Set())
   const [toasts, setToasts] = useState<Toast[]>([])
   const [checklist, setChecklist] = useState<string[]>([]) // missed questions, after "Continue interview"
   const [translated, setTranslated] = useState<Translated | null>(null)
-  const listener = useRef<Listener | null>(null)
+  const listener = useRef<Listener | RealtimeListener | null>(null)
+  const [partial, setPartial] = useState('') // words being spoken right now (realtime)
   const logEl = useRef<HTMLOListElement>(null)
   const toastId = useRef(0)
   const demoStopped = useRef(false)
@@ -76,9 +80,15 @@ export function Interview({
   const onCommand = useRef<(c: TurnResult['command']) => void>(() => {})
   const sessionRef = useRef(session)
   sessionRef.current = session
-  const guided = ask === 'app' && !demo
+  // The app asks the questions: chosen at start, and switchable any time during the interview.
+  const [appAsks, setAppAsks] = useState(ask === 'app' && !demo)
+  const guided = appAsks
+  const guidedRef = useRef(guided)
+  guidedRef.current = guided
   const later = fill === 'after' && !demo
-  const queue = useRef<{ audio?: Blob; transcript?: string; askedQuestionId?: string }[]>([])
+  type Part = { audio?: Blob; transcript?: string; draft?: string; language?: string; askedQuestionId?: string }
+  const queue = useRef<Part[]>([])
+  const retry = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [recorded, setRecorded] = useState(0)
   const [filling, setFilling] = useState<{ done: number; total: number } | null>(null)
   const [asking, setAsking] = useState<{ id: string; phase: 'speaking' | 'listening' } | null>(null)
@@ -100,22 +110,44 @@ export function Interview({
 
   // ---- Read a question aloud in the respondent's language ----
   const respLang = session.language
+  const translatedRef = useRef<Translated | null>(null)
+  translatedRef.current = translated
+  const translation = useRef<Promise<unknown>>(Promise.resolve())
   useEffect(() => {
     if (demo || respLang === formLang || form.questions.every((q) => q.label[respLang])) return
-    api
+    translation.current = api
       .translate(form.id, respLang)
-      .then((r) => setTranslated(r.questions))
+      .then((r) => {
+        translatedRef.current = r.questions
+        setTranslated(r.questions)
+      })
       .catch(() => {})
   }, [demo, form, formLang, respLang])
+  // Read through refs: askQuestion can run from a timer set before the translation arrived.
   const spoken = (q: Question) => {
-    const own = q.label[respLang] ?? translated?.[q.id]?.label
+    const t = translatedRef.current
+    const own = q.label[respLang] ?? t?.[q.id]?.label
     let text = own ?? L(q.label)
     if (q.choices?.length && (q.type === 'choice' || q.type === 'multi_choice')) {
-      const opts = q.choices.map((c) => c.label[respLang] ?? translated?.[q.id]?.choices?.[c.code] ?? L(c.label))
+      const opts = q.choices.map((c) => c.label[respLang] ?? t?.[q.id]?.choices?.[c.code] ?? L(c.label))
       text += ` ${opts.join(', ')}?`
     }
     return { text, lang: own ? respLang : formLang, translatedLabel: own }
   }
+  // When the app asks, fetch every question's speech up front (the server caches it): no wait between questions.
+  useEffect(() => {
+    if (!guided) return
+    let off = false
+    translation.current.then(async () => {
+      for (const q of form.questions) {
+        if (off) return
+        const { text, lang } = spoken(q)
+        await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, language: lang }) }).catch(() => {})
+      }
+    })
+    return () => void (off = true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guided, translated])
   const readAloud = (q: Question) => {
     const { text, lang } = spoken(q)
     return speak(text, lang)
@@ -134,33 +166,61 @@ export function Interview({
   }, [])
 
   // ---- Live (real mic) pipeline ----
+  // Each finished sentence shows at once in the conversation (in the words and script it was spoken in),
+  // then fills the form a moment later and is replaced by the server's labelled entry.
+  // seg.draft: realtime words, shown at once. The clip is then transcribed on its own (accurate, language
+  // detected per clip) and that text replaces the draft. seg.transcript: Chrome speech, already final.
+  const sttJobs = useRef<Promise<unknown>[]>([])
   const onSegment = useCallback(
-    async (seg: { audio?: Blob; transcript?: string }) => {
+    async (seg: { audio?: Blob; transcript?: string; draft?: string; language?: string; ms?: number }) => {
       const askedQuestionId = askingRef.current ?? undefined
+      const fromApp = guidedRef.current && !!askedQuestionId // the app asked, so this is the respondent
+      const words = seg.transcript ?? seg.draft
+      const guess: LogEntry['speaker'] = fromApp ? 'respondent' : words?.trim().endsWith('?') ? 'interviewer' : 'respondent'
+      const shown = words
+        ? localEntry(guess, words, { language: seg.language })
+        : localEntry(guess, `Recorded part · ${Math.max(1, Math.round((seg.ms ?? 0) / 1000))} s`, { language: 'rec' })
+      if (seg.draft) shown.id = `draft-${shown.id}`
+      setLog((l) => [...l, shown])
+      const patch = (p: Partial<LogEntry>) => setLog((l) => l.map((e) => (e.id === shown.id ? { ...e, ...p, id: e.id.replace('draft-', '') } : e)))
+
       if (later) {
-        // Fill after the interview: keep the part, show it in the log, process at Finish.
+        // Fill after the interview: fix the words now, fill the form once at Finish.
+        if (seg.draft && seg.audio) {
+          const job = api.stt(seg.audio).then(
+            (t) => patch({ text: t.text, language: t.language ?? seg.language }),
+            () => patch({}),
+          )
+          sttJobs.current.push(job)
+        }
         queue.current.push({ ...seg, askedQuestionId })
         setRecorded(queue.current.length)
-        setLog((l) => [...l, localEntry('respondent', seg.transcript ?? `Recorded part ${queue.current.length} · ${Math.max(1, Math.round((seg as { ms?: number }).ms ?? 0) / 1000).toFixed(0)} s`, { language: 'rec' })])
-        if (guided) afterAnswer.current(false)
+        if (fromApp) afterAnswer.current(true)
         return
       }
       setBusy((b) => b + 1)
       try {
-        const r = await api.turn(sessionRef.current, { ...seg, askedQuestionId })
-        addTurn(r, seg.transcript)
-        if (guided) afterAnswer.current(!!askedQuestionId && !!r.session.answers[askedQuestionId])
+        // Realtime drafts aren't sent as text: the server transcribes the clip (right language and script).
+        const input = seg.draft ? { audio: seg.audio } : { audio: seg.audio, transcript: seg.transcript }
+        const r = await api.turn(sessionRef.current, { ...input, askedQuestionId, speaker: fromApp ? 'respondent' : undefined })
+        setSession(r.session)
+        if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
+        const entries = r.log?.length ? r.log : [{ ...shown, id: shown.id.replace('draft-', ''), text: r.transcript || shown.text, filled: r.updates.map((u) => u.questionId), clipId: r.updates[0]?.clipId }]
+        setLog((l) => l.flatMap((e) => (e.id === shown.id ? entries : [e])))
+        onCommand.current(r.command)
+        if (fromApp) afterAnswer.current(!!r.session.answers[askedQuestionId!])
       } catch (e) {
-        if (seg.transcript) setLog((l) => [...l, localEntry('respondent', seg.transcript!)])
+        patch({})
         if (e instanceof PipelineUnavailable) {
           if (!warnedPipeline.current) toast('Answer filling isn’t connected. Tap a value to type it.')
           warnedPipeline.current = true
-        } else toast('Couldn’t process that part. It was skipped; carry on.')
+        } else if ((e as { status?: number }).status !== 422) toast('Couldn’t process that part. It was skipped; carry on.')
+        if (fromApp) afterAnswer.current(false)
       } finally {
         setBusy((b) => b - 1)
       }
     },
-    [addTurn, toast, later, guided],
+    [toast, later],
   )
 
   // ---- The app asks: speak a question, listen for the answer, move on ----
@@ -177,11 +237,15 @@ export function Interview({
       finishRef.current(false)
       return
     }
+    clearTimeout(retry.current)
     askingRef.current = q.id
     setAsking({ id: q.id, phase: 'speaking' })
     listener.current?.pause() // don't record our own voice
-    await readAloud(q)
-    if (askingRef.current !== q.id) return // skipped or finished meanwhile
+    await translation.current
+    const sp = spoken(q)
+    setLog((l) => [...l, localEntry('interviewer', sp.text, { language: sp.lang, translation: sp.lang !== formLang ? L(q.label) : undefined })])
+    await speak(sp.text, sp.lang)
+    if (askingRef.current !== q.id) return // skipped, switched off or finished meanwhile
     setAsking({ id: q.id, phase: 'listening' })
     listener.current?.resume()
   }
@@ -190,11 +254,23 @@ export function Interview({
   afterAnswer.current = (filled) => {
     const id = askingRef.current
     if (!id) return
-    if (later || filled) return void askQuestion(nextToAsk())
-    const n = (tries.current.get(id) ?? 0) + 1
-    tries.current.set(id, n)
-    if (n >= 2) skipped.current.add(id)
-    askQuestion(n >= 2 ? nextToAsk() : form.questions.find((q) => q.id === id))
+    clearTimeout(retry.current)
+    if (filled) return void askQuestion(nextToAsk())
+    // Not filled yet: they may still be answering. Give it 6 s of quiet, then ask once more, then skip.
+    retry.current = setTimeout(() => {
+      if (askingRef.current !== id) return
+      const n = (tries.current.get(id) ?? 0) + 1
+      tries.current.set(id, n)
+      if (n >= 2) skipped.current.add(id)
+      askQuestion(n >= 2 ? nextToAsk() : form.questions.find((q) => q.id === id))
+    }, 6000)
+  }
+  const stopAsking = () => {
+    clearTimeout(retry.current)
+    askingRef.current = null
+    setAsking(null)
+    stopSpeaking()
+    listener.current?.resume()
   }
   const finishRef = useRef<(byHand?: boolean) => void>(() => {})
 
@@ -236,15 +312,20 @@ export function Interview({
     [form.id, addTurn, toast],
   )
 
-  const startListening = useCallback(() => {
-    const audio = health?.providers.stt.some((p) => p.ready)
+  // ElevenLabs realtime first (words appear as they're spoken); else clips per pause; else Chrome speech.
+  const startListening = useCallback(async () => {
+    const onError = (k: string) => toast(k === 'denied' ? 'Microphone blocked. Allow it in the browser’s site settings, then press resume.' : 'Couldn’t start the microphone.')
+    // On a reload the app may not know the providers yet: ask the server rather than guess.
+    const h = health ?? (await api.health().catch(() => null))
+    if (h?.providers.stt.some((p) => p.name === 'elevenlabs' && p.ready)) {
+      const rt = new RealtimeListener({ onPartial: setPartial, onCommit: (c) => onSegment({ draft: c.text, language: c.language, audio: c.audio, ms: c.ms }), onLevel: setLevel, onError })
+      listener.current = rt
+      if (await rt.start()) return
+    }
+    const audio = h?.providers.stt.some((p) => p.ready)
     const kind = audio ? 'audio' : Listener.browserSpeechAvailable() ? 'browser' : null
     if (!kind) return toast('This browser can’t listen. Use Chrome, or tap values to type answers.')
-    const l = new Listener(kind, sessionRef.current.language, {
-      onLevel: setLevel,
-      onSegment,
-      onError: (k) => toast(k === 'denied' ? 'Microphone blocked. Allow it in the browser’s site settings, then press resume.' : 'Couldn’t start the microphone.'),
-    })
+    const l = new Listener(kind, sessionRef.current.language, { onLevel: setLevel, onSegment, onError })
     listener.current = l
     l.start()
   }, [health, onSegment, toast])
@@ -260,9 +341,11 @@ export function Interview({
 
   useEffect(() => {
     if (mode !== 'listen' || demo) return
-    startListening()
-    if (guided) setTimeout(() => askQuestion(nextToAsk()), 600)
+    startListening().then(() => {
+      if (guidedRef.current) askQuestion(nextToAsk())
+    })
     return () => {
+      clearTimeout(retry.current)
       listener.current?.stop()
       listener.current = null
     }
@@ -281,7 +364,7 @@ export function Interview({
   useEffect(() => {
     const el = logEl.current
     if (el) el.scrollTop = el.scrollHeight
-  }, [log.length])
+  }, [log.length, partial])
 
   useEffect(() => {
     if (paused || mode !== 'listen') return
@@ -353,25 +436,49 @@ export function Interview({
     listener.current = null
     setPaused(false)
     setLevel(0)
+    setPartial('')
     setTab('form')
     window.scrollTo({ top: 0, behavior: 'smooth' })
+    if (later && !demo) {
+      await sleep(1300) // the last sentence is still being committed
+      setFilling({ done: 0, total: 1 })
+      await Promise.all(sttJobs.current) // every part's words are final
+    }
     if (queue.current.length) {
-      // Fill after the interview: process every recorded part now, in order.
       const parts = queue.current.splice(0)
       setRecorded(0)
-      setLog((l) => l.filter((e) => e.language !== 'rec'))
-      setFilling({ done: 0, total: parts.length })
-      for (let i = 0; i < parts.length; i++) {
+      if (parts.every((p) => p.transcript || p.draft)) {
+        // Fill after the interview: the whole conversation goes to the model once, as text.
+        setFilling({ done: 0, total: 1 })
+        const transcript = logRef.current
+          .filter((e) => e.language !== 'rec')
+          .map((e) => e.text)
+          .join('\n')
         try {
-          const r = await api.turn(sessionRef.current, parts[i])
-          r.command = null
-          addTurn(r, parts[i].transcript)
+          const r = await api.turn(sessionRef.current, { transcript })
+          setSession(r.session)
+          if (r.session.log?.length) setLog(r.session.log)
+          markFresh(r.updates.map((u) => u.questionId))
         } catch {
-          /* a failed part is skipped; the rest still fill */
+          toast('Couldn’t fill the form from the conversation. Tap values to fill them by hand.')
         }
-        setFilling({ done: i + 1, total: parts.length })
+        setFilling(null)
+      } else {
+        // Recorded clips without text (no realtime): process each part in order.
+        setLog((l) => l.filter((e) => e.language !== 'rec'))
+        setFilling({ done: 0, total: parts.length })
+        for (let i = 0; i < parts.length; i++) {
+          try {
+            const r = await api.turn(sessionRef.current, parts[i])
+            r.command = null
+            addTurn(r, parts[i].transcript)
+          } catch {
+            /* a failed part is skipped; the rest still fill */
+          }
+          setFilling({ done: i + 1, total: parts.length })
+        }
+        setFilling(null)
       }
-      setFilling(null)
     }
     setMode('review')
   }
@@ -551,6 +658,26 @@ export function Interview({
             </div>
           )}
 
+          {mode === 'listen' && !demo && (
+            <div className="iv-controls">
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={appAsks}
+                  onChange={(e) => {
+                    setAppAsks(e.target.checked)
+                    guidedRef.current = e.target.checked
+                    if (e.target.checked) askQuestion(nextToAsk())
+                    else stopAsking()
+                  }}
+                />
+                <span aria-hidden />
+                App asks in {langName(respLang)}
+              </label>
+              <span className="muted small">{appAsks ? 'The app reads each question and waits for the answer' : 'Turn on if the respondent doesn’t understand you'}</span>
+            </div>
+          )}
+
           {mode === 'listen' && later && (
             <p className="later-note">
               <Icon name="mic" size={16} />
@@ -630,12 +757,13 @@ export function Interview({
           <ol ref={logEl} aria-live="polite">
             {log.length === 0 && <li className="empty">Each thing said appears here, marked Interviewer or Respondent.</li>}
             {log.map((e) => (
-              <li key={e.id} className="bubble" data-speaker={e.speaker}>
+              <li key={e.id} className={`bubble${e.id.startsWith('draft-') ? ' is-draft' : ''}`} data-speaker={e.speaker}>
                 <div className="bubble-head">
                   <button className="who" onClick={() => flip(e)} title="Wrong speaker? Tap to switch">
                     {e.speaker === 'interviewer' ? 'Interviewer' : 'Respondent'}
                     <Icon name="swap" size={12} />
                   </button>
+                  {e.language && e.language !== 'rec' && e.language !== formLang && <span className="bubble-lang">{langName(e.language)}</span>}
                   <time dateTime={e.at}>{new Date(e.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</time>
                 </div>
                 <p lang={e.language ?? respLang}>{e.text}</p>
@@ -657,6 +785,14 @@ export function Interview({
                 )}
               </li>
             ))}
+            {partial && (
+              <li className="bubble partial" aria-live="off">
+                <p>
+                  {partial}
+                  <span className="caret" aria-hidden />
+                </p>
+              </li>
+            )}
           </ol>
         </aside>
 
