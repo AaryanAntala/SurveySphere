@@ -61,7 +61,9 @@ test('voice turn fills fields, drops unverified evidence, undo and finish work',
   const clip = await fetch(`${base}/clips/${r1.updates[0].clipId}`)
   assert.equal(clip.status, 200)
   assert.equal(Buffer.from(await clip.arrayBuffer()).toString(), 'fake-opus')
-  assert.equal((await fetch(`${base}/clips/../../etc`)).status, 404)
+  // Encoded so fetch keeps it under /api/clips (a plain ../ is normalised away by the client).
+  assert.equal((await fetch(`${base}/clips/..%2F..%2Fsurvey-bol.db`)).status, 404)
+  assert.equal((await fetch(`${base}/clips/not-a-uuid`)).status, 404)
 
   const r2 = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'meri umar 35 hai' })
   assert.equal(r2.body.session.answers.respondent_age.value, 35)
