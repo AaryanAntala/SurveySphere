@@ -839,7 +839,7 @@ a {
     min-height: 0;
   }
 }
-.bubble {
+.iv-log .bubble {
   max-width: 92%;
   padding: 10px 12px;
   border-radius: 16px;
@@ -854,24 +854,24 @@ a {
     transform: translateY(6px);
   }
 }
-.bubble[data-speaker='interviewer'] {
+.iv-log .bubble[data-speaker='interviewer'] {
   align-self: flex-end;
   background: var(--ink);
   color: var(--bg);
   border-bottom-right-radius: 6px;
 }
-.bubble[data-speaker='respondent'] {
+.iv-log .bubble[data-speaker='respondent'] {
   align-self: flex-start;
   border-bottom-left-radius: 6px;
 }
-.bubble-head {
+.iv-log .bubble-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 2px;
 }
-.bubble .who {
+.iv-log .bubble .who {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -886,17 +886,17 @@ a {
     text-decoration: underline;
   }
 }
-.bubble time {
+.iv-log .bubble time {
   font-size: var(--fs-tiny);
   opacity: 0.55;
   font-variant-numeric: tabular-nums;
 }
-.bubble-tr {
+.iv-log .bubble-tr {
   margin-top: 4px;
   opacity: 0.65;
   font-size: var(--fs-tiny);
 }
-.bubble-foot {
+.iv-log .bubble-foot {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -914,7 +914,7 @@ a {
   font-size: var(--fs-tiny);
   font-weight: 600;
 }
-.bubble[data-speaker='interviewer'] .chip {
+.iv-log .bubble[data-speaker='interviewer'] .chip {
   background: rgb(255 255 255 / 14%);
   color: var(--bg);
 }
