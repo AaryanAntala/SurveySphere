@@ -4,6 +4,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { extractRules, type Extraction, type Survey } from '../server/src/extract/rules.ts'
+import { llms } from '../server/src/extract/index.ts'
+import { providers } from '../server/src/stt/index.ts'
+import { verifyUpdates } from '../server/src/sessions.ts'
 
 const ROOT = import.meta.dirname
 const survey: Survey = JSON.parse(readFileSync(path.join(ROOT, '../survey/health_household_v1.json'), 'utf8'))
@@ -13,8 +16,9 @@ const GROUPS: Record<string, string> = { hi: 'Hindi', hg: 'Hinglish', kn: 'Kanna
 const LEVEL_NAMES = { clean: 'clean', low: 'noise 10 dB', high: 'noise 3 dB' }
 
 type Item = { id: string; lang: string; asked: string | null; text: string; expect: Record<string, unknown> }
-type Stt = { name: string; ready: boolean; transcribe: (file: string, lang: string, item: Item) => Promise<string> }
-type Extractor = { name: string; ready: boolean; extract: (text: string, item: Item) => Promise<Extraction> }
+type Stt = { name: string; ready: boolean; paceMs?: number; transcribe: (file: string, lang: string, item: Item) => Promise<string> }
+// `only`: the STT rows this extractor runs on (LLM calls cost quota, so not every row gets them).
+type Extractor = { name: string; ready: boolean; only?: string[]; extract: (text: string, item: Item) => Promise<Extraction> }
 
 const LOCAL = process.env.LOCAL_STT_URL || 'http://localhost:8000'
 const gpu = await fetch(`${LOCAL}/health`).then((r) => (r.ok ? r.json() : null), () => null)
@@ -30,12 +34,51 @@ const STT: Stt[] = [
       if (!r.ok) throw new Error(`local STT ${r.status}`)
       return (await r.json()).text
     } },
-  // Add the cloud providers here once the server's STT chain (#10) exports them.
+  // Cloud providers, called exactly as the server calls them. Gemini audio is left out to save its quota.
+  ...providers.filter((p) => ['elevenlabs', 'groq-whisper'].includes(p.name)).map((p) => ({
+    name: p.name === 'elevenlabs' ? 'ElevenLabs Scribe' : 'Groq Whisper',
+    ready: p.ready(),
+    transcribe: async (file: string, lang: string) => {
+      return p.run(readFileSync(file), 'audio/webm', lang, AbortSignal.timeout(30_000))
+    },
+    paceMs: p.name === 'groq-whisper' ? 3_100 : 0, // Groq's free Whisper allows 20 requests a minute
+  })),
 ]
+const LLM_ROWS = ['reference text', 'local Whisper large-v3 (GPU)', 'ElevenLabs Scribe']
+const llmCache: Record<string, Record<string, { r: Extraction; ms: number }>> = {}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const EXTRACTORS: Extractor[] = [
   { name: 'rules (no key)', ready: true, extract: async (t, it) => extractRules(survey, t, it.asked) },
-  // Add Claude / Gemini / Groq here once the server's extract() (#11) exports them.
+  // The server's LLMs with its prompt and schema. Results are cached in eval/out/ so a rerun costs nothing;
+  // a call that fails 3 times (rate limit) is left out of the score and retried on the next run.
+  ...llms.filter((l) => l.name !== 'claude').map((l): Extractor => {
+    const file = path.join(ROOT, 'out', `llm-${l.name}.json`)
+    const cache = (llmCache[l.name] = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {})
+    return {
+      name: l.name === 'groq' ? 'Groq LLM' : 'Gemini', ready: l.ready(),
+      // Gemini answered 503 (overloaded) on about half its calls on 29 Nov, so it only gets the reference row.
+      only: l.name === 'gemini' ? ['reference text'] : LLM_ROWS,
+      extract: async (t, it) => {
+        const key = `${it.asked}|${t}`
+        for (let i = 0; !cache[key] && i < 3; i++) {
+          const t0 = performance.now()
+          try {
+            const r = await l.run({ survey: survey as any, answers: {}, askedQuestionId: it.asked ?? undefined, transcript: t, language: it.lang }, AbortSignal.timeout(30_000))
+            cache[key] = { r: r as unknown as Extraction, ms: Math.round(performance.now() - t0) }
+            writeFileSync(file, JSON.stringify(cache, null, 1))
+            await sleep(2_100) // stay under Groq's free 30 requests a minute
+          } catch (e) {
+            console.error(l.name, it.id, (e as Error).message.slice(0, 120))
+            await sleep(15_000)
+          }
+        }
+        if (!cache[key]) throw new Error('no result')
+        return cache[key].r
+      },
+    }
+  }),
 ]
+const llmMs = (ex: Extractor, t: string, it: Item) => ex.only ? llmCache[ex.name === 'Groq LLM' ? 'groq' : 'gemini']?.[`${it.asked}|${t}`]?.ms : undefined
 
 const matches = (got: unknown, want: unknown) =>
   Array.isArray(want) ? typeof got === 'string' && want.some((w) => got.toLowerCase().includes(String(w).toLowerCase())) : got === want
@@ -59,17 +102,20 @@ for (const stt of STT.filter((s) => s.ready)) {
       const file = path.join(ROOT, 'audio', `${key}.webm`)
       if (cache[key] || !existsSync(file)) continue
       const t0 = performance.now()
-      const text = await stt.transcribe(file, it.lang, it).catch((e) => (console.error(key, e.message), ''))
+      const text = await stt.transcribe(file, it.lang, it).catch((e) => (console.error(key, e.message), null))
+      if (text === null) continue // a failed call is not an empty transcript: retry it on the next run
       cache[key] = { text, ms: Math.round(performance.now() - t0) }
+      if (stt.paceMs) await sleep(stt.paceMs)
       writeFileSync(cacheFile, JSON.stringify(cache, null, 1))
     }
 
-  for (const ex of EXTRACTORS.filter((e) => e.ready)) {
+  for (const ex of EXTRACTORS.filter((e) => e.ready && (!e.only || e.only.includes(stt.name)))) {
     out.push(`## STT: ${stt.name} · extraction: ${ex.name}`, '')
     out.push(`| Language | ${LEVELS.map((l) => LEVEL_NAMES[l]).join(' | ')} | Wrong fills |`, `|---|${LEVELS.map(() => '---:').join('|')}|---:|`)
     const total = Object.fromEntries(LEVELS.map((l) => [l, { right: 0, all: 0 }]))
     let wrongTotal = 0
     const exMs: number[] = []
+    let failed = 0
     for (const [prefix, group] of Object.entries(GROUPS)) {
       const cells: string[] = []
       let wrong = 0
@@ -80,8 +126,11 @@ for (const stt of STT.filter((s) => s.ready)) {
           const c = cache[`${it.id}.${level}`]
           if (!c) continue
           const t0 = performance.now()
-          const got = Object.fromEntries((await ex.extract(c.text, it)).updates.filter((u) => u.confidence >= 0.6).map((u) => [u.questionId, u.value]))
-          exMs.push(performance.now() - t0)
+          const res = await ex.extract(c.text, it).catch(() => null)
+          if (!res) { failed++; continue }
+          // Score what the app would save: the server checks the evidence and converts values to the question's type.
+          const got = Object.fromEntries(verifyUpdates(survey as any, c.text, res.updates as any).filter((u) => u.confidence >= 0.6).map((u) => [u.questionId, u.value]))
+          exMs.push(llmMs(ex, c.text, it) ?? performance.now() - t0)
           for (const [q, want] of Object.entries(it.expect)) {
             all++
             if (matches(got[q], want)) right++
@@ -98,7 +147,8 @@ for (const stt of STT.filter((s) => s.ready)) {
     }
     out.push(`| **All** | ${LEVELS.map((l) => `**${pct(total[l].right, total[l].all)}**`).join(' | ')} | ${wrongTotal} |`, '')
     const sttMs = Object.values(cache).map((c) => c.ms)
-    out.push(`Latency per answer: STT median ${median(sttMs)} ms, p90 ${p90(sttMs)} ms · extraction median ${median(exMs).toFixed(1)} ms.`, '')
+    out.push(`Latency per answer: STT median ${median(sttMs)} ms, p90 ${p90(sttMs)} ms · extraction median ${median(exMs).toFixed(1)} ms, p90 ${p90(exMs).toFixed(1)} ms.`, '')
+    if (failed) out.push(`${failed} answers left out: the extractor failed 3 times (rate limit or timeout).`, '')
   }
 }
 
@@ -107,6 +157,7 @@ if (skipped.length) out.push(`Not run (service down or key not set): ${skipped.j
 out.push('## Caveats', '')
 // The GPU's settings, never its URL (the team tunnel URL is private).
 if (gpu) out.push(`- GPU row: ${gpu.model} on ${gpu.device}, beam ${gpu.beam ?? 5}, ${/localhost|gpu-stt/.test(LOCAL) ? 'on this machine' : 'through the team tunnel (network time included)'}.`)
+out.push('- Gemini is scored on the reference row only: it answered 503 (overloaded) on about half its calls. Claude is not run (no key in the eval). Gemini audio STT and Sarvam are not run.')
 out.push('- The clips are neural TTS voices with mixed-in noise, not field recordings. Real voices will score lower. Team recordings go in `eval/audio/team/` (see `eval/README.md`).')
 out.push('- Fields below 0.6 confidence are not counted as filled: the app shows them amber and re-asks.')
 writeFileSync(path.join(ROOT, 'results.md'), out.join('\n') + '\n')
