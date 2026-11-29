@@ -72,6 +72,9 @@ Rules:
   - choice: the choice code only (for example "farming"), matched by meaning or alias.
   - text: the answer as said, short.
 - One turn can fill several fields. Only include fields that this turn gives or changes.
+- Go through EVERY clause of the respondent's answer: each clause usually answers one field. Don't stop after the first.
+- Map a fact to a field only when it clearly means that field. Example: "chhota beta teen saal ka" means a child
+  under 5; it is NOT the eldest child's age (only "badi beti / sabse bada" is). Toilet "ghar mein hai" → toilet_facility "own".
 - Corrections ("income 12 hazaar karo", "nahi, umar 35 hai") overwrite the earlier value: give the new value.
 - command: "next" (agla sawaal / next question), "finish" (khatam karo / bas / done), "confirm" (haan / sahi hai / ok
   when the interviewer is confirming the read-back), "undo" (galat ho gaya / wapas / undo), otherwise "none".
@@ -204,4 +207,6 @@ export async function extractWith(chain: Llm[], input: ExtractInput, timeoutMs?:
   return { ...parseExtraction(r), provider: 'rules' }
 }
 
-export const extract: Extractor = (input) => extractWith(llms, input)
+// LLMs normally answer in ~1.5 s, so a stalled one hands over to the next after 4 s, not 8.
+export const LLM_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS) || 4000
+export const extract: Extractor = (input) => extractWith(llms, input, LLM_TIMEOUT_MS)

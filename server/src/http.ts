@@ -40,4 +40,4 @@ export function geminiClient(): GoogleGenAI {
   gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })
   return gemini
 }
-export const geminiModel = () => process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash'
+export const geminiModel = () => process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite'
