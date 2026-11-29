@@ -68,12 +68,17 @@ export const api = {
   session: (id: string) => fetch(`/api/sessions/${id}`).then((r) => json<Session>(r)),
   deleteSession: (id: string) => send('DELETE', `/api/sessions/${id}`).then((r) => json<void>(r)),
 
-  async turn(session: Session, input: { audio?: Blob; transcript?: string; askedQuestionId?: string }): Promise<TurnResult> {
+  async turn(
+    session: Session,
+    input: { audio?: Blob; transcript?: string; askedQuestionId?: string; language?: string; speaker?: 'interviewer' | 'respondent' },
+  ): Promise<TurnResult> {
     if (session.id.startsWith('local-')) throw new PipelineUnavailable()
     const form = new FormData()
-    if (input.audio) form.append('audio', input.audio, 'turn.webm')
+    if (input.audio) form.append('audio', input.audio, input.audio.type.includes('wav') ? 'turn.wav' : 'turn.webm')
     if (input.transcript) form.append('transcript', input.transcript)
     if (input.askedQuestionId) form.append('askedQuestionId', input.askedQuestionId)
+    if (input.language) form.append('language', input.language)
+    if (input.speaker) form.append('speaker', input.speaker)
     const res = await fetch(`/api/sessions/${session.id}/turns`, { method: 'POST', body: form })
     if (res.status === 404) throw new PipelineUnavailable()
     return json<TurnResult>(res)
@@ -95,6 +100,12 @@ export const api = {
   },
 
   clipUrl: (clipId: string) => `/api/clips/${clipId}`,
+  /** Speech-to-text only: the clip's words and detected language. */
+  async stt(audio: Blob): Promise<{ text: string; language: string | null }> {
+    const form = new FormData()
+    form.append('audio', audio, audio.type.includes('wav') ? 'part.wav' : 'part.webm')
+    return json(await fetch('/api/stt', { method: 'POST', body: form }))
+  },
 }
 
 export function localSession(formId: string, language: string): Session {
