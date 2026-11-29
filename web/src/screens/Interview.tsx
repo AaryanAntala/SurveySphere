@@ -154,6 +154,11 @@ export function Interview({
     if (!guided) return
     let off = false
     translation.current.then(async () => {
+      for (const en of [introText(sessionRef.current.interviewer?.trim()), THANKS]) {
+        if (off || respLang === 'en') break
+        const t = await api.translateText(en, respLang).catch(() => null)
+        if (t) await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t.text, language: respLang }) }).catch(() => {})
+      }
       for (const q of form.questions) {
         if (off) return
         const { text, lang } = spoken(q)
@@ -195,6 +200,11 @@ export function Interview({
       // app was starting to speak belongs to the conversation, not to the new question.
       const askedQuestionId = listeningFor.current ?? undefined
       const fromApp = guidedRef.current && !!askedQuestionId // the app asked, so this is the respondent
+      const h = heard.current // this question's listening state, even if the app moves on meanwhile
+      if (fromApp) {
+        h.spoke = true
+        h.lastVoice = Date.now()
+      }
       const words = seg.transcript ?? seg.draft
       const guess: LogEntry['speaker'] = fromApp ? 'respondent' : words?.trim().endsWith('?') ? 'interviewer' : 'respondent'
       const shown = words
@@ -215,10 +225,11 @@ export function Interview({
         }
         queue.current.push({ ...seg, askedQuestionId })
         setRecorded(queue.current.length)
-        if (fromApp) afterAnswer.current(true)
+        if (fromApp) h.filled = true // fill-after: an answer was given, the form fills at the end
         return
       }
       setBusy((b) => b + 1)
+      if (fromApp) h.pending++
       let release = () => {}
       inFlight.current.add(new Promise<void>((r) => (release = r)))
       try {
@@ -236,15 +247,18 @@ export function Interview({
         const entries = r.log?.length ? r.log : [{ ...shown, id: shown.id.replace('draft-', ''), text: r.transcript || shown.text, filled: r.updates.map((u) => u.questionId), clipId: r.updates[0]?.clipId }]
         setLog((l) => l.flatMap((e) => (e.id === shown.id ? entries : [e])))
         onCommand.current(r.command)
-        if (fromApp) afterAnswer.current(!!r.session.answers[askedQuestionId!])
+        if (fromApp && r.session.answers[askedQuestionId!]) h.filled = true
       } catch (e) {
         patch({})
         if (e instanceof PipelineUnavailable) {
           if (!warnedPipeline.current) toast('Answer filling isn’t connected. Tap a value to type it.')
           warnedPipeline.current = true
         } else if ((e as { status?: number }).status !== 422) toast('One answer couldn’t be processed. It’s kept and retried when you finish.')
-        if (fromApp) afterAnswer.current(false)
       } finally {
+        if (fromApp) {
+          h.pending--
+          h.lastVoice = Math.max(h.lastVoice, Date.now() - 1000) // count from when the answer was processed
+        }
         setBusy((b) => b - 1)
         release()
       }
@@ -258,42 +272,68 @@ export function Interview({
     const open = visibleQuestions(form, s.answers).filter((q) => !s.answers[q.id] && !skipped.current.has(q.id))
     return open.find((q) => q.required) ?? open[0]
   }
+  const introText = (name?: string) =>
+    `Namaste. ${name ? `I am ${name}. ` : ''}This app will ask you the questions on my behalf, in ${langName(respLang)}, so that it is easy for you to answer. Please answer after each question.`
+  const THANKS = 'That was the last question. Thank you very much for your time!'
+  // Spoken lines of the app's own (intro, thank-you) in the respondent's language, translated once.
+  const say = async (en: string) => {
+    if (respLang === 'en') return speak(en, 'en')
+    const t = await api.translateText(en, respLang).catch(() => null)
+    return speak(t?.text ?? en, t ? respLang : 'en')
+  }
+  const introduced = useRef(false)
+
   const askQuestion = async (q: Question | undefined) => {
+    clearTimeout(retry.current)
     if (!q) {
       askingRef.current = null
       setAsking(null)
-      await speak(respLang === 'hi' ? 'बस, सारे सवाल हो गए। धन्यवाद!' : 'That was the last question. Thank you!', respLang === 'hi' ? 'hi' : formLang)
+      await say(THANKS)
       finishRef.current(false)
       return
     }
-    clearTimeout(retry.current)
     askingRef.current = q.id
     listeningFor.current = null
     setAsking({ id: q.id, phase: 'speaking' })
     listener.current?.pause() // don't record our own voice
     await translation.current
+    if (!introduced.current) {
+      // Once, before the first question: who is asking and why the app speaks.
+      introduced.current = true
+      await say(introText(sessionRef.current.interviewer?.trim()))
+      if (askingRef.current !== q.id) return
+    }
     const sp = spoken(q)
     setLog((l) => [...l, localEntry('interviewer', sp.text, { language: sp.lang, translation: sp.lang !== formLang ? L(q.label) : undefined })])
     await speak(sp.text, sp.lang)
     if (askingRef.current !== q.id) return // skipped, switched off or finished meanwhile
+    await sleep(400) // let the room go quiet: the end of our own voice isn't an answer
+    if (askingRef.current !== q.id) return
     setAsking({ id: q.id, phase: 'listening' })
     listeningFor.current = q.id
+    heard.current = { start: Date.now(), lastVoice: 0, spoke: false, filled: false, pending: 0 }
     listener.current?.resume()
+    watchAnswer(q.id)
   }
-  // After each answer: filled → next question; not filled → ask once more, then skip.
-  const afterAnswer = useRef<(filled: boolean) => void>(() => {})
-  afterAnswer.current = (filled) => {
-    const id = askingRef.current
-    if (!id) return
-    clearTimeout(retry.current)
-    if (filled) return void askQuestion(nextToAsk())
-    // They answered but it didn't fill (unclear, or still mid-sentence): give them 1.5 s to go on, then move
-    // on anyway. Never re-ask on its own: Repeat is one tap, and Before you finish lists what's missing.
-    retry.current = setTimeout(() => {
-      if (askingRef.current !== id) return
-      skipped.current.add(id)
-      askQuestion(nextToAsk())
-    }, 1500)
+
+  // Is the asked question answered? Decided by what happened, not by one fragment:
+  //  filled + 1.2 s quiet → next · spoke but not filled → wait while they talk, move on after 5 s quiet
+  //  · nothing said for 15 s → move on. Never re-asks by itself (Repeat is one tap).
+  const heard = useRef({ start: 0, lastVoice: 0, spoke: false, filled: false, pending: 0 })
+  const watchAnswer = (id: string) => {
+    const tick = () => {
+      if (askingRef.current !== id || listeningFor.current !== id) return
+      const h = heard.current
+      const now = Date.now()
+      const quiet = now - Math.max(h.lastVoice, h.start)
+      const next = h.pending > 0 ? false : h.filled ? quiet > 1200 : h.spoke ? quiet > 5000 : now - h.start > 15000
+      if (next) {
+        if (!h.filled) skipped.current.add(id)
+        return void askQuestion(nextToAsk())
+      }
+      retry.current = setTimeout(tick, 250)
+    }
+    retry.current = setTimeout(tick, 250)
   }
   const stopAsking = () => {
     clearTimeout(retry.current)
@@ -343,6 +383,17 @@ export function Interview({
     [form.id, addTurn, toast],
   )
 
+  // Speech while the app waits for an answer keeps it waiting (they're still talking).
+  const noteVoice = () => {
+    if (listeningFor.current) {
+      heard.current.lastVoice = Date.now()
+      heard.current.spoke = true
+    }
+  }
+  const levelAndVoice = (v: number) => {
+    setLevel(v)
+    if (v > 0.12) noteVoice()
+  }
   // ElevenLabs realtime first (words appear as they're spoken); else clips per pause; else Chrome speech.
   const startListening = useCallback(async () => {
     const onError = (k: string) => toast(k === 'denied' ? 'Microphone blocked. Allow it in the browser’s site settings, then press resume.' : 'Couldn’t start the microphone.')
@@ -350,7 +401,7 @@ export function Interview({
     const h = health ?? (await api.health().catch(() => null))
     if (h?.providers.stt.some((p) => p.name === 'elevenlabs' && p.ready)) {
       // No live transcript on screen (it distracted); the full one is made from the recording afterwards.
-      const rt = new RealtimeListener({ onPartial: () => {}, onCommit: (c) => onSegment({ draft: c.text, language: c.language, audio: c.audio, ms: c.ms }), onLevel: setLevel, onError })
+      const rt = new RealtimeListener({ onPartial: (t) => t && noteVoice(), onCommit: (c) => onSegment({ draft: c.text, language: c.language, audio: c.audio, ms: c.ms }), onLevel: levelAndVoice, onError })
       listener.current = rt
       // When this listening stretch ends (Finish, Continue later, leaving), upload its recording.
       rt.recording().then((b) => b && api.uploadRecording(sessionRef.current.id, b).catch(() => {}))
