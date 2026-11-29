@@ -40,6 +40,10 @@
   .step b { display: inline-flex; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: #fff; align-items: center; justify-content: center; font-size: 15px; margin-bottom: 10px; }
   .step div { font-size: 17px; color: var(--ink-2); line-height: 1.35; }
   .step strong { display: block; color: var(--ink); font-size: 18px; margin-bottom: 4px; }
+  figure.shot { margin: 0; }
+  figure.shot img { width: 100%; border-radius: 14px; border: 1px solid var(--line); display: block; }
+  figure.shot figcaption { font-size: 16px; line-height: 1.4; color: var(--ink-2); margin-top: 10px; }
+  figure.shot figcaption strong { color: var(--ink); }
   .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
 </style>
 </head>
@@ -50,7 +54,7 @@
   <p class="kicker">India Runs on Voice · Round 2 · Healthcare access</p>
   <h1>Survey Bol:<br>the conversation fills the form.</h1>
   <p style="font-size:26px">Field interviewers stop typing. They talk with the respondent in any Indian language, and the questionnaire fills itself live. Every answer keeps the exact words it came from and an audio clip as evidence.</p>
-  <p style="margin-top:24px"><span class="pill">Hold to talk · हिंदी · English · Hinglish · ಕನ್ನಡ · தமிழ்</span></p>
+  <p style="margin-top:24px"><span class="pill">One tap to listen · हिंदी · English · Hinglish · ಕನ್ನಡ · தமிழ்</span></p>
   <div class="foot"><span>Survey Bol</span><span>Aaryan · Nirbhay · Kanav</span></div>
 </section>
 
@@ -85,11 +89,11 @@
 <!-- 4. Solution and flow -->
 <section>
   <p class="kicker">How it works</p>
-  <h2>Hold to talk. One answer can fill several fields. Nothing is filled without evidence.</h2>
+  <h2>One tap, then just talk. One answer can fill several fields. Nothing is filled without evidence.</h2>
   <div class="flow">
     <div class="step"><b>1</b><strong>Consent</strong><div>Read aloud in the respondent's language. No recording before "agree".</div></div>
-    <div class="step"><b>2</b><strong>Talk</strong><div>Hold the button or Space. Opus audio with noise suppression.</div></div>
-    <div class="step"><b>3</b><strong>Transcribe</strong><div>Sarvam Saaras, Groq Whisper, Gemini or local GPU Whisper, in that order.</div></div>
+    <div class="step"><b>2</b><strong>Talk</strong><div>One tap starts listening; pauses cut the conversation into turns.</div></div>
+    <div class="step"><b>3</b><strong>Transcribe</strong><div>Our own GPU Whisper first, then ElevenLabs, Sarvam, Groq or Gemini.</div></div>
     <div class="step"><b>4</b><strong>Extract</strong><div>Claude Haiku fills every field the answer covers, with the exact words as evidence.</div></div>
     <div class="step"><b>5</b><strong>Check</strong><div>Plain-code rules: missing, out of range, contradictions, skip logic.</div></div>
     <div class="step"><b>6</b><strong>Review and export</strong><div>Read back, confirm by voice ("haan"), download CSV or JSON.</div></div>
@@ -103,11 +107,13 @@
 
 <!-- 5. What the interviewer sees -->
 <section>
-  <p class="kicker">The product, in words</p>
-  <h2>What the interviewer sees on the phone.</h2>
-  <div class="grid g2">
-    <div class="card"><h3>Interview screen</h3><ul><li>Numbered questions with progress; the current one highlighted.</li><li>Live answer rows: the value in large type, the respondent's words in italics, and a play button for the clip.</li><li>A green dot when filled, amber when unsure (confidence below 0.6, so it re-asks), red on a contradiction.</li><li>One black "hold to talk" bar at the bottom, reachable with a thumb.</li></ul></div>
-    <div class="card"><h3>Review and done</h3><ul><li>Amber and red answers pinned on top, so problems are fixed before leaving the house.</li><li>"Read back" speaks every answer; the respondent confirms with "haan" or a tap.</li><li>Download CSV: codes, labels, evidence, confidence, source (voice or manual) and a clip link per field.</li><li>Demo mode plays a full scripted interview with no microphone and no keys.</li></ul></div>
+  <p class="kicker">The product</p>
+  <h2>The form fills itself while they talk, and flags problems on the spot.</h2>
+  <div class="grid g2" style="align-items:start">
+    <figure class="shot"><img src="img/interview-contradiction.png" alt="Interview screen: Hindi conversation on the right, answers filling on the left, a contradiction flagged in red">
+      <figcaption><strong>Live interview.</strong> The Hindi conversation runs on the right; each answer appears on the left with the respondent's own words in quotes. Here "5 people, 2 under five, 3 in school" adds up wrong, so both rows turn red and the app says, in Hindi, "the children are more than the household; ask again".</figcaption></figure>
+    <figure class="shot"><img src="img/review.png" alt="Review screen: all 15 answers with their quoted Hindi evidence and a Confirm interview button">
+      <figcaption><strong>Review, then done.</strong> After the respondent corrected it to 9 people, the flag cleared. "बस, खत्म करो" opens the review: all 15 answers with evidence. "हाँ" confirms, and the CSV downloads with codes, evidence, confidence and an audio link per answer.</figcaption></figure>
   </div>
   <div class="foot"><span>Survey Bol</span><span>5</span></div>
 </section>
@@ -126,11 +132,11 @@
       <tr><th>All languages</th><th class="n">94%, 0 wrong fills</th></tr>
     </table>
     <table>
-      <tr><th>Local Whisper large-v3 on our GPU</th><th class="n">Field accuracy</th></tr>
-      <tr><td>Clean audio</td><td class="n">87%</td></tr>
-      <tr><td>Street noise, 10 dB</td><td class="n">83%</td></tr>
+      <tr><th>Our GPU Whisper large-v3, via the team tunnel</th><th class="n">Field accuracy</th></tr>
+      <tr><td>Clean audio</td><td class="n">85%</td></tr>
+      <tr><td>Street noise, 10 dB</td><td class="n">85%</td></tr>
       <tr><td>Heavy noise, 3 dB</td><td class="n">80%</td></tr>
-      <tr><td>Speech-to-text latency</td><td class="n">median 1.4 s, p90 1.8 s</td></tr>
+      <tr><td>Speech-to-text latency (incl. network)</td><td class="n">median 1.4 s, p90 1.7 s</td></tr>
       <tr><td>Extraction latency (rules)</td><td class="n">under 1 ms</td></tr>
     </table>
   </div>
@@ -160,7 +166,7 @@
   <div class="grid g2">
     <div class="card"><h3>Who pays</h3><ul><li>Research organisations and universities running field studies.</li><li>NGOs and government health programmes running baseline, monitoring and endline surveys.</li><li>Market research agencies with rural and small-town panels.</li></ul></div>
     <div class="card"><h3>Pricing</h3><ul><li><strong>Per interviewer per month</strong> for teams running continuous surveys.</li><li><strong>Per completed interview</strong> for one-off survey rounds.</li><li>Free tier for students and small NGOs, using the no-key path and local speech-to-text.</li></ul></div>
-    <div class="card"><h3>Unit cost is tiny</h3><p>Extraction with Claude Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million output tokens. A turn uses about 2,000 tokens, so a 30-turn interview is well under one US cent. Groq Whisper large-v3 is $0.111 per audio hour, about 2 cents for a 10-minute interview.</p></div>
+    <div class="card"><h3>Unit cost is tiny</h3><p>Extraction with Claude Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million output tokens. A turn uses about 2,000 tokens, so a 30-turn interview is well under one US cent. Speech-to-text runs on our own GPU first, so it costs nothing per interview; Groq Whisper as a cloud fallback is $0.111 per audio hour, about 2 cents for a 10-minute interview.</p></div>
     <div class="card"><h3>Why now</h3><p>Indian-language speech recognition (Sarvam, Whisper) and fast, cheap LLMs only recently became good enough to fill a form live, on a phone, in a noisy courtyard.</p></div>
   </div>
   <div class="foot"><span>Survey Bol</span><span>8</span></div>
@@ -172,10 +178,10 @@
   <h2>Every external service has a fallback, and the app still works with none of them.</h2>
   <table>
     <tr><th>Dependency</th><th>Used for</th><th>If it fails or gets expensive</th></tr>
-    <tr><td><strong>Sarvam</strong> (Saaras, Bulbul)</td><td>Speech-to-text and speech in Indian languages</td><td>8 s timeout, then Groq Whisper, Gemini, local GPU Whisper; the browser's own speech recognition; voice prompts fall back to the phone's built-in speech</td></tr>
+    <tr><td><strong>Our own GPU</strong> (Whisper large-v3)</td><td>First choice for speech-to-text; no per-minute cost, audio stays with us</td><td>If the machine is off or slow, the cloud providers below take over within the 8 s budget</td></tr>
+    <tr><td><strong>ElevenLabs, Sarvam</strong></td><td>Speech-to-text and spoken prompts in Indian languages</td><td>Skipped without a key or on error, then Groq Whisper, Gemini, then the browser's own speech recognition; prompts fall back to the phone's built-in voice</td></tr>
     <tr><td><strong>Anthropic</strong> (Claude Haiku 5.5)</td><td>Field extraction with evidence</td><td>Gemini, then Groq (open models), then our rule extractor that needs no key and scored 94% on exact transcripts</td></tr>
-    <tr><td><strong>Google Gemini</strong></td><td>Fallback for speech and extraction</td><td>Skipped automatically; the next provider answers</td></tr>
-    <tr><td><strong>Groq</strong></td><td>Whisper speech-to-text and open-model extraction</td><td>Skipped automatically; local GPU Whisper and the rule extractor remain</td></tr>
+    <tr><td><strong>Google Gemini, Groq</strong></td><td>Fallbacks for speech and extraction</td><td>Skipped automatically; the next provider answers</td></tr>
     <tr><td><strong>Browser APIs</strong></td><td>Microphone, Web Speech, speech synthesis</td><td>Typing is always possible; demo mode needs no microphone</td></tr>
   </table>
   <p style="margin-top:14px;font-size:17px">Long term: an on-device speech and extraction model so interviews work offline in low-connectivity villages. The app shows a small status row (STT · LLM · TTS) so the interviewer always knows which providers are live.</p>
