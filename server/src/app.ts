@@ -104,6 +104,14 @@ export function createApp(opts: AppOptions = {}) {
     res.json(sessions.setAnswer(req.params.id, req.params.questionId, req.body?.value)),
   )
   app.post('/api/sessions/:id/confirm', (req, res) => res.json(sessions.confirm(req.params.id)))
+  // Withdraw consent: removes the interview, its answers and every audio clip. 204, or 404 if unknown.
+  app.delete(
+    '/api/sessions/:id',
+    wrap(async (req, res) => {
+      await sessions.remove(req.params.id as string)
+      res.status(204).end()
+    }),
+  )
 
   // Exports: one session or all sessions of a survey (default: the first survey), as CSV or JSON.
   const clipUrl = (req: Request) => (id: string) => `${req.protocol}://${req.get('host')}/api/clips/${id}`

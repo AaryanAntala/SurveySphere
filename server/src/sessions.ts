@@ -103,6 +103,14 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
   }
 
   const queues = new Map<string, Promise<unknown>>()
+  // Runs fn after everything already queued for this session, in arrival order.
+  function enqueue<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    const run = (queues.get(id) ?? Promise.resolve()).then(fn)
+    const tail = run.catch(() => {})
+    queues.set(id, tail)
+    void tail.then(() => queues.get(id) === tail && queues.delete(id))
+    return run
+  }
   const api = {
     create(body: any): Session {
       const survey = surveys[body?.surveyId]
@@ -161,11 +169,15 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
     // Turns of one session run one at a time, in arrival order. Run in parallel, each would read the
     // old answers and the slower one would save over the faster one's fields.
     turn(id: string, input: TurnInput): Promise<TurnResult> {
-      const run = (queues.get(id) ?? Promise.resolve()).then(() => api.runTurn(id, input))
-      const tail = run.catch(() => {})
-      queues.set(id, tail)
-      void tail.then(() => queues.get(id) === tail && queues.delete(id))
-      return run
+      return enqueue(id, () => api.runTurn(id, input))
+    },
+
+    // Respondent withdraws consent: delete the interview and all its audio. Queued behind any turn
+    // in flight, so a late turn can't write the data back after it's gone.
+    remove(id: string): Promise<void> {
+      return enqueue(id, async () => {
+        if (!store.deleteSession(id)) throw new ApiError(404, 'not_found', 'Unknown session')
+      })
     },
 
     async runTurn(id: string, input: TurnInput): Promise<TurnResult> {
@@ -184,7 +196,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       // No words, no clip: audio from a failed turn is never kept.
       if (!transcript) throw new ApiError(422, 'no_transcript', 'Could not hear anything. Please try again, or type the answer.')
       if (input.transcript?.trim()) sttProvider = 'browser'
-      const clipId = input.audio?.data.length ? store.saveClip(input.audio.data) : undefined
+      const clipId = input.audio?.data.length ? store.saveClip(input.audio.data, session.id) : undefined
 
       session.turns += 1
       const askedQuestionId = survey.questions.some((q) => q.id === input.askedQuestionId) ? input.askedQuestionId : undefined
