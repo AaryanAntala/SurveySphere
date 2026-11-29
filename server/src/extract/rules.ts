@@ -226,6 +226,9 @@ export function extractRules(survey: Survey, transcript: string, askedQuestionId
 // When no model is reachable: the question just asked still gets its answer if it's a plain number or a
 // yes/no. Speech-to-text writes numbers as digits in every language (Sarvam v4), so "हमारे घर में 6 लोग" → 6.
 const ASK_YES = /(^|[\s,.।!])(yes|yeah|haan|han|ha|haanji|हाँ|हां|हा|हो|ஆம்|ஆமா|అవును|ਹਾਂ|ਹਾਂਜੀ|হ্যাঁ|হ্যা|હા|ಹೌದು|അതെ|ହଁ)(?=$|[\s,.।!])/iu
+// Dates asked about are in the past, so "kal" is yesterday here.
+const ASK_YESTERDAY = /yesterday|\bkal\b|कल|நேற்று|నిన్న|ਕੱਲ੍ਹ|গতকাল|ગઈકાલે|કાલે|ನಿನ್ನೆ|ഇന്നലെ|ଗତକାଲି|काल/iu
+const ASK_TODAY = /\btoday\b|\baaj\b|आज|இன்று|ఈరోజు|ਅੱਜ|আজ|આજે|ಇಂದು|ഇന്ന്|ଆଜି/iu
 const ASK_NO = /(^|[\s,.।!])(no|nahi|nahin|नहीं|नाही|இல்லை|లేదు|ਨਹੀਂ|না|ના|ಇಲ್ಲ|ഇല്ല|ନାହିଁ)(?=$|[\s,.।!])/iu
 function answerAsked(survey: Survey, transcript: string, askedQuestionId: string | null | undefined, r: Extraction): Extraction {
   const q = survey.questions.find((x) => x.id === askedQuestionId)
@@ -235,6 +238,11 @@ function answerAsked(survey: Survey, transcript: string, askedQuestionId: string
   if (q.type === 'int' || q.type === 'number') {
     const nums = [...new Set(transcript.match(/\d+(?:\.\d+)?/g) ?? [])]
     if (nums.length === 1) [value, evidence] = [q.type === 'int' ? Math.round(Number(nums[0])) : Number(nums[0]), nums[0]]
+  } else if (q.type === 'date') {
+    const day = (ago: number) => new Date(Date.now() + 5.5 * 3600_000 - ago * 86_400_000).toISOString().slice(0, 10)
+    const today = transcript.match(ASK_TODAY), yday = transcript.match(ASK_YESTERDAY)
+    if (yday) [value, evidence] = [day(1), yday[0].trim()]
+    else if (today) [value, evidence] = [day(0), today[0].trim()]
   } else if (q.type === 'yes_no') {
     const yes = transcript.match(ASK_YES), no = transcript.match(ASK_NO)
     if (yes && !no) [value, evidence] = [true, yes[2]]

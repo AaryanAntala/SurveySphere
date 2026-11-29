@@ -162,3 +162,11 @@ test('with no model, the asked number or yes/no is still read in any language', 
   assert.equal(extractRules(survey, 'ਨਹੀਂ ਜੀ', 'card').updates.find((u: any) => u.questionId === 'card')?.value, false)
   assert.equal(extractRules(survey, 'हो, आमच्याकडे ration card आहे.', 'card').updates.find((u: any) => u.questionId === 'card')?.value, true)
 })
+
+test('with no model, "yesterday" in any language fills an asked date', async () => {
+  const { extractRules } = await import('./rules.js')
+  const survey = { id: 's', questions: [{ id: 'visit', type: 'date', label: { en: 'Last doctor visit?' }, required: true }] } as any
+  const yday = new Date(Date.now() + 5.5 * 3600_000 - 86_400_000).toISOString().slice(0, 10)
+  for (const t of ['I visited the doctor yesterday.', 'मैं कल डॉक्टर के पास गया था', 'நேற்று டாக்டரிடம் போனேன்', 'ગઈકાલે ડૉક્ટર પાસે ગયો'])
+    assert.equal(extractRules(survey, t, 'visit').updates.find((u: any) => u.questionId === 'visit')?.value, yday, t)
+})
