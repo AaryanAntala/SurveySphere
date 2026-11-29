@@ -172,36 +172,39 @@ function toFormTypes(survey: Survey, r: ExtractResult): ExtractResult {
   }
 }
 
-type Llm = { name: string; ready: () => boolean; run: (input: ExtractInput, signal: AbortSignal) => Promise<ExtractResult> }
+// LLMs normally answer in ~1.5 s, so a stalled one hands over to the next after 4 s, not 8.
+export const LLM_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS) || 4000
+
+// One JSON call per provider, shared by extraction, translation and form drafts (same chain, same timeouts).
+type JsonLlm = { name: string; ready: () => boolean; json: (system: string, user: string, schema: object, signal: AbortSignal) => Promise<unknown> }
 
 let anthropic: Anthropic | null = null
 
-export const llms: Llm[] = [
+export const jsonLlms: JsonLlm[] = [
   {
     name: 'claude',
     ready: () => has('ANTHROPIC_API_KEY'),
-    async run(input, signal) {
+    async json(system, user, schema, signal) {
       anthropic ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 0 })
       const res = await anthropic.messages.create(
         {
           model: process.env.LLM_MODEL?.trim() || 'claude-haiku-5-5',
-          max_tokens: 2048,
-          system: [{ type: 'text', text: systemPrompt(input.survey), cache_control: { type: 'ephemeral' } }],
-          messages: [{ role: 'user', content: userPrompt(input) }],
-          output_config: { effort: 'low', format: { type: 'json_schema', schema: extractionSchema(input.survey) as any } },
+          max_tokens: 4096,
+          system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+          messages: [{ role: 'user', content: user }],
+          output_config: { effort: 'low', format: { type: 'json_schema', schema: schema as any } },
         },
         { signal, timeout: PROVIDER_TIMEOUT_MS },
       )
       if (res.stop_reason === 'refusal' || res.stop_reason === 'max_tokens') throw new Error(res.stop_reason)
-      const text = res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')
-      return parseExtraction(text)
+      return JSON.parse(res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join(''))
     },
   },
   // Groq first: it answered right in ~1 s in every test, while Gemini kept stalling (Nov 2026).
   {
     name: 'groq',
     ready: () => has('GROQ_API_KEY'),
-    async run(input, signal) {
+    async json(system, user, schema, signal) {
       const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
@@ -209,35 +212,54 @@ export const llms: Llm[] = [
           model: process.env.GROQ_LLM_MODEL?.trim() || 'openai/gpt-oss-20b',
           temperature: 0,
           messages: [
-            { role: 'system', content: systemPrompt(input.survey) },
-            { role: 'user', content: userPrompt(input) },
+            { role: 'system', content: system },
+            { role: 'user', content: user },
           ],
-          response_format: { type: 'json_schema', json_schema: { name: 'extraction', strict: true, schema: extractionSchema(input.survey) } },
+          response_format: { type: 'json_schema', json_schema: { name: 'output', strict: true, schema } },
         }),
         signal,
       })
-      return parseExtraction((await okJson('groq', r)).choices?.[0]?.message?.content ?? '')
+      return JSON.parse((await okJson('groq', r)).choices?.[0]?.message?.content ?? '')
     },
   },
   {
     name: 'gemini',
     ready: () => has('GEMINI_API_KEY'),
-    async run(input, signal) {
+    async json(system, user, schema, signal) {
       const res = await geminiClient().models.generateContent({
         model: geminiModel(),
-        contents: [{ role: 'user', parts: [{ text: userPrompt(input) }] }],
-        config: {
-          abortSignal: signal,
-          systemInstruction: systemPrompt(input.survey),
-          temperature: 0,
-          responseMimeType: 'application/json',
-          responseJsonSchema: extractionSchema(input.survey),
-        },
+        contents: [{ role: 'user', parts: [{ text: user }] }],
+        config: { abortSignal: signal, systemInstruction: system, temperature: 0, responseMimeType: 'application/json', responseJsonSchema: schema },
       })
-      return parseExtraction(res.text ?? '')
+      return JSON.parse(res.text ?? '')
     },
   },
 ]
+
+/** First provider that answers with parseable JSON within the timeout, or null when none can. */
+export async function askJson(system: string, user: string, schema: object, timeoutMs = LLM_TIMEOUT_MS, chain = jsonLlms) {
+  for (const p of chain) {
+    if (!p.ready()) continue
+    const start = Date.now()
+    try {
+      const out = await withTimeout((signal) => p.json(system, user, schema, signal), timeoutMs)
+      logProvider('llm', p.name, Date.now() - start)
+      return { out, provider: p.name }
+    } catch (e) {
+      logProvider('llm', p.name, Date.now() - start, e)
+    }
+  }
+  return null
+}
+
+type Llm = { name: string; ready: () => boolean; run: (input: ExtractInput, signal: AbortSignal) => Promise<ExtractResult> }
+
+export const llms: Llm[] = jsonLlms.map((p) => ({
+  name: p.name,
+  ready: p.ready,
+  run: async (input, signal) =>
+    parseExtraction(await p.json(systemPrompt(input.survey), userPrompt(input), extractionSchema(input.survey), signal)),
+}))
 
 // Kanav's no-key rule extractor (server/src/extract/rules.ts). Loaded at runtime so this file
 // works before and after that module lands; without it the last fallback is "no updates".
@@ -267,6 +289,4 @@ export async function extractWith(chain: Llm[], input: ExtractInput, timeoutMs?:
   return { ...toFormTypes(input.survey, parseExtraction(r)), provider: 'rules' }
 }
 
-// LLMs normally answer in ~1.5 s, so a stalled one hands over to the next after 4 s, not 8.
-export const LLM_TIMEOUT_MS = Number(process.env.LLM_TIMEOUT_MS) || 4000
 export const extract: Extractor = (input) => extractWith(llms, input, LLM_TIMEOUT_MS)
