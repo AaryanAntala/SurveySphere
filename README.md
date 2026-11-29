@@ -45,8 +45,9 @@ The AI only listens and extracts. **Validation, contradictions and skip logic ar
 | Speech to text → form filling | Clean | Noisy (10 dB) | Very noisy (3 dB) | Wrong fills | Speech-to-text time |
 |---|---:|---:|---:|---:|---:|
 | ElevenLabs Scribe → built-in rules | 98% | 98% | 98% | 0 | 0.7 s median |
-| Team GPU Whisper large-v3 → built-in rules | 85% | 85% | 80% | 4 | 1.4 s median |
-| Groq Whisper → built-in rules | 85% | 81% | 78% | 7 | 0.3 s median |
+| Team GPU Whisper large-v3 → built-in rules | 83% | 83% | 78% | 4 | 1.4 s median |
+| Groq Whisper → built-in rules | 83% | 80% | 76% | 7 | 0.3 s median |
+| Exact transcript → Gemini | 100% | 100% | 100% | 0 | — |
 | Exact transcript → built-in rules (no key at all) | 94% | 94% | 94% | 0 | — |
 
 The test voices are synthetic, so real field recordings will score lower. Low-confidence values aren't counted as filled: the app re-asks.

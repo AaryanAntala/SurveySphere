@@ -140,8 +140,9 @@
   <table>
     <tr><th>Speech to text → form filling</th><th class="n">Clean</th><th class="n">Street noise (10 dB)</th><th class="n">Heavy noise (3 dB)</th><th class="n">Wrong fills</th><th class="n">Speech-to-text time</th></tr>
     <tr><td><strong>ElevenLabs Scribe</strong> → built-in rules</td><td class="n"><strong>98%</strong></td><td class="n"><strong>98%</strong></td><td class="n"><strong>98%</strong></td><td class="n">0</td><td class="n">0.7 s median</td></tr>
-    <tr><td>Our own GPU, Whisper large-v3 → built-in rules</td><td class="n">85%</td><td class="n">85%</td><td class="n">80%</td><td class="n">4</td><td class="n">1.4 s median</td></tr>
-    <tr><td>Groq Whisper → built-in rules</td><td class="n">85%</td><td class="n">81%</td><td class="n">78%</td><td class="n">7</td><td class="n">0.3 s median</td></tr>
+    <tr><td>Our own GPU, Whisper large-v3 → built-in rules</td><td class="n">83%</td><td class="n">83%</td><td class="n">78%</td><td class="n">4</td><td class="n">1.4 s median</td></tr>
+    <tr><td>Groq Whisper → built-in rules</td><td class="n">83%</td><td class="n">80%</td><td class="n">76%</td><td class="n">7</td><td class="n">0.3 s median</td></tr>
+    <tr><td>Exact transcript → Gemini</td><td class="n">100%</td><td class="n">100%</td><td class="n">100%</td><td class="n">0</td><td class="n">—</td></tr>
     <tr><td>Exact transcript → built-in rules (no API key at all)</td><td class="n">94%</td><td class="n">94%</td><td class="n">94%</td><td class="n">0</td><td class="n">—</td></tr>
   </table>
   <p style="margin-top:20px;font-size:18px">Test set: 40 answers in Hindi, Hinglish, Kannada and Tamil, each at three noise levels, scored field by field against ground truth. ElevenLabs is first in the chain because of this table; our own GPU keeps the app working, for free, if the cloud is down or out of credits. Wrong fills matter more than misses: a missed field is re-asked, a wrong one may go unnoticed. Caveat: clips are neural voices with mixed-in noise, not field recordings, so real-world numbers will be lower.</p>
