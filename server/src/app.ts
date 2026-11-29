@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
-import { providerStatus } from './providers.js'
+import { providerStatus, refreshGpuStatus } from './providers.js'
 import { createSessions, type TurnInput } from './sessions.js'
 import { createStore, type Store } from './store/db.js'
 import { demoScript, loadSurveys } from './surveys.js'
@@ -64,7 +64,13 @@ export function createApp(opts: AppOptions = {}) {
   const store = opts.store ?? createStore()
   const sessions = createSessions({ store, surveys, extract: opts.extract, transcribe: opts.transcribe })
 
-  app.get('/api/health', (_req, res) => res.json({ ok: true, providers: providerStatus() }))
+  app.get(
+    '/api/health',
+    wrap(async (_req, res) => {
+      await refreshGpuStatus() // cached 30 s; at most a 3 s wait when the GPU box doesn't answer
+      res.json({ ok: true, providers: providerStatus() })
+    }),
+  )
   app.get('/api/surveys', (_req, res) =>
     res.json(Object.values(surveys).map((s) => ({ id: s.id, title: s.title }))),
   )
