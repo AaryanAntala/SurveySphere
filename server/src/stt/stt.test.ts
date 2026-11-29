@@ -70,3 +70,12 @@ test('the team GPU gets X-STT-Token only when STT_TOKEN is set', async () => {
   }
   assert.deepEqual(seen, ['s3cret', null])
 })
+
+test('Indian languages try Sarvam first; other languages keep Scribe first', async () => {
+  const { chainFor, providers } = await import('./index.js')
+  assert.equal(chainFor('pa')[0].name, 'sarvam')
+  assert.equal(chainFor('en')[0].name, 'sarvam')
+  assert.equal(chainFor('fr')[0].name, 'elevenlabs')
+  assert.equal(chainFor(undefined)[0].name, 'elevenlabs')
+  assert.equal(chainFor('ta').length, providers.length)
+})

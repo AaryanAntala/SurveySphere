@@ -5,7 +5,7 @@ import { evaluate, visibleQuestionIds } from './rules/engine.js'
 import type { Store } from './store/db.js'
 import { normalizeForm } from './forms.js'
 import { buildLog } from './log.js'
-import { transcribe as defaultTranscribe, type SttResult } from './stt/index.js'
+import { chainFor, transcribe as defaultTranscribe, type SttResult } from './stt/index.js'
 import {
   ApiError,
   type Answer,
@@ -291,7 +291,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       if (input.audio?.data.length && !transcript) {
         // Always detect the language: the interviewer and the respondent may speak different ones, and
         // forcing the respondent's language writes the interviewer's words in the wrong script.
-        stt = await transcribe(input.audio.data, input.audio.mime, undefined).catch(() => null)
+        stt = await transcribe(input.audio.data, input.audio.mime, undefined, chainFor(session.language)).catch(() => null)
         if (stt?.text.trim()) {
           transcript = stt.text.trim()
           sttProvider = stt.provider
