@@ -7,6 +7,7 @@ import { createSessions, type TurnInput } from './sessions.js'
 import { createStore, type Store } from './store/db.js'
 import { loadSurveys } from './surveys.js'
 import { speak } from './tts.js'
+import { toCsv } from './export.js'
 import { ApiError } from './types.js'
 import type { Extractor } from './extract/index.js'
 import type { transcribe } from './stt/index.js'
@@ -57,6 +58,7 @@ async function readTurn(req: Request): Promise<TurnInput> {
 
 export function createApp(opts: AppOptions = {}) {
   const app = express()
+  app.set('trust proxy', true) // behind Render's proxy, so clip links in exports use https
   app.use(express.json({ limit: '1mb' }))
   const surveys = loadSurveys()
   const store = opts.store ?? createStore()
@@ -82,6 +84,34 @@ export function createApp(opts: AppOptions = {}) {
     res.json(sessions.setAnswer(req.params.id, req.params.questionId, req.body?.value)),
   )
   app.post('/api/sessions/:id/confirm', (req, res) => res.json(sessions.confirm(req.params.id)))
+
+  // Exports: one session or all sessions of a survey (default: the first survey), as CSV or JSON.
+  const clipUrl = (req: Request) => (id: string) => `${req.protocol}://${req.get('host')}/api/clips/${id}`
+  const sendCsv = (res: Response, name: string, csv: string) =>
+    res.type('text/csv; charset=utf-8').attachment(`${name}.csv`).send(csv)
+  const surveyFor = (id: unknown) => {
+    const s = surveys[typeof id === 'string' && id ? id : Object.keys(surveys)[0]]
+    if (!s) throw new ApiError(404, 'not_found', 'Unknown survey')
+    return s
+  }
+  app.get('/api/sessions/:id/export.csv', (req, res) => {
+    const s = sessions.get(req.params.id)
+    sendCsv(res, `survey-bol-${s.id}`, toCsv(surveys[s.surveyId], [s], clipUrl(req)))
+  })
+  app.get('/api/sessions/:id/export.json', (req, res) => {
+    const s = sessions.get(req.params.id)
+    res.attachment(`survey-bol-${s.id}.json`).json({ survey: { id: s.surveyId, version: surveys[s.surveyId].version }, sessions: [s] })
+  })
+  app.get('/api/export.csv', (req, res) => {
+    const survey = surveyFor(req.query.surveyId)
+    sendCsv(res, `survey-bol-${survey.id}`, toCsv(survey, sessions.list().filter((s) => s.surveyId === survey.id), clipUrl(req)))
+  })
+  app.get('/api/export.json', (req, res) => {
+    const survey = surveyFor(req.query.surveyId)
+    res
+      .attachment(`survey-bol-${survey.id}.json`)
+      .json({ survey: { id: survey.id, version: survey.version }, sessions: sessions.list().filter((s) => s.surveyId === survey.id) })
+  })
 
   app.get('/api/clips/:clipId', (req, res) => {
     const clip = store.readClip(req.params.clipId)
