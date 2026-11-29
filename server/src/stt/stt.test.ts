@@ -46,5 +46,5 @@ test('the real chain with no keys returns null without calling out', async () =>
 
 test('the team GPU is tried before any cloud provider', async () => {
   const { providers } = await import('./index.js')
-  assert.deepEqual(providers.map((p) => p.name), ['local-gpu', 'sarvam', 'groq-whisper', 'gemini'])
+  assert.deepEqual(providers.map((p) => p.name), ['local-gpu', 'elevenlabs', 'sarvam', 'groq-whisper', 'gemini'])
 })

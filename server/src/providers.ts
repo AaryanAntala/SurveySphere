@@ -11,6 +11,7 @@ export function providerStatus(): Record<'stt' | 'llm' | 'tts', Provider[]> {
   return {
     stt: [
       { name: 'local-gpu', ready: has('LOCAL_STT_URL') },
+      { name: 'elevenlabs', ready: has('ELEVENLABS_API_KEY') },
       { name: 'sarvam', ready: has('SARVAM_API_KEY') },
       { name: 'groq-whisper', ready: has('GROQ_API_KEY') },
       { name: 'gemini', ready: has('GEMINI_API_KEY') },
@@ -21,6 +22,9 @@ export function providerStatus(): Record<'stt' | 'llm' | 'tts', Provider[]> {
       { name: 'groq', ready: has('GROQ_API_KEY') },
       { name: 'rules', ready: true },
     ],
-    tts: [{ name: 'sarvam', ready: has('SARVAM_API_KEY') }],
+    tts: [
+      { name: 'elevenlabs', ready: has('ELEVENLABS_API_KEY') },
+      { name: 'sarvam', ready: has('SARVAM_API_KEY') },
+    ],
   }
 }
