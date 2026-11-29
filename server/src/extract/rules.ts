@@ -2,11 +2,12 @@
 // Handles Hindi (Devanagari and romanized), English and digits; Kannada/Tamil only through digits and a few words.
 // Every update's evidence is an exact substring of the transcript.
 
-export type Choice = { code: string; en: string; hi: string; aliases: string[] }
+// Both label shapes: the v1 sample ({ en, hi } on choices) and v2 forms (label: { <lang>: text }, docs/V2.md §1).
+export type Choice = { code: string; en?: string; hi?: string; label?: Record<string, string>; aliases?: string[] }
 export type Question = {
   id: string
-  type: 'int' | 'text' | 'choice' | 'yes_no'
-  label: { en: string; hi: string }
+  type: 'int' | 'number' | 'text' | 'long_text' | 'audio' | 'choice' | 'multi_choice' | 'yes_no' | 'date'
+  label: Record<string, string>
   required: boolean
   min?: number
   max?: number
@@ -14,8 +15,9 @@ export type Question = {
   showIf?: string
 }
 export type Survey = { id: string; questions: Question[] }
-export type Update = { questionId: string; value: string | number | boolean; code?: string; evidence: string; confidence: number }
-export type Extraction = { updates: Update[]; command: 'next' | 'finish' | 'confirm' | 'undo' | null; unrelated: boolean }
+export type Update = { questionId: string; value: string | number | boolean | string[]; code?: string; evidence: string; confidence: number }
+export type Utterance = { speaker: 'interviewer' | 'respondent'; text: string }
+export type Extraction = { utterances?: Utterance[]; updates: Update[]; command: 'next' | 'finish' | 'confirm' | 'undo' | null; unrelated: boolean }
 
 // ---------- normalisation with an index map back to the original transcript ----------
 
@@ -199,7 +201,48 @@ const EXTRA_ALIASES: Record<string, string[]> = {
 
 // ---------- the extractor ----------
 
+const TEXT_TYPES = ['text', 'long_text', 'audio']
+const labelParts = (c: Choice) => Object.values(c.label ?? { en: c.en ?? '', hi: c.hi ?? '' }).flatMap((s) => s.split('/').map((x) => x.trim()))
+
+// Speaker guess (docs/V2.md §4): a sentence ending in "?" or reading out a question label is the interviewer,
+// the rest is the respondent. Only respondent words fill fields; the question asked just before is context.
+function splitSpeakers(survey: Survey, transcript: string): (Utterance & { asks?: string })[] {
+  const labels = survey.questions.flatMap((q) => Object.values(q.label ?? {}).map((l) => [q.id, norm(l)] as const)).filter(([, l]) => l.length >= 6)
+  return (transcript.match(/[^?？]*[?？]+|[^?？]+$/gu) ?? [])
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((text) => {
+      const t = norm(text.replace(/[?？]+$/u, ''))
+      // Reading out (most of) a label; a short answer that happens to sit inside a label stays the respondent's.
+      const asks = labels.find(([, l]) => t.includes(l) || (l.includes(t) && t.length >= 0.8 * l.length))?.[0]
+      return { speaker: /[?？]$/u.test(text) || asks ? 'interviewer' : 'respondent', text, ...(asks ? { asks } : {}) }
+    })
+}
+
 export function extractRules(survey: Survey, transcript: string, askedQuestionId?: string | null): Extraction {
+  const parts = splitSpeakers(survey, transcript)
+  const utterances = parts.map(({ speaker, text }) => ({ speaker, text }))
+  if (!parts.some((p) => p.speaker === 'interviewer')) return { utterances, ...extractTurn(survey, transcript, askedQuestionId) }
+  // Only question-like lines: either the interviewer asking, or STT put a "?" on an answer ("ಸಿಲಿಂಡರ್ ಇದೆ?").
+  // Read it anyway, but below 0.6, so the app shows it amber and re-asks instead of trusting it.
+  if (!parts.some((p) => p.speaker === 'respondent')) {
+    const r = extractTurn(survey, transcript, askedQuestionId)
+    return { ...r, utterances, updates: r.updates.map((u) => ({ ...u, confidence: Math.min(u.confidence, 0.55) })) }
+  }
+  const updates = new Map<string, Update>()
+  let command: Extraction['command'] = null
+  let asked = askedQuestionId
+  for (const p of parts) {
+    const r = extractTurn(survey, p.text, p.speaker === 'interviewer' ? null : asked)
+    command ??= r.command
+    if (p.speaker === 'interviewer') asked = p.asks ?? asked
+    else for (const u of r.updates) updates.set(u.questionId, u) // a later answer wins
+  }
+  const list = [...updates.values()]
+  return { utterances, updates: list, command, unrelated: !list.length && !command }
+}
+
+function extractTurn(survey: Survey, transcript: string, askedQuestionId?: string | null): Extraction {
   const n = normalize(transcript)
   const asked = survey.questions.find((q) => q.id === askedQuestionId)
   const updates = new Map<string, Update>()
@@ -231,21 +274,29 @@ export function extractRules(survey: Survey, transcript: string, askedQuestionId
   }
 
   // Choices: the asked question with all aliases, other questions with distinctive aliases only.
-  const choiceQs = survey.questions.filter((q) => q.type === 'choice').sort((a, b) => Number(b.id === asked?.id) - Number(a.id === asked?.id))
+  const choiceQs = survey.questions.filter((q) => q.type === 'choice' || q.type === 'multi_choice').sort((a, b) => Number(b.id === asked?.id) - Number(a.id === asked?.id))
   const taken: [number, number][] = []
   for (const q of choiceQs) {
     let best: { c: Choice; start: number; end: number } | null = null
+    const all: { c: Choice; start: number; end: number }[] = [] // multi_choice: the longest match of every choice
     for (const c of q.choices ?? []) {
-      const list = [...c.aliases, ...c.hi.split('/').map((s) => s.trim()), c.en, ...(EXTRA_ALIASES[`${q.id}:${c.code}`] ?? [])]
+      let mine: { c: Choice; start: number; end: number } | null = null
+      const list = [...(c.aliases ?? []), ...labelParts(c), ...(EXTRA_ALIASES[`${q.id}:${c.code}`] ?? [])]
       const usable = list.map(norm).filter((a) => a && (q.id === asked?.id || !WEAK_ALIASES.has(a)))
       if (!usable.length) continue
       for (const m of n.text.matchAll(wordRe(usable))) {
         const [start, end] = [m.index!, m.index! + m[0].length]
         if (taken.some(([s, e]) => start < e && end > s)) continue
         if (!best || end - start > best.end - best.start) best = { c, start, end }
+        if (!mine || end - start > mine.end - mine.start) mine = { c, start, end }
       }
+      if (mine) all.push(mine)
     }
-    if (best) {
+    if (q.type === 'multi_choice' && all.length) {
+      const [start, end] = [Math.min(...all.map((m) => m.start)), Math.max(...all.map((m) => m.end))]
+      add(q, all.sort((a, b) => a.start - b.start).map((m) => m.c.code), start, end, q.id === asked?.id ? 0.75 : 0.55)
+      taken.push([start, end])
+    } else if (best) {
       // A choice for a question nobody asked stays below 0.6, so the UI shows it amber and re-asks.
       add(q, best.c.code, best.start, best.end, q.id === asked?.id ? 0.75 : 0.55, best.c.code)
       taken.push([best.start, best.end])
@@ -263,7 +314,7 @@ export function extractRules(survey: Survey, transcript: string, askedQuestionId
       add(asked, isYes, first, first + m[0].length, 0.75)
       // "हाँ, पिछले महीने बेटे को बुखार" also answers the follow-up text question.
       const rest = n.text.slice(first + m[0].length).replace(/^[\s,.!।]+/u, '')
-      const details = survey.questions.find((q) => q.type === 'text' && q.showIf?.includes(`answers.${asked.id} == true`))
+      const details = survey.questions.find((q) => TEXT_TYPES.includes(q.type) && q.showIf?.includes(`answers.${asked.id} == true`))
       if (isYes && details && rest.length > 3) add(details, original(transcript, n, n.text.length - rest.length, n.text.length).trim(), n.text.length - rest.length, n.text.length, 0.6)
     }
   }
@@ -294,7 +345,7 @@ export function extractRules(survey: Survey, transcript: string, askedQuestionId
       : has(KW.household) ? 'household_size'
       : has(KW.age) && nums.length && !has(KW.children) ? 'respondent_age' // "बच्चे की उम्र 5 साल" is not the respondent's age
       : has(KW.children) && asked && ['children_under_5', 'children_in_school'].includes(asked.id) ? asked.id
-      : asked?.type === 'int' ? asked.id
+      : asked?.type === 'int' || asked?.type === 'number' ? asked.id
       : null
     const q = target ? byId(target) : undefined
     if (!q) continue
@@ -305,7 +356,7 @@ export function extractRules(survey: Survey, transcript: string, askedQuestionId
   }
 
   // A text question that was asked and nothing confident claimed: keep the whole answer.
-  if (asked?.type === 'text' && ![...updates.values()].some((u) => u.confidence >= 0.6) && !command && transcript.trim()) add(asked, transcript.trim(), 0, n.text.length, 0.6)
+  if (asked && TEXT_TYPES.includes(asked.type) && ![...updates.values()].some((u) => u.confidence >= 0.6) && !command && transcript.trim()) add(asked, transcript.trim(), 0, n.text.length, 0.6)
 
   const list = [...updates.values()]
   return { updates: list, command, unrelated: !list.length && !command }

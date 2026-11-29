@@ -44,20 +44,22 @@ const STT: Stt[] = [
     paceMs: p.name === 'groq-whisper' ? 3_100 : 0, // Groq's free Whisper allows 20 requests a minute
   })),
 ]
-const LLM_ROWS = ['reference text', 'local Whisper large-v3 (GPU)', 'ElevenLabs Scribe']
+// The v2 prompt is ~2.5k tokens a call and Groq's free tier allows 8k tokens a minute, so the LLMs only get the
+// reference row (extraction quality without STT errors). The rules extractor runs on every row.
+const LLM_ROWS = ['reference text']
 const llmCache: Record<string, Record<string, { r: Extraction; ms: number }>> = {}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const EXTRACTORS: Extractor[] = [
   { name: 'rules (no key)', ready: true, extract: async (t, it) => extractRules(survey, t, it.asked) },
   // The server's LLMs with its prompt and schema. Results are cached in eval/out/ so a rerun costs nothing;
   // a call that fails 3 times (rate limit) is left out of the score and retried on the next run.
-  ...llms.filter((l) => l.name !== 'claude').map((l): Extractor => {
+  // EVAL_LLMS=gemini picks which LLMs run (the team shares one Groq key and its per-minute token budget).
+  ...llms.filter((l) => (process.env.EVAL_LLMS ?? 'groq,gemini').split(',').includes(l.name)).map((l): Extractor => {
     const file = path.join(ROOT, 'out', `llm-${l.name}.json`)
     const cache = (llmCache[l.name] = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {})
     return {
       name: l.name === 'groq' ? 'Groq LLM' : 'Gemini', ready: l.ready(),
-      // Gemini answered 503 (overloaded) on about half its calls on 29 Nov, so it only gets the reference row.
-      only: l.name === 'gemini' ? ['reference text'] : LLM_ROWS,
+      only: LLM_ROWS,
       extract: async (t, it) => {
         const key = `${it.asked}|${t}`
         for (let i = 0; !cache[key] && i < 3; i++) {
@@ -66,7 +68,7 @@ const EXTRACTORS: Extractor[] = [
             const r = await l.run({ survey: survey as any, answers: {}, askedQuestionId: it.asked ?? undefined, transcript: t, language: it.lang }, AbortSignal.timeout(30_000))
             cache[key] = { r: r as unknown as Extraction, ms: Math.round(performance.now() - t0) }
             writeFileSync(file, JSON.stringify(cache, null, 1))
-            await sleep(2_100) // stay under Groq's free 30 requests a minute
+            if (l.name === 'groq') await sleep(20_000) // stay under Groq's free 8k tokens a minute
           } catch (e) {
             console.error(l.name, it.id, (e as Error).message.slice(0, 120))
             await sleep(15_000)
@@ -157,7 +159,7 @@ if (skipped.length) out.push(`Not run (service down or key not set): ${skipped.j
 out.push('## Caveats', '')
 // The GPU's settings, never its URL (the team tunnel URL is private).
 if (gpu) out.push(`- GPU row: ${gpu.model} on ${gpu.device}, beam ${gpu.beam ?? 5}, ${/localhost|gpu-stt/.test(LOCAL) ? 'on this machine' : 'through the team tunnel (network time included)'}.`)
-out.push('- Gemini is scored on the reference row only: it answered 503 (overloaded) on about half its calls. Claude is not run (no key in the eval). Gemini audio STT and Sarvam are not run.')
+out.push('- LLMs (Groq, Gemini) are scored on the reference row only, with the v2 prompt (speakers + translations): Groq’s free tier allows 8k tokens a minute. With the v1 prompt, ElevenLabs → Groq scored 98 / 96 / 96% (#68). Claude is not run (no key in the eval). Gemini audio STT and Sarvam are not run.')
 out.push('- The clips are neural TTS voices with mixed-in noise, not field recordings. Real voices will score lower. Team recordings go in `eval/audio/team/` (see `eval/README.md`).')
 out.push('- Fields below 0.6 confidence are not counted as filled: the app shows them amber and re-asks.')
 writeFileSync(path.join(ROOT, 'results.md'), out.join('\n') + '\n')
