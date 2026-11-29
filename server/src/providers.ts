@@ -53,8 +53,8 @@ export function providerStatus(): Record<'stt' | 'llm' | 'tts', Provider[]> {
     ],
     llm: [
       status('claude', 'ANTHROPIC_API_KEY'),
-      status('gemini', 'GEMINI_API_KEY'),
       status('groq', 'GROQ_API_KEY'),
+      status('gemini', 'GEMINI_API_KEY'),
       { name: 'rules', ready: true },
     ],
     tts: [status('elevenlabs', 'ELEVENLABS_API_KEY'), status('sarvam', 'SARVAM_API_KEY')],

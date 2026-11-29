@@ -29,7 +29,7 @@ Each person's Claude Code works from GitHub issues (see `CLAUDE.md`).
 2. **Consent:** a consent screen comes before any recording.
 3. **One-tap continuous listening:** Start → the mic stays on, and the client cuts audio at natural pauses into turns (UX brief v2). Pause and Finish. Opus audio with noise suppression.
 4. **Speech-to-text chain:** team GPU Whisper (`LOCAL_STT_URL`, tried first) → ElevenLabs Scribe → Sarvam Saaras → Groq Whisper → Gemini → browser Web Speech (needs no key).
-5. **Multi-field extraction:** one answer can fill several fields. Claude Haiku with structured output, then Gemini, then Groq, then a rule-based extractor when there's no key.
+5. **Multi-field extraction:** one answer can fill several fields. Claude Haiku with structured output, then Groq, then Gemini, then a rule-based extractor when there's no key.
 6. **Evidence on every field:** the quoted source words, a confidence score and a playable audio clip.
 7. **Prompts:**
    - missing required questions ("Vaccination ka sawaal baaki hai")
@@ -107,7 +107,7 @@ The task IDs match the GitHub issue titles.
 
 | Variable | Used for | Required? |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Extraction (Claude Haiku), first choice | No. Falls back to Gemini, then Groq, then the rule extractor |
+| `ANTHROPIC_API_KEY` | Extraction (Claude Haiku), first choice | No. Falls back to Groq, then Gemini, then the rule extractor |
 | `GEMINI_API_KEY` | Extraction fallback #1 and speech-to-text fallback (audio input) | No |
 | `GEMINI_MODEL` | Gemini model id: set it to a current Flash model from Google's docs | No |
 | `GROQ_LLM_MODEL` | Groq chat model id for extraction fallback #2 | No |
