@@ -8,6 +8,8 @@ import { createStore, type Store } from './store/db.js'
 import { demoScript, loadSurveys } from './surveys.js'
 import { speak } from './tts.js'
 import { toCsv } from './export.js'
+import { limits } from './ratelimit.js'
+import { timingSafeEqual } from 'node:crypto'
 import { ApiError } from './types.js'
 import type { Extractor } from './extract/index.js'
 import type { transcribe } from './stt/index.js'
@@ -87,10 +89,15 @@ export function createApp(opts: AppOptions = {}) {
     res.json(d)
   })
 
-  app.post('/api/sessions', (req, res) => res.status(201).json(sessions.create(req.body)))
+  const turnLimit = limits.turns()
+  const ttsLimit = limits.tts()
+  const sessionLimit = limits.sessions()
+
+  app.post('/api/sessions', sessionLimit, (req, res) => res.status(201).json(sessions.create(req.body)))
   app.get('/api/sessions/:id', (req, res) => res.json(sessions.get(req.params.id)))
   app.post(
     '/api/sessions/:id/turns',
+    turnLimit,
     wrap(async (req, res) => res.json(await sessions.turn(req.params.id as string, await readTurn(req)))),
   )
   app.patch('/api/sessions/:id/answers/:questionId', (req, res) =>
@@ -115,11 +122,23 @@ export function createApp(opts: AppOptions = {}) {
     const s = sessions.get(req.params.id)
     res.attachment(`survey-bol-${s.id}.json`).json({ survey: { id: s.surveyId, version: surveys[s.surveyId].version }, sessions: [s] })
   })
+  // All-sessions exports hold every respondent's answers, so on a public URL they're locked: they need
+  // EXPORT_TOKEN set on the server and sent as X-Export-Token. Per-session export stays open (it needs
+  // the session's unguessable id), and the Done screen builds its own CSV.
+  const exportAllowed = (req: Request) => {
+    const want = process.env.EXPORT_TOKEN?.trim()
+    if (!want) throw new ApiError(403, 'export_locked', 'Exporting all interviews is off. Set EXPORT_TOKEN on the server to enable it.')
+    const got = req.get('x-export-token') ?? ''
+    if (got.length !== want.length || !timingSafeEqual(Buffer.from(got), Buffer.from(want)))
+      throw new ApiError(403, 'export_locked', 'Missing or wrong X-Export-Token')
+  }
   app.get('/api/export.csv', (req, res) => {
+    exportAllowed(req)
     const survey = surveyFor(req.query.surveyId)
     sendCsv(res, `survey-bol-${survey.id}`, toCsv(survey, sessions.list().filter((s) => s.surveyId === survey.id), clipUrl(req)))
   })
   app.get('/api/export.json', (req, res) => {
+    exportAllowed(req)
     const survey = surveyFor(req.query.surveyId)
     res
       .attachment(`survey-bol-${survey.id}.json`)
@@ -135,6 +154,7 @@ export function createApp(opts: AppOptions = {}) {
   // 404 when no TTS key or the provider fails: the client then uses speechSynthesis.
   app.post(
     '/api/tts',
+    ttsLimit,
     wrap(async (req, res) => {
       const text = typeof req.body?.text === 'string' ? req.body.text.trim() : ''
       if (!text) throw new ApiError(400, 'bad_text', 'text is required')

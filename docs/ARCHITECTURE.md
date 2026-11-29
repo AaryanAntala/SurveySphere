@@ -71,7 +71,7 @@ All JSON. Errors look like `{ error: { code, message } }`.
 | POST | `/api/sessions/:id/turns` | multipart: `audio` (webm/opus, optional), `transcript` (string, optional: Web Speech/demo), `askedQuestionId` (optional) | `TurnResult` |
 | PATCH | `/api/sessions/:id/answers/:questionId` | `{ value }` (manual edit) | `Session` |
 | POST | `/api/sessions/:id/confirm` | — | `Session` (status `confirmed`) |
-| GET | `/api/sessions/:id/export.csv` · `/api/export.csv` | — | CSV |
+| GET | `/api/sessions/:id/export.csv` · `/api/export.csv` | — (all-sessions export needs header `X-Export-Token` = env `EXPORT_TOKEN`; locked when unset) | CSV, or `403 export_locked` |
 | GET | `/api/clips/:clipId` | — | audio |
 | POST | `/api/tts` | `{ text, language }` | audio, or `404` if no TTS key (client uses speechSynthesis) |
 
