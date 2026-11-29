@@ -17,10 +17,11 @@ type Stt = { name: string; ready: boolean; transcribe: (file: string, lang: stri
 type Extractor = { name: string; ready: boolean; extract: (text: string, item: Item) => Promise<Extraction> }
 
 const LOCAL = process.env.LOCAL_STT_URL || 'http://localhost:8000'
+const gpu = await fetch(`${LOCAL}/health`).then((r) => (r.ok ? r.json() : null), () => null)
 const STT: Stt[] = [
   // Upper bound: the exact words spoken, so extraction is measured without STT errors.
   { name: 'reference text', ready: true, transcribe: async (_f, _l, it) => it.text },
-  { name: 'local Whisper large-v3 (GPU)', ready: await fetch(`${LOCAL}/health`).then((r) => r.ok, () => false),
+  { name: 'local Whisper large-v3 (GPU)', ready: !!gpu,
     transcribe: async (file, lang) => {
       const form = new FormData()
       form.append('audio', new Blob([readFileSync(file)], { type: 'audio/webm' }), path.basename(file))
@@ -104,6 +105,8 @@ for (const stt of STT.filter((s) => s.ready)) {
 const skipped = [...STT, ...EXTRACTORS].filter((p) => !p.ready).map((p) => p.name)
 if (skipped.length) out.push(`Not run (service down or key not set): ${skipped.join(', ')}.`, '')
 out.push('## Caveats', '')
+// The GPU's settings, never its URL (the team tunnel URL is private).
+if (gpu) out.push(`- GPU row: ${gpu.model} on ${gpu.device}, beam ${gpu.beam ?? 5}, ${/localhost|gpu-stt/.test(LOCAL) ? 'on this machine' : 'through the team tunnel (network time included)'}.`)
 out.push('- The clips are neural TTS voices with mixed-in noise, not field recordings. Real voices will score lower. Team recordings go in `eval/audio/team/` (see `eval/README.md`).')
 out.push('- Fields below 0.6 confidence are not counted as filled: the app shows them amber and re-asks.')
 writeFileSync(path.join(ROOT, 'results.md'), out.join('\n') + '\n')
