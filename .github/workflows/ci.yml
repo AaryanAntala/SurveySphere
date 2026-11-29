@@ -25,6 +25,6 @@ jobs:
         run: |
           for i in $(seq 1 30); do curl -fsS localhost:3000/api/health && break; sleep 2; done
           curl -fsS localhost:3000/api/health | grep '"ok":true'
-          curl -fsS localhost:3000/ | grep -i "Survey Bol"
+          curl -fsS localhost:3000/ | grep -i "SurveySphere"
       - if: always()
         run: docker compose logs && docker compose down -v
