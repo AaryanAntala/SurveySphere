@@ -41,7 +41,6 @@ async function loadAll(): Promise<Data> {
 }
 
 const DAY = 86_400_000
-const dayKey = (d: Date) => d.toISOString().slice(0, 10)
 const greeting = () => {
   const h = new Date().getHours()
   return h < 5 ? 'Working late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
@@ -55,11 +54,6 @@ function useStats(rs: Row[]) {
       const t = new Date(r.createdAt).getTime()
       return t > now - (days + offset) * DAY && t <= now - offset * DAY
     }).length
-    const days = Array.from({ length: 14 }, (_, i) => {
-      const d = new Date(now - (13 - i) * DAY)
-      const key = dayKey(d)
-      return { key, d, n: rs.filter((r) => r.createdAt.slice(0, 10) === key).length }
-    })
     const count = (pick: (r: Row) => string | undefined) => {
       const m = new Map<string, number>()
       for (const r of rs) {
@@ -77,9 +71,7 @@ function useStats(rs: Row[]) {
       done,
       completion: rs.length ? done / rs.length : 0,
       coverage,
-      days,
       languages: count((r) => r.language),
-      interviewers: count((r) => r.interviewer),
     }
   }, [rs])
 }
@@ -108,7 +100,6 @@ export function Dashboard({ onSettings }: { onSettings: () => void }) {
   }
 
   const hasData = (data?.responses.length ?? 0) > 0
-  const peak = Math.max(1, ...stats.days.map((d) => d.n))
   const trend = stats.week - stats.lastWeek
 
   return (
@@ -174,94 +165,8 @@ export function Dashboard({ onSettings }: { onSettings: () => void }) {
 
         {data && (
           <>
-            <dl className="kpis" aria-label="Summary">
-              <div>
-                <dt>Interviews</dt>
-                <dd className="num">{stats.total}</dd>
-                <p>all time</p>
-              </div>
-              <div>
-                <dt>This week</dt>
-                <dd className="num">{stats.week}</dd>
-                <p data-trend={trend > 0 ? 'up' : trend < 0 ? 'down' : 'flat'}>
-                  {trend === 0 ? 'same as last week' : `${trend > 0 ? '+' : '−'}${Math.abs(trend)} vs last week`}
-                </p>
-              </div>
-              <div>
-                <dt>Completed</dt>
-                <dd className="num">{hasData ? pct(stats.completion) : '—'}</dd>
-                <p>
-                  {stats.done} of {stats.total} confirmed
-                </p>
-              </div>
-              <div>
-                <dt>Questions answered</dt>
-                <dd className="num">{hasData ? pct(stats.coverage) : '—'}</dd>
-                <p>average per interview</p>
-              </div>
-            </dl>
-
-            <div className="dash-grid">
-              <section className="panel-card chart-card" aria-labelledby="ch-days">
-                <div className="card-head">
-                  <h2 id="ch-days">Interviews per day</h2>
-                  <span className="muted">Last 14 days</span>
-                </div>
-                <div className="bars" role="img" aria-label={`Interviews per day: ${stats.days.map((d) => `${d.d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} ${d.n}`).join(', ')}`}>
-                  {stats.days.map((d, i) => (
-                    <div key={d.key} className="bar-col" data-today={i === 13}>
-                      <span className="bar-tip" role="presentation">
-                        <b>{d.n}</b> {d.d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}
-                      </span>
-                      <span className="bar" style={{ height: `${(d.n / peak) * 100}%` }} data-zero={d.n === 0} />
-                      <span className="bar-x">{i % 2 === 1 || i === 13 ? (i === 13 ? 'Today' : d.d.getDate()) : ''}</span>
-                    </div>
-                  ))}
-                </div>
-                {!hasData && <p className="chart-empty">Your interviews will show up here.</p>}
-              </section>
-
-              <section className="panel-card" aria-labelledby="ch-lang">
-                <div className="card-head">
-                  <h2 id="ch-lang">Languages spoken</h2>
-                </div>
-                {stats.languages.length ? (
-                  <ul className="hbars">
-                    {stats.languages.slice(0, 5).map(([code, n]) => (
-                      <li key={code}>
-                        <span className="hb-label">{langName(code)}</span>
-                        <span className="hb-track">
-                          <span className="hb-fill" style={{ width: `${(n / stats.languages[0][1]) * 100}%` }} />
-                        </span>
-                        <span className="num hb-n">{n}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="muted small">No interviews yet. Respondents can answer in 100+ languages.</p>
-                )}
-                {stats.interviewers.length > 0 && (
-                  <>
-                    <div className="card-head sub">
-                      <h2>Interviewers</h2>
-                    </div>
-                    <ul className="people">
-                      {stats.interviewers.slice(0, 4).map(([name, n]) => (
-                        <li key={name}>
-                          <span className="person-dot" aria-hidden>
-                            {name.slice(0, 1).toUpperCase()}
-                          </span>
-                          <span className="grow">{name}</span>
-                          <span className="num muted">{n}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </section>
-            </div>
-
-            <section className="dash-section" aria-labelledby="forms-h">
+            <div className="dash-layout">
+            <section className="dash-section dash-forms" aria-labelledby="forms-h">
               <div className="section-head">
                 <h2 id="forms-h">Forms</h2>
                 <Link to="/forms/new" className="link small">
@@ -336,38 +241,57 @@ export function Dashboard({ onSettings }: { onSettings: () => void }) {
               )}
             </section>
 
-            {hasData && (
-              <section className="dash-section" aria-labelledby="recent-h">
-                <div className="section-head">
-                  <h2 id="recent-h">Recent interviews</h2>
-                </div>
-                <ul className="recent">
-                  {data.responses.slice(0, 6).map((r) => (
-                    <li key={r.id}>
-                      <Link to={`/forms/${r.formId}/responses/${r.id}`}>
-                        <span className="person-dot" aria-hidden>
-                          {(r.respondent ?? '?').slice(0, 1).toUpperCase()}
-                        </span>
-                        <span className="grow">
-                          <b>{r.respondent || 'Unnamed respondent'}</b>
-                          <span className="muted">
-                            {r.formTitle} · {langName(r.language)}
-                            {r.interviewer ? ` · by ${r.interviewer}` : ''}
-                          </span>
-                        </span>
-                        <span className="rc-cover num">
-                          {r.answered}/{r.total}
-                        </span>
-                        <span className="status-pill" data-status={r.status}>
-                          {r.status === 'confirmed' ? 'Confirmed' : r.status === 'review' ? 'In review' : 'In progress'}
-                        </span>
-                        <span className="muted rc-when">{ago(r.createdAt)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+            <aside className="dash-side" aria-label="Overview">
+              <section className="side-card">
+                <h2>Overview</h2>
+                <dl className="kpis" aria-label="Summary">
+                  <div>
+                    <dt>Interviews</dt>
+                    <dd className="num">{stats.total}</dd>
+                    <p>all time</p>
+                  </div>
+                  <div>
+                    <dt>This week</dt>
+                    <dd className="num">{stats.week}</dd>
+                    <p data-trend={trend > 0 ? 'up' : trend < 0 ? 'down' : 'flat'}>
+                      {trend === 0 ? 'same as last week' : `${trend > 0 ? '+' : '−'}${Math.abs(trend)} vs last week`}
+                    </p>
+                  </div>
+                  <div>
+                    <dt>Completed</dt>
+                    <dd className="num">{hasData ? pct(stats.completion) : '—'}</dd>
+                    <p>
+                      {stats.done} of {stats.total} confirmed
+                    </p>
+                  </div>
+                  <div>
+                    <dt>Questions answered</dt>
+                    <dd className="num">{hasData ? pct(stats.coverage) : '—'}</dd>
+                    <p>average per interview</p>
+                  </div>
+                </dl>
+
               </section>
-            )}
+              <section className="side-card">
+                <h2>Languages spoken</h2>
+                {stats.languages.length ? (
+                  <ul className="hbars">
+                    {stats.languages.slice(0, 5).map(([code, n]) => (
+                      <li key={code}>
+                        <span className="hb-label">{langName(code)}</span>
+                        <span className="hb-track">
+                          <span className="hb-fill" style={{ width: `${(n / stats.languages[0][1]) * 100}%` }} />
+                        </span>
+                        <span className="num hb-n">{n}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="muted small">No interviews yet. Respondents can answer in 100+ languages.</p>
+                )}
+              </section>
+            </aside>
+            </div>
           </>
         )}
       </main>
