@@ -242,8 +242,8 @@ export const jsonLlms: JsonLlm[] = [
       throw last
     },
   },
-  // Team GPU (Qwen 30B behind Nirbhay's tunnel): OpenAI-compatible, so Ollama or vLLM both work.
-  // Unlimited, so it takes over when Groq's free tier is resting. URL and token live only in .env.
+  // Optional self-hosted LLM (OpenAI-compatible: Ollama or vLLM), skipped while LOCAL_LLM_URL is unset.
+  // Not running for the demo: the team GPU (8 GB) only fits Whisper plus a small model. URL and token live only in .env.
   {
     name: 'team-llm',
     ready: () => has('LOCAL_LLM_URL'),
@@ -251,9 +251,9 @@ export const jsonLlms: JsonLlm[] = [
       const token = process.env.LOCAL_LLM_TOKEN?.trim()
       const r = await fetch(`${process.env.LOCAL_LLM_URL!.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}`, 'X-STT-Token': token } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({
-          model: process.env.LOCAL_LLM_MODEL?.trim() || 'qwen3:30b',
+          model: process.env.LOCAL_LLM_MODEL?.trim() || 'qwen3:8b',
           temperature: 0,
           messages: [
             { role: 'system', content: system },
