@@ -1,4 +1,4 @@
-import type { Answer, L10n, Prompt, Question, Session, Survey } from './types'
+import { tr, type Answer, type Prompt, type Question, type Session, type Survey, type Text } from './types'
 
 // ---- Tiny safe expression evaluator for showIf / consistency (never eval) ----
 // Supports: answers.<id>, numbers, 'strings', true/false, + - * /, == != > < >= <=, && ||, parentheses.
@@ -43,7 +43,7 @@ export function evaluate(expr: string, answers: Record<string, Answer>): boolean
     if (k.t === 'bool') return k.v === 'true'
     if (k.t === 'id') {
       const a = answers[k.v]
-      return a ? (a.code ?? a.value) : MISSING
+      return a ? (a.code ?? (Array.isArray(a.value) ? a.value.join(",") : a.value)) : MISSING
     }
     throw new Error(`Unexpected ${k.v}`)
   }
@@ -96,30 +96,40 @@ export function missingRequired(survey: Survey, answers: Record<string, Answer>)
   return visibleQuestions(survey, answers).filter((q) => q.required && !answers[q.id])
 }
 
-export function displayValue(q: Question, a: Answer | undefined, lang: 'en' | 'hi' = 'en'): string {
+const YES: Text = { en: 'Yes', hi: 'हाँ' }
+const NO: Text = { en: 'No', hi: 'नहीं' }
+
+export function displayValue(q: Question, a: Answer | undefined, lang = 'en'): string {
   if (!a) return ''
-  if (q.type === 'choice') {
-    const c = q.choices?.find((c) => c.code === (a.code ?? a.value))
-    return c ? c[lang] : String(a.value)
+  const choice = (code: unknown) => {
+    const c = q.choices?.find((c) => c.code === code)
+    return c ? tr(c.label, lang) : String(code)
   }
-  if (q.type === 'yes_no') return a.value === true ? (lang === 'hi' ? 'हाँ' : 'Yes') : lang === 'hi' ? 'नहीं' : 'No'
+  if (q.type === 'choice') return choice(a.code ?? a.value)
+  if (q.type === 'multi_choice') return (Array.isArray(a.value) ? a.value : [a.value]).map(choice).join(', ')
+  if (q.type === 'yes_no') return tr(a.value === true ? YES : NO, lang)
+  if (q.type === 'date' && typeof a.value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.value))
+    return new Date(a.value + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
   if (q.id.endsWith('_inr') && typeof a.value === 'number') return `₹${a.value.toLocaleString('en-IN')}`
-  return String(a.value)
+  if (typeof a.value === 'number') return a.value.toLocaleString('en-IN')
+  return a.translation && a.translation !== a.value ? `${a.translation}` : String(a.value)
 }
 
 /** Parse a hand-typed edit into the answer value for this question type. */
-export function parseEdit(q: Question, raw: string): Answer['value'] | null {
+export function parseEdit(q: Question, raw: string | string[]): Answer['value'] | null {
+  if (Array.isArray(raw)) return raw.length ? raw : null
   const t = raw.trim()
   if (!t) return null
-  if (q.type === 'int') {
+  if (q.type === 'int' || q.type === 'number') {
     const n = Number(t.replace(/[₹,\s]/g, ''))
-    return Number.isFinite(n) ? Math.round(n) : null
+    if (!Number.isFinite(n)) return null
+    return q.type === 'int' ? Math.round(n) : n
   }
   if (q.type === 'yes_no') return /^(y|yes|haan|ha|हाँ|true)/i.test(t)
   return t
 }
 
-export const promptText = (p: Prompt | { text: L10n }, lang: 'en' | 'hi') => p.text[lang]
+export const promptText = (p: Prompt | { text: Text }, lang: string) => tr(p.text, lang)
 
 export function toCSV(survey: Survey, s: Session): string {
   const qs = survey.questions
@@ -130,7 +140,7 @@ export function toCSV(survey: Survey, s: Session): string {
   }
   const row = [s.id, s.language, s.status, s.createdAt, ...qs.flatMap((q) => {
     const a = s.answers[q.id]
-    return [a ? (a.code ?? a.value) : '', a?.evidence ?? '', a?.source ?? '']
+    return [a ? (Array.isArray(a.value) ? a.value.join('; ') : (a.code ?? a.value)) : '', a?.evidence ?? '', a?.source ?? '']
   })]
   return [head, row].map((r) => r.map(esc).join(',')).join('\n')
 }

@@ -107,3 +107,5 @@ export const speechTag = (code: string) =>
   ({ hi: 'hi-IN', en: 'en-IN', bn: 'bn-IN', mr: 'mr-IN', te: 'te-IN', ta: 'ta-IN', gu: 'gu-IN', kn: 'kn-IN', ml: 'ml-IN', pa: 'pa-IN', ur: 'ur-IN' })[code] ?? code
 
 export const languageName = (code: string) => LANGUAGES.find((l) => l.code === code)?.name ?? code
+
+export const langName = (code: string) => LANGUAGES.find((l) => l.code === code)?.name ?? code
