@@ -6,7 +6,8 @@ import { api, applyLocal, PipelineUnavailable } from '../lib/api'
 import { conflicts, missingRequired, statusOf, visibleQuestions } from '../lib/form'
 import { Listener } from '../lib/listener'
 import { speak } from '../lib/speak'
-import type { Answer, Health, Session, Survey, TurnResult } from '../lib/types'
+import { tr, type Answer, type Form, type Health, type Session, type Text, type TurnResult } from '../lib/types'
+import { Header, useTitle } from '../components/Header'
 
 type Line = { who?: 'interviewer' | 'respondent'; text: string }
 type Toast = { id: number; kind: 'conflict' | 'unsure' | 'missing' | 'info'; text: string }
@@ -16,20 +17,24 @@ type DemoTurn = { kind: 'ask' | 'answer' | 'command'; text: string; en?: string;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export function Interview({
-  survey,
+  form: survey,
   initial,
   health,
   demo,
+  review = false,
   onDone,
 }: {
-  survey: Survey
+  form: Form
   initial: Session
   health: Health | null
   demo: boolean
+  review?: boolean
   onDone: (s: Session) => void
 }) {
+  useTitle(demo ? 'Demo interview' : 'Interview')
+  const L = (t: Text | undefined) => tr(t, survey.language)
   const [session, setSession] = useState(initial)
-  const [mode, setMode] = useState<'listen' | 'review'>('listen')
+  const [mode, setMode] = useState<'listen' | 'review'>(review || initial.status === 'review' ? 'review' : 'listen')
   const [paused, setPaused] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const [level, setLevel] = useState(0)
@@ -67,7 +72,7 @@ export function Interview({
     markFresh(updates.map((u) => u.questionId))
     for (const u of updates) {
       const q = survey.questions.find((q) => q.id === u.questionId)
-      if (q && u.confidence < 0.6) toast('unsure', `${q.label.en}: not sure. Please confirm with the respondent.`)
+      if (q && u.confidence < 0.6) toast('unsure', `${L(q.label)}: not sure. Please confirm with the respondent.`)
     }
   }, [survey, toast])
 
@@ -93,7 +98,7 @@ export function Interview({
 
   // ---- Demo: plays survey/demo_script.json through the real server pipeline (no mic, no keys) ----
   const runDemo = useCallback(async (cancelled: () => boolean) => {
-    const script = await fetch(`/api/surveys/${survey.id}/demo`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    const script = await api.demoScript(survey.id).catch(() => null)
     if (!script) return toast('info', 'No demo script found.')
     let asked: string | undefined
     for (const t of script.turns as DemoTurn[]) {
@@ -192,7 +197,7 @@ export function Interview({
   const found = useMemo(() => conflicts(survey, session.answers), [survey, session.answers])
   const conflictById = useMemo(() => {
     const m = new Map<string, string>()
-    for (const c of found) for (const id of c.questionIds) m.set(id, c.message.en)
+    for (const c of found) for (const id of c.questionIds) m.set(id, L(c.message))
     return m
   }, [found])
   const missing = useMemo(() => missingRequired(survey, session.answers), [survey, session.answers])
@@ -204,7 +209,7 @@ export function Interview({
     for (const c of found) {
       if (spokenConflicts.current.has(c.id)) continue
       spokenConflicts.current.add(c.id)
-      toast('conflict', c.message[promptLang], true)
+      toast('conflict', tr(c.message, promptLang), true)
     }
     for (const id of [...spokenConflicts.current]) if (!found.some((c) => c.id === id)) spokenConflicts.current.delete(id)
   }, [found, promptLang, toast])
@@ -261,6 +266,8 @@ export function Interview({
   }
 
   return (
+    <>
+    <Header backTo="/" title={demo ? 'Demo interview' : L(survey.title)} />
     <main className="interview">
       <section aria-label="Survey form">
         <div className="sticky">
@@ -297,8 +304,7 @@ export function Interview({
           <div className="next" aria-live="polite">
             <b>Ask next</b>
             <div>
-              <div className="q">{next.label.en}</div>
-              <div className="q-alt" lang="hi">{next.label.hi}</div>
+              <div className="q">{L(next.label)}</div>
             </div>
           </div>
         )}
@@ -309,6 +315,7 @@ export function Interview({
               key={q.id}
               index={survey.questions.indexOf(q) + 1}
               q={q}
+              lang={survey.language}
               answer={session.answers[q.id]}
               status={statusOf(q, session, new Set(conflictById.keys()))}
               conflict={conflictById.get(q.id)}
@@ -342,5 +349,6 @@ export function Interview({
         ))}
       </div>
     </main>
+    </>
   )
 }
