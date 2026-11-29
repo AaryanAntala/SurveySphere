@@ -13,6 +13,8 @@ export type RealtimeEvents = {
 }
 
 const RATE = 16000
+const SPEECH_RMS = 0.012 // ~ -38 dBFS: above room noise, below quiet speech
+const HANGOVER_MS = 1500
 const ISO3: Record<string, string> = { hin: 'hi', eng: 'en', tam: 'ta', tel: 'te', kan: 'kn', mal: 'ml', mar: 'mr', guj: 'gu', ben: 'bn', pan: 'pa', urd: 'ur', ori: 'or', asm: 'as', nep: 'ne' }
 const lang2 = (c?: string | null) => (c ? (ISO3[c.toLowerCase()] ?? c.toLowerCase().slice(0, 2)) : undefined)
 
@@ -28,6 +30,8 @@ export class RealtimeListener {
   private stopped = false
   private pending: Int16Array[] = [] // audio not yet sent (batched to ~100 ms)
   private segment: Int16Array[] = [] // audio since the last commit, for the clip
+  private preroll: Int16Array[] = [] // the last 300 ms of quiet, sent when speech starts
+  private lastVoice = -Infinity
   private ev: RealtimeEvents
 
   constructor(ev: RealtimeEvents) {
@@ -61,7 +65,8 @@ export class RealtimeListener {
       const f = e.data
       let sum = 0
       for (const x of f) sum += x * x
-      this.ev.onLevel(this.paused ? 0 : Math.min(1, Math.sqrt(sum / f.length) * 6))
+      const rms = Math.sqrt(sum / f.length)
+      this.ev.onLevel(this.paused ? 0 : Math.min(1, rms * 6))
       if (this.paused || this.stopped) return
       // Downsample to 16 kHz PCM16 (nearest sample; speech-to-text doesn't need better).
       const chunk = new Int16Array(Math.ceil((f.length - pos) / ratio))
@@ -69,6 +74,21 @@ export class RealtimeListener {
       let i = pos
       for (; i < f.length; i += ratio) chunk[n++] = Math.max(-1, Math.min(1, f[Math.floor(i)])) * 0x7fff
       pos = i - f.length
+      // Stream only around speech: ElevenLabs bills every second sent, silence included. Keep 300 ms
+      // before speech (first word intact) and 1.5 s after it (so Scribe still hears the pause that ends a sentence).
+      const now = performance.now()
+      if (rms > SPEECH_RMS) this.lastVoice = now
+      const talking = now - this.lastVoice < HANGOVER_MS
+      if (!talking) {
+        this.preroll.push(chunk)
+        while (this.preroll.reduce((n, c) => n + c.length, 0) > RATE * 0.3) this.preroll.shift()
+        return
+      }
+      if (this.preroll.length) {
+        this.pending.push(...this.preroll)
+        this.segment.push(...this.preroll)
+        this.preroll = []
+      }
       this.pending.push(chunk)
       this.segment.push(chunk)
       if (this.pending.reduce((s, c) => s + c.length, 0) >= RATE / 10) this.flush(false)
@@ -95,7 +115,9 @@ export class RealtimeListener {
         const text = (m.text ?? '').trim()
         const pcm = this.takeSegment()
         this.ev.onPartial('')
-        if (text) this.ev.onCommit({ text, language: lang2(m.language_code), audio: wav(pcm), ms: (pcm.length / RATE) * 1000 })
+        // Realtime can come back empty when it has latched onto another language: the clip still goes on
+        // to the per-clip pass, which detects its language afresh.
+        if (text || pcm.length > RATE * 0.6) this.ev.onCommit({ text, language: lang2(m.language_code), audio: wav(pcm), ms: (pcm.length / RATE) * 1000 })
       } else if (m.message_type?.endsWith('error') || m.message_type === 'quota_exceeded') console.warn('realtime stt', m.message_type, m.error)
     }
     // Sessions end (time limit, network): reconnect with a fresh token while the interview runs.
