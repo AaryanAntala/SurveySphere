@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { extract as defaultExtract, type Extractor } from './extract/index.js'
+import { detectCommand } from './commands.js'
 import { evaluate, visibleQuestionIds } from './rules/engine.js'
 import type { Store } from './store/db.js'
 import { transcribe as defaultTranscribe } from './stt/index.js'
@@ -162,25 +163,25 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
 
       let transcript = input.transcript?.trim() ?? ''
       let sttProvider: string | null = null
-      let clipId: string | undefined
-      if (input.audio?.data.length) {
-        clipId = store.saveClip(input.audio.data)
-        if (!transcript) {
-          const stt = await transcribe(input.audio.data, input.audio.mime, session.language).catch(() => null)
-          if (stt?.text.trim()) {
-            transcript = stt.text.trim()
-            sttProvider = stt.provider
-          }
+      if (input.audio?.data.length && !transcript) {
+        const stt = await transcribe(input.audio.data, input.audio.mime, session.language).catch(() => null)
+        if (stt?.text.trim()) {
+          transcript = stt.text.trim()
+          sttProvider = stt.provider
         }
       }
+      // No words, no clip: audio from a failed turn is never kept.
       if (!transcript) throw new ApiError(422, 'no_transcript', 'Could not hear anything. Please try again, or type the answer.')
       if (input.transcript?.trim()) sttProvider = 'browser'
+      const clipId = input.audio?.data.length ? store.saveClip(input.audio.data) : undefined
 
       session.turns += 1
       const askedQuestionId = survey.questions.some((q) => q.id === input.askedQuestionId) ? input.askedQuestionId : undefined
-      const result = await extract({ survey, answers: session.answers, askedQuestionId, transcript, language: session.language }).catch(
-        () => null,
-      )
+      // A bare command ("agla sawaal", "haan" on Review) skips the LLM: instant and works with no keys.
+      const quick = detectCommand(transcript, session.status)
+      const result = quick
+        ? { updates: [], command: quick, unrelated: false, provider: 'commands' }
+        : await extract({ survey, answers: session.answers, askedQuestionId, transcript, language: session.language }).catch(() => null)
       const verified = verifyUpdates(survey, transcript, result?.updates ?? [])
       const command = result?.command ?? null
 
