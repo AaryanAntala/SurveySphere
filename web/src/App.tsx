@@ -15,6 +15,7 @@ import { Responses } from './screens/Responses'
 import { Start } from './screens/Start'
 import './styles/app.css'
 import './styles/pages.css'
+import './styles/v2.css'
 
 export const PRODUCT_NAME = 'SurveySphere'
 
@@ -103,9 +104,10 @@ function StartRoute({ formId, health }: { formId: string; health: Health | null 
       form={form}
       health={health}
       onStart={async (input) => {
-        const s = await api.createSession({ formId: form.id, ...input })
+        const { ask, fill, ...rest } = input
+        const s = await api.createSession({ formId: form.id, ...rest })
         sessionCache.set(s.id, s)
-        navigate(`/interview/${s.id}`, { replace: true })
+        navigate(`/interview/${s.id}?ask=${ask}&fill=${fill}`, { replace: true })
       }}
     />
   )
@@ -127,7 +129,20 @@ function SessionRoute({ sid, health, view }: { sid: string; health: Health | nul
     navigate(`/interview/${s.id}/done`, { replace: true })
   }
   if (view === 'done' || session.status === 'confirmed') return <Done form={form} session={session} />
-  return <Interview key={view} form={form} initial={session} health={health} demo={false} review={view === 'review'} onDone={toDone} />
+  const q = new URLSearchParams(location.search)
+  return (
+    <Interview
+      key={view}
+      form={form}
+      initial={session}
+      health={health}
+      demo={false}
+      review={view === 'review'}
+      ask={q.get('ask') === 'app' ? 'app' : 'me'}
+      fill={q.get('fill') === 'after' ? 'after' : 'live'}
+      onDone={toDone}
+    />
+  )
 }
 
 function DemoRoute({ health }: { health: Health | null }) {

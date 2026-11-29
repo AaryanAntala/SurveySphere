@@ -1,9 +1,14 @@
 import { speechTag } from './languages'
 
 let serverTts: boolean | null = null // learned on first call
+let current: HTMLAudioElement | null = null
 
-/** Speak a prompt: server TTS (Sarvam) when configured, else the browser's voice. Never throws. */
-export async function speak(text: string, lang: string) {
+/**
+ * Speak text: server TTS (ElevenLabs) when configured, else the browser's voice.
+ * Resolves when the speech has finished (or failed). Never throws.
+ */
+export async function speak(text: string, lang: string): Promise<void> {
+  stopSpeaking()
   try {
     if (serverTts !== false) {
       const res = await fetch('/api/tts', {
@@ -14,7 +19,12 @@ export async function speak(text: string, lang: string) {
       serverTts = res.ok
       if (res.ok) {
         const url = URL.createObjectURL(await res.blob())
-        await new Audio(url).play()
+        const audio = (current = new Audio(url))
+        await new Promise<void>((done) => {
+          audio.onended = audio.onerror = audio.onpause = () => done()
+          audio.play().catch(() => done())
+        })
+        URL.revokeObjectURL(url)
         return
       }
     }
@@ -22,9 +32,16 @@ export async function speak(text: string, lang: string) {
     serverTts = false
   }
   if (!('speechSynthesis' in window)) return
-  const u = new SpeechSynthesisUtterance(text)
-  u.lang = speechTag(lang)
-  u.rate = 1
-  window.speechSynthesis.cancel()
-  window.speechSynthesis.speak(u)
+  await new Promise<void>((done) => {
+    const u = new SpeechSynthesisUtterance(text)
+    u.lang = speechTag(lang)
+    u.onend = u.onerror = () => done()
+    window.speechSynthesis.speak(u)
+  })
+}
+
+export function stopSpeaking() {
+  current?.pause()
+  current = null
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel()
 }

@@ -11,7 +11,7 @@ const CONSENT = {
   hi: 'आपके जवाब सही लिखे जाएँ, इसलिए यह बातचीत रिकॉर्ड होगी। आप कोई भी सवाल छोड़ सकते हैं या कभी भी रोक सकते हैं। क्या आप सहमत हैं?',
 }
 
-type StartInput = { language: string; interviewer?: string; respondent?: string }
+export type StartInput = { language: string; interviewer?: string; respondent?: string; ask: 'me' | 'app'; fill: 'live' | 'after' }
 
 export function Start({ form, health, onStart }: { form: Form; health: Health | null; onStart: (i: StartInput) => Promise<void> }) {
   const title = tr(form.title, form.language)
@@ -20,6 +20,8 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
   const [interviewer, setInterviewer] = useState(() => localStorage.getItem('sb.interviewer') ?? '')
   const [respondent, setRespondent] = useState('')
   const [consent, setConsent] = useState(false)
+  const [ask, setAsk] = useState<'me' | 'app'>(() => (localStorage.getItem('sb.ask') as 'app') ?? 'me')
+  const [fill, setFill] = useState<'live' | 'after'>(() => (localStorage.getItem('sb.fill') as 'after') ?? 'live')
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
   const lang = LANGUAGES.find((l) => l.code === language)
@@ -31,7 +33,9 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
     setBusy(true)
     localStorage.setItem('sb.lang', language)
     localStorage.setItem('sb.interviewer', interviewer.trim())
-    await onStart({ language, interviewer: interviewer.trim() || undefined, respondent: respondent.trim() || undefined }).catch((e) => {
+    localStorage.setItem('sb.ask', ask)
+    localStorage.setItem('sb.fill', fill)
+    await onStart({ language, interviewer: interviewer.trim() || undefined, respondent: respondent.trim() || undefined, ask, fill }).catch((e) => {
       alert(e.message)
       setBusy(false)
     })
@@ -91,6 +95,33 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
           </span>
         </label>
       </div>
+
+      <fieldset className="choice-group">
+        <legend>Who asks the questions?</legend>
+        <div className="seg" role="radiogroup">
+          <button type="button" role="radio" aria-checked={ask === 'me'} onClick={() => setAsk('me')}>
+            <b>I ask</b>
+            <span>You talk with the respondent; the app listens</span>
+          </button>
+          <button type="button" role="radio" aria-checked={ask === 'app'} onClick={() => setAsk('app')}>
+            <b>The app asks</b>
+            <span>Reads each question aloud in {lang?.name ?? 'their language'} and waits for the answer</span>
+          </button>
+        </div>
+      </fieldset>
+      <fieldset className="choice-group">
+        <legend>When does the form fill?</legend>
+        <div className="seg" role="radiogroup">
+          <button type="button" role="radio" aria-checked={fill === 'live'} onClick={() => setFill('live')}>
+            <b>Live</b>
+            <span>Answers appear as they’re spoken</span>
+          </button>
+          <button type="button" role="radio" aria-checked={fill === 'after'} onClick={() => setFill('after')}>
+            <b>After the interview</b>
+            <span>Just record; the form fills when you finish</span>
+          </button>
+        </div>
+      </fieldset>
 
       <div className="mic-wrap">
         <button className="mic" disabled={!consent || !survey || busy} onClick={start} aria-describedby="mic-hint">
