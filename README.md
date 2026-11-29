@@ -34,7 +34,7 @@ No API key is needed: without keys the app uses its built-in rule extractor and 
 |---|---|
 | Speech to text | **ElevenLabs Scribe** (speaker labels + language detection) → team GPU Whisper large-v3 → Sarvam → Groq Whisper → Gemini → browser speech recognition |
 | Filling the form | Claude → Groq → Gemini → built-in rules (no key) |
-| Reading questions aloud | ElevenLabs → Sarvam → browser voice |
+| Reading questions aloud | Sarvam Bulbul (native voices, Indian languages) → ElevenLabs v3 (70+ languages) → browser voice |
 
 The AI only listens and extracts. **Validation, contradictions and skip logic are plain code** driven by the form. Each AI value must quote words that really appear in the transcript, or it's dropped. Values are stored in the form's language (choice codes, digits, `YYYY-MM-DD`); free-text answers keep the original words and add a translation.
 

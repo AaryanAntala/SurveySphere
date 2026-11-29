@@ -1,8 +1,9 @@
 import { logProvider, okJson, ProviderError, withTimeout } from './http.js'
 import { has } from './providers.js'
 
-// Server TTS: ElevenLabs, then Sarvam Bulbul. Returns null without a key, and the client uses speechSynthesis.
-const LANGS = new Set(['hi', 'bn', 'ta', 'te', 'gu', 'kn', 'ml', 'mr', 'pa', 'en'])
+// Server TTS: Sarvam Bulbul (native Indian voices) first for Indian languages, else ElevenLabs v3. Returns null
+// without a key, and the client uses speechSynthesis.
+const SARVAM = new Set(['hi', 'bn', 'ta', 'te', 'gu', 'kn', 'ml', 'mr', 'pa', 'or', 'en'])
 
 type Audio = { audio: Buffer; mime: string }
 
@@ -15,7 +16,11 @@ export async function speak(text: string, language: string): Promise<Audio | nul
   const key = `${lang}\u0000${text}`
   const hit = cache.get(key)
   if (hit) return hit
-  const out = (await elevenlabs(text, lang)) ?? (await sarvam(text, lang))
+  // Indian languages: Sarvam's voices are native speakers (ElevenLabs' native library voices need a paid
+  // plan through the API). Everything else: ElevenLabs v3, which speaks 70+ languages.
+  const out = SARVAM.has(lang)
+    ? ((await sarvam(text, lang)) ?? (await elevenlabs(text, lang)))
+    : ((await elevenlabs(text, lang)) ?? null)
   if (out) {
     cache.set(key, out)
     if (cache.size > 300) cache.delete(cache.keys().next().value!)
@@ -72,7 +77,7 @@ async function sarvam(text: string, lang: string): Promise<Audio | null> {
           headers: { 'api-subscription-key': process.env.SARVAM_API_KEY!, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             text: text.slice(0, 2500),
-            language_code: lang === 'or' ? 'od-IN' : LANGS.has(lang) ? `${lang}-IN` : 'hi-IN',
+            language_code: lang === 'or' ? 'od-IN' : `${lang}-IN`,
             model: process.env.SARVAM_TTS_MODEL?.trim() || 'bulbul:v3',
             ...(process.env.SARVAM_TTS_SPEAKER?.trim() ? { speaker: process.env.SARVAM_TTS_SPEAKER.trim() } : {}),
             output_audio_codec: 'mp3',
