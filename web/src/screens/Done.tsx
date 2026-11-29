@@ -1,11 +1,15 @@
+import { useState } from 'react'
 import { Header, useTitle } from '../components/Header'
+import { Transcript, useTranscriptPolling } from '../components/Transcript'
 import { Icon } from '../components/Icon'
 import { missingRequired, toCSV, visibleQuestions } from '../lib/form'
 import { Link } from '../lib/router'
 import type { Form, Session } from '../lib/types'
 
-export function Done({ form, session }: { form: Form; session: Session }) {
+export function Done({ form, session: initial }: { form: Form; session: Session }) {
   useTitle('Interview saved')
+  const [session, setSession] = useState(initial)
+  useTranscriptPolling(session, setSession)
   const qs = visibleQuestions(form, session.answers)
   const answered = qs.filter((q) => session.answers[q.id]).length
   const missing = missingRequired(form, session.answers).length
@@ -57,6 +61,12 @@ export function Done({ form, session }: { form: Form; session: Session }) {
             </>
           )}
         </div>
+        {(session.recordings?.length ?? 0) > 0 && (
+          <section className="done-transcript" aria-label="Transcript">
+            <h2>The conversation</h2>
+            <Transcript form={form} session={session} />
+          </section>
+        )}
       </main>
     </>
   )

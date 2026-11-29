@@ -32,6 +32,12 @@ export class RealtimeListener {
   private segment: Int16Array[] = [] // audio since the last commit, for the clip
   private preroll: Int16Array[] = [] // the last 300 ms of quiet, sent when speech starts
   private lastVoice = -Infinity
+  // The whole listening stretch, recorded as one file: the transcript is made from it after the interview.
+  private full: MediaRecorder | null = null
+  private fullChunks: Blob[] = []
+  private gotFull: (b: Blob | null) => void = () => {}
+  // Resolves when the stretch stops (asked for before start(), so it can't be the recorder's own promise).
+  private fullDone = new Promise<Blob | null>((r) => (this.gotFull = r))
   private ev: RealtimeEvents
 
   constructor(ev: RealtimeEvents) {
@@ -55,6 +61,14 @@ export class RealtimeListener {
       return true // handled: don't fall back to another mic path
     }
     this.connect(t)
+    try {
+      const rec = (this.full = new MediaRecorder(this.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 32000 }))
+      rec.ondataavailable = (e) => e.data.size && this.fullChunks.push(e.data)
+      rec.onstop = () => this.gotFull(this.fullChunks.length ? new Blob(this.fullChunks, { type: 'audio/webm' }) : null)
+      rec.start(1000)
+    } catch {
+      this.full = null // no recorder: live filling still works, there's just no after-interview transcript
+    }
     this.ctx = new AudioContext()
     await this.ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })))
     const src = this.ctx.createMediaStreamSource(this.stream)
@@ -157,11 +171,18 @@ export class RealtimeListener {
     this.paused = false
   }
 
+  /** The full recording of this listening stretch, once stop() has run (null if none). */
+  recording(): Promise<Blob | null> {
+    return this.fullDone
+  }
+
   stop() {
     if (this.stopped) return
     this.flush(true)
     this.stopped = true
     this.paused = true
+    if (this.full && this.full.state !== 'inactive') this.full.stop()
+    else this.gotFull(null)
     this.stream?.getTracks().forEach((t) => t.stop())
     this.ctx?.close().catch(() => {})
     const ws = this.ws

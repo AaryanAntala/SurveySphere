@@ -100,6 +100,12 @@ export const api = {
   },
 
   clipUrl: (clipId: string) => `/api/clips/${clipId}`,
+  /** The whole interview's audio; the server makes the speaker-separated transcript from it. */
+  async uploadRecording(sessionId: string, audio: Blob): Promise<Session> {
+    const form = new FormData()
+    form.append('audio', audio, 'interview.webm')
+    return json(await fetch(`/api/sessions/${sessionId}/recording`, { method: 'POST', body: form }))
+  },
   translateText: (text: string, language: string) => send('POST', '/api/translate', { text, language }).then((r) => json<{ text: string }>(r)),
   /** Speech-to-text only: the clip's words and detected language. */
   async stt(audio: Blob, respondentLanguage?: string): Promise<{ text: string; language: string | null }> {
