@@ -120,7 +120,7 @@ test('Scribe speakers become interviewer/respondent lines, stay consistent, and 
   nextExtract = { updates: [], command: null, unrelated: false, provider: 'fake' }
   const r2 = await audioTurn(s.id)
   assert.deepEqual(r2.log.map((e: { speaker: string }) => e.speaker), ['interviewer', 'respondent'])
-  assert.equal(lastExtractInput.recentLog.length, 2, 'the last 2 log lines go to the extractor as context')
+  assert.equal(lastExtractInput.context.length, 2, 'the last 2 log lines go to the extractor as context')
   assert.equal(r2.session.log.length, 4)
 })
 
