@@ -3,7 +3,7 @@ import { geminiClient, geminiModel, logProvider, okJson, PROVIDER_TIMEOUT_MS, wi
 import { has } from '../providers.js'
 import type { Answer, Command, ExtractResult, Survey } from '../types.js'
 
-// One extract() for every provider (ARCHITECTURE §5): Claude → Gemini → Groq → rule extractor.
+// One extract() for every provider (ARCHITECTURE §5): Claude → Groq → Gemini → rule extractor.
 // All LLMs get the same prompt and the same JSON schema. Providers without a key are skipped,
 // each gets 8 s, and the server (sessions.ts) verifies every update's evidence afterwards.
 
@@ -138,24 +138,7 @@ export const llms: Llm[] = [
       return parseExtraction(text)
     },
   },
-  {
-    name: 'gemini',
-    ready: () => has('GEMINI_API_KEY'),
-    async run(input, signal) {
-      const res = await geminiClient().models.generateContent({
-        model: geminiModel(),
-        contents: [{ role: 'user', parts: [{ text: userPrompt(input) }] }],
-        config: {
-          abortSignal: signal,
-          systemInstruction: systemPrompt(input.survey),
-          temperature: 0,
-          responseMimeType: 'application/json',
-          responseJsonSchema: extractionSchema(input.survey),
-        },
-      })
-      return parseExtraction(res.text ?? '')
-    },
-  },
+  // Groq first: it answered right in ~1 s in every test, while Gemini kept stalling (Nov 2026).
   {
     name: 'groq',
     ready: () => has('GROQ_API_KEY'),
@@ -175,6 +158,24 @@ export const llms: Llm[] = [
         signal,
       })
       return parseExtraction((await okJson('groq', r)).choices?.[0]?.message?.content ?? '')
+    },
+  },
+  {
+    name: 'gemini',
+    ready: () => has('GEMINI_API_KEY'),
+    async run(input, signal) {
+      const res = await geminiClient().models.generateContent({
+        model: geminiModel(),
+        contents: [{ role: 'user', parts: [{ text: userPrompt(input) }] }],
+        config: {
+          abortSignal: signal,
+          systemInstruction: systemPrompt(input.survey),
+          temperature: 0,
+          responseMimeType: 'application/json',
+          responseJsonSchema: extractionSchema(input.survey),
+        },
+      })
+      return parseExtraction(res.text ?? '')
     },
   },
 ]

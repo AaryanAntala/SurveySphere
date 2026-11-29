@@ -1,4 +1,4 @@
-// No-key rule extractor: the last fallback after Claude, Gemini and Groq (docs/ARCHITECTURE.md §5).
+// No-key rule extractor: the last fallback after Claude, Groq and Gemini (docs/ARCHITECTURE.md §5).
 // Handles Hindi (Devanagari and romanized), English and digits; Kannada/Tamil only through digits and a few words.
 // Every update's evidence is an exact substring of the transcript.
 

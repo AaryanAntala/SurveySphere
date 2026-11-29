@@ -9,7 +9,7 @@
    ▼
  Node server (Express, TS)  ── same container serves the built web app + /api
    ├─ STT chain:   LOCAL_STT_URL (team GPU Whisper) → ElevenLabs Scribe → Sarvam Saaras → Groq Whisper → Gemini (audio) → none
-   ├─ Extraction:  Claude claude-haiku-5-5 → Gemini → Groq LLM → rule extractor (no key)
+   ├─ Extraction:  Claude claude-haiku-5-5 → Groq LLM → Gemini → rule extractor (no key)
    ├─ Rules:       required / range / consistency / skip  (plain code, no AI)
    ├─ TTS:         ElevenLabs → Sarvam Bulbul → (client falls back to speechSynthesis)
    └─ Store:       SQLite (node:sqlite) + audio files in /data volume

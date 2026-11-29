@@ -18,8 +18,8 @@ export function providerStatus(): Record<'stt' | 'llm' | 'tts', Provider[]> {
     ],
     llm: [
       { name: 'claude', ready: has('ANTHROPIC_API_KEY') },
-      { name: 'gemini', ready: has('GEMINI_API_KEY') },
       { name: 'groq', ready: has('GROQ_API_KEY') },
+      { name: 'gemini', ready: has('GEMINI_API_KEY') },
       { name: 'rules', ready: true },
     ],
     tts: [
