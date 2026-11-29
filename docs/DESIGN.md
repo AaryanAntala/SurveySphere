@@ -41,11 +41,8 @@ If a teammate doesn't have these skills, follow this file as written. The tokens
 
 - **StepBadge:** a black circle with a white number (inactive: `--ink-3`), as in the dashboard screenshot.
 - **Card:** `--surface` fill, 20 px radius, no border, title 18/600 and body 16 in `--ink-2`.
-- **FlowBar:** the voice control.
-  - **Idle:** a black pill, bottom centre, with a mic icon and "Hold to talk · Space".
-  - **Recording:** the pill widens and shows a live white waveform plus a timer.
-  - **Processing:** three dots.
-  - It's the only bold element on the screen.
+- **MicButton (Start screen):** a large black circle with a mic icon and the label "Start interview". It's the only bold element on that screen.
+- **ListenBar (Interview):** a black bar pinned to the top: a live dot, a small white waveform, a timer, Pause/Resume and Finish. When paused, the waveform is flat and the bar reads "Paused". See `docs/UX_BRIEF.md` (v2) for the full flow, which replaces the push-to-talk FlowBar.
 - **FieldRow:** question label, filled value (large), and the evidence quote in small italics with a ▶ button to play the clip. The status dot is green when filled, amber when uncertain and red for a contradiction. A newly filled row gently highlights for 1 s.
 - **PromptToast:** a top-centre pill, e.g. "Vaccination ka sawaal baaki hai", spoken aloud once.
 - **KeyStatus:** a tiny dot row in the header ("STT · LLM · TTS"). Grey with "key not set" on hover.
