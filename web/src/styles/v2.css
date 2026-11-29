@@ -991,21 +991,53 @@ kbd {
 .seg-stack {
   grid-template-columns: 1fr;
 }
+.side-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 20px;
+  gap: 16px !important;
+}
+.side-title {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.start-left .panel {
+  padding: 4px;
+}
+.start-left .consent {
+  margin-top: auto; /* sits at the bottom, level with the right panel's last option */
+}
 @media (min-width: 1024px) {
   .start-v2 {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px minmax(0, 1fr);
-    gap: 40px;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr) 260px minmax(0, 1fr);
+    grid-template-areas: 'head head head' 'left mid right';
+    column-gap: 40px;
+    row-gap: 28px;
+    align-items: stretch;
+    align-content: center;
     min-height: calc(100dvh - 72px);
     padding-top: 8px;
     padding-bottom: 24px;
   }
+  .start-head {
+    grid-area: head;
+    text-align: center;
+  }
+  .start-left {
+    grid-area: left;
+  }
+  .start-right {
+    grid-area: right;
+  }
   .start-mid {
-    align-items: stretch;
+    grid-area: mid;
+    align-self: center;
+    align-items: center;
   }
   .start-mid .mic-wrap {
-    padding: 8px 0 0;
+    padding: 0;
   }
 }
 @media (max-width: 1023px) {
