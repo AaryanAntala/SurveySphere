@@ -219,8 +219,8 @@
   <h2>Built for health data from the first screen.</h2>
   <div class="grid g2">
     <div class="card"><h3>Consent first</h3><p>A consent screen in the respondent's language, read aloud with one tap. No audio is recorded until the respondent agrees, and consent is stored with the session.</p></div>
-    <div class="card"><h3>Evidence, kept narrowly</h3><p>Audio is kept per answer only so the answer can be checked, served only by an unguessable id, and exported with the data.</p></div>
-    <div class="card"><h3>No respondent data in logs</h3><p>Server logs hold only ids, provider names and timings. Keys live in the host's environment, never in the code.</p></div>
+    <div class="card"><h3>Consent can be withdrawn</h3><p>If the respondent changes their mind, one call deletes the interview, its answers and every audio clip, including clips of answers that were later corrected. Audio is otherwise kept only so each answer can be checked, and is served only by an unguessable id.</p></div>
+    <div class="card"><h3>No data leaks by default</h3><p>Server logs hold only ids, provider names and timings. Bulk export of all interviews is locked unless the organisation sets its own secret, and paid AI calls are rate-limited. Keys live in the host's environment, never in the code.</p></div>
     <div class="card"><h3>DPDP-ready by design</h3><p>Purpose-limited collection, explicit consent and data minimisation, in line with India's Digital Personal Data Protection Act. A self-hosted mode with local speech-to-text keeps audio inside the organisation.</p></div>
   </div>
   <div class="foot"><span>Survey Bol</span><span>12</span></div>
