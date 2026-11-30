@@ -10,8 +10,12 @@ let generation = 0 // each speak() or stopSpeaking() makes every earlier call st
  * Only the latest call is ever heard: a newer speak() or stopSpeaking() silences earlier ones, even
  * ones still downloading. Resolves when the speech has finished, failed or been stopped. Never throws.
  */
-export async function speak(text: string, lang: string, voice?: 'interviewer' | 'respondent'): Promise<void> {
+/** The interviewer voice picked in Settings (a Sarvam speaker; Indian languages), if any. */
+export const preferredVoice = () => localStorage.getItem('sb.voice') || undefined
+
+export async function speak(text: string, lang: string, role?: 'interviewer' | 'respondent'): Promise<void> {
   stopSpeaking()
+  const voice = role ?? preferredVoice()
   const mine = generation
   try {
     if (serverTts !== false) {
@@ -41,7 +45,7 @@ export async function speak(text: string, lang: string, voice?: 'interviewer' | 
   await new Promise<void>((done) => {
     const u = new SpeechSynthesisUtterance(text)
     u.lang = speechTag(lang)
-    if (voice) u.pitch = voice === 'respondent' ? 1.25 : 0.9 // two people, even with one browser voice
+    if (role) u.pitch = role === 'respondent' ? 1.25 : 0.9 // two people, even with one browser voice
     u.onend = u.onerror = () => done()
     window.speechSynthesis.speak(u)
   })

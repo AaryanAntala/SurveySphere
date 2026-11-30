@@ -43,7 +43,7 @@ export default function App() {
     api.health().then(setHealth).catch(() => setOffline(true))
   }, [])
 
-  const settings = <SettingsPage health={health} />
+  const settings = <SettingsPage />
   const page = route(path, health, settings)
   const needsLogin = page.auth && auth.status === 'out'
   useEffect(() => {
@@ -182,12 +182,13 @@ function DemoRoute({ health }: { health: Health | null }) {
   )
 }
 
-function SettingsPage({ health }: { health: Health | null }) {
+// A direct link to /settings: the sheet over the forms page. The gear in the app bar opens it in place.
+function SettingsPage() {
   useTitle('Settings')
   return (
     <>
       <Dashboard />
-      <SettingsSheet health={health} onClose={() => back('/')} />
+      <SettingsSheet onClose={() => back('/')} />
     </>
   )
 }
