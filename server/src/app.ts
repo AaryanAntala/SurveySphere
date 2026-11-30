@@ -6,6 +6,7 @@ import { currentUser, loadUser, mountAuth, requireUser } from './auth.js'
 import { mountForms, ownedForm } from './forms-api.js'
 import { analytics } from './analytics.js'
 import { addDefaultForms } from './default-forms.js'
+import { assertDemoCanChange } from './demo.js'
 import { normalizeForm, sampleCopy, SAMPLE_FORM_ID } from './forms.js'
 import { providerStatus, refreshGpuStatus } from './providers.js'
 import { createSessions, type TurnInput } from './sessions.js'
@@ -192,6 +193,7 @@ export function createApp(opts: AppOptions = {}) {
   app.delete(
     '/api/sessions/:id',
     wrap(async (req, res) => {
+      assertDemoCanChange(currentUser(res), sessions.withForm(req.params.id as string, viewer(res)).form)
       await sessions.remove(req.params.id as string, viewer(res))
       res.status(204).end()
     }),

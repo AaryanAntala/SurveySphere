@@ -61,6 +61,16 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
     UPDATE users SET defaults_added = 1 WHERE id IN (SELECT owner_id FROM forms WHERE json_extract(data, '$.seed') IS NOT NULL)`)
   }
 
+  // v1 of the data: sample copies made at signup before forms carried `starter` get it now
+  // (the copy is made in the same request as the account, so within a minute of it).
+  if ((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version < 1) {
+    db.exec(`UPDATE forms SET data = json_set(data, '$.starter', json('true'))
+      WHERE json_extract(data, '$.seed') IS NULL AND json_extract(data, '$.starter') IS NULL
+        AND EXISTS (SELECT 1 FROM users u WHERE u.id = forms.owner_id
+          AND abs(julianday(json_extract(forms.data, '$.createdAt')) - julianday(u.created_at)) * 86400 < 60);
+    PRAGMA user_version = 1`)
+  }
+
   const insert = db.prepare('INSERT INTO sessions (id, created_at, data, form_id) VALUES (?, ?, ?, ?)')
   const sessionsOf = db.prepare('SELECT data FROM sessions WHERE form_id = ? ORDER BY created_at DESC')
   const sessionIdsOf = db.prepare('SELECT id FROM sessions WHERE form_id = ?')

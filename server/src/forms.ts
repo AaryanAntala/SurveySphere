@@ -38,7 +38,7 @@ export function normalizeForm(f: any): Form {
 
 export function sampleCopy(sample: any, ownerId: string): Form {
   const now = new Date().toISOString()
-  return normalizeForm({ ...structuredClone(sample), id: randomUUID(), language: sample.language ?? 'en', version: 1, ownerId, createdAt: now, updatedAt: now })
+  return normalizeForm({ ...structuredClone(sample), id: randomUUID(), language: sample.language ?? 'en', version: 1, ownerId, starter: true, createdAt: now, updatedAt: now })
 }
 
 /** Label in the wanted language, falling back to the form language, then any label. */

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Express, NextFunction, Request, RequestHandler, Response } from 'express'
 import { currentUser } from './auth.js'
+import { assertDemoCanChange } from './demo.js'
 import { formCsv } from './export.js'
 import { normalizeForm, readFormInput, textIn } from './forms.js'
 import { respondentName } from './sessions.js'
@@ -101,6 +102,7 @@ export function mountForms(app: Express, store: Store, wrap: Wrap, requireUser: 
     requireUser,
     wrap((req, res) => {
       const old = ownedForm(store, req.params.id as string, userId(res))
+      assertDemoCanChange(currentUser(res), old)
       const input = readFormInput(req.body)
       const form: Form = { ...old, ...input, version: (old.version ?? 0) + 1, updatedAt: new Date().toISOString() }
       store.saveForm(form)
@@ -109,7 +111,7 @@ export function mountForms(app: Express, store: Store, wrap: Wrap, requireUser: 
   )
 
   app.delete('/api/forms/:id', requireUser, (req, res) => {
-    ownedForm(store, req.params.id as string, userId(res))
+    assertDemoCanChange(currentUser(res), ownedForm(store, req.params.id as string, userId(res)))
     store.deleteForm(req.params.id as string) // its responses and their clips go too
     res.status(204).end()
   })
@@ -157,7 +159,8 @@ export function mountForms(app: Express, store: Store, wrap: Wrap, requireUser: 
     const old = ownedForm(store, req.params.id as string, userId(res))
     const now = new Date().toISOString()
     const title = Object.fromEntries(Object.entries(old.title).map(([lang, t]) => [lang, `${t} (copy)`]))
-    const copy: Form = { ...structuredClone(old), id: randomUUID(), title, version: 1, createdAt: now, updatedAt: now }
+    const { seed: _seed, starter: _starter, ...rest } = structuredClone(old) // a copy is the user's own, not a default form
+    const copy: Form = { ...rest, id: randomUUID(), title, version: 1, createdAt: now, updatedAt: now }
     store.createForm(copy)
     res.status(201).json(copy)
   })
