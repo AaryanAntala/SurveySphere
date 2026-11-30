@@ -8,3 +8,13 @@ data/
 eval/audio/
 eval/out/
 .DS_Store
+
+# Local only: agent setup, planning notes, old Render config
+.claude/
+CLAUDE.md
+PRODUCT.md
+render.yaml
+docs/PLAN.md
+docs/UX_BRIEF.md
+docs/V2.md
+docs/DESIGN.md
