@@ -3,8 +3,8 @@ import { normalizeForm } from './forms.js'
 import type { Form, Question } from './types.js'
 
 // Ready-made forms every account starts with (next to the sample health survey), so a new user can
-// try an interview in their own field straight away. `seed` marks them: an account that already has
-// any of them isn't given them again, so a deleted one stays deleted.
+// try an interview in their own field straight away. `seed` marks them. Each account gets them once
+// (users.defaults_added), so deleted ones stay deleted, even all four.
 
 type Q = Partial<Question> & { id: string; type: Question['type'] }
 const q = (id: string, type: Question['type'], en: string, hi: string, extra: Partial<Q> = {}): Q => ({
@@ -126,10 +126,14 @@ const DEFAULTS: { seed: string; title: { en: string; hi: string }; questions: Q[
   },
 ]
 
-/** Gives an account the default forms, unless it already has any of them. */
-export function addDefaultForms(store: { listForms(ownerId: string): Form[]; createForm(f: Form): void }, ownerId: string) {
-  if (store.listForms(ownerId).some((f) => f.seed)) return
+/** Gives an account the default forms, once. */
+export function addDefaultForms(
+  store: { hasDefaults(id: string): boolean; markDefaultsAdded(id: string): void; createForm(f: Form): void },
+  ownerId: string,
+) {
+  if (store.hasDefaults(ownerId)) return
   const now = new Date().toISOString()
   for (const d of DEFAULTS)
     store.createForm(normalizeForm({ ...structuredClone(d), id: randomUUID(), language: 'en', version: 1, consistency: [], ownerId, createdAt: now, updatedAt: now }))
+  store.markDefaultsAdded(ownerId)
 }
