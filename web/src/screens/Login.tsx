@@ -48,7 +48,7 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
           <Logo size={40} />
           <span>SurveySphere</span>
         </div>
-        <h1>{signup ? 'Create your account' : 'Welcome back'}</h1>
+        <h1>{signup ? 'Create your account' : 'Welcome'}</h1>
         <p>
           A voice-first survey app. Talk with the respondent in any Indian language, and the form fills itself, with their own words and audio kept as proof.
         </p>
