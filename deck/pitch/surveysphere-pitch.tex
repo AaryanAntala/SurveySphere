@@ -306,14 +306,14 @@
 % =====================================================================================
 % 12. Launch plan: who first, how we reach them, and why it works
 \begin{slide}
-  \head{Launch plan}{Start with people we can reach in person, prove the time saved, then grow through institutions.}
+  \head{Launch plan}{Go straight to the people who run field surveys, prove the time saved, then scale through institutions.}
   \foreach \cx/\h in {64/{When}, 176/{Who}, 340/{How we reach them}, 676/{Why it works}}
     \node[t, text=soft] at (\cx,384) {\seclabel{\h}};
   \foreach \r/\w/\a/\b/\c in {
-      0/{Month 0 to 1}/{IIIT-Bangalore students}/{Free for every student. We run course projects, club and campus surveys on it, and fix what they run into.}/{Coursework is full of surveys, so feedback and word of mouth come fast.},
-      1/{Month 1 to 3}/{PhD scholars and professors}/{We personally onboard 25 research projects. Consent and audio proof suit ethics review; data exports to Excel, R or Stata.}/{Every project brings a whole field team of interviewers with it.},
-      2/{Month 3 to 6}/{Schools and colleges}/{Pilots in nearby institutions, then other campuses through student ambassadors and faculty who already use it.}/{Institutions survey every term; one yes reaches many classes.},
-      3/{Month 6 to 12}/{NGOs and government}/{Free for small NGOs and one anchor NGO as the default tool; district pilots run with an implementing NGO, using our pilot results.}/{It runs in the phone's browser: no new devices, nothing to install.}} {
+      0/{From day one}/{Research scholars and professors}/{We personally onboard 25 field research projects, from IIIT-Bangalore outwards. Consent and audio proof suit ethics review; exports go to Excel, R or Stata.}/{Every project brings a whole field team of interviewers with it.},
+      1/{From day one}/{NGOs and field workers}/{We find NGOs running baselines and home visits through LinkedIn, NGO networks and CSR teams, and run free pilots against their typed forms.}/{Their surveyors already interview in local languages; we remove only the typing.},
+      2/{Month 3 to 6}/{Health and government programmes}/{District pilots for health visits and welfare surveys, run with an implementing NGO and backed by our pilot results.}/{It runs in the phone's browser: no new devices, nothing to install.},
+      3/{Month 6 to 12}/{Institutions at scale}/{Universities, survey agencies and state departments. Before scaling we add offline recording; data already stays in India (AWS Mumbai).}/{Consent on record and data stored in India help pass privacy review.}} {
     \pgfmathsetmacro{\ry}{360 - \r*70}
     \draw[line] (64,\ry+10) -- (896,\ry+10);
     \node[t, text width=100pt] at (64,\ry) {\fs{12.5}{16}\semibold\color{soft}\w};
@@ -322,7 +322,7 @@
     \node[t, text width=220pt] at (676,\ry) {\fs{12}{16.5}\color{muted}\c};
   }
   \fill[card, rounded corners=10pt] (64,86) rectangle (896,40);
-  \node[anchor=west, inner sep=0, text width=800pt] at (80,63) {\fs{12.5}{16}\semibold Goals for 6 months: \mdseries 500 student users, 25 research projects, 5 schools or colleges, 3 NGO pilots, each measured on minutes per interview against typed forms.};
+  \node[anchor=west, inner sep=0, text width=800pt] at (80,63) {\fs{12.5}{16}\semibold Goals for 6 months: \mdseries 25 research projects, 5 NGO pilots, 2 district pilots and 1,000 real interviews, each measured on minutes per interview against typed forms.};
 \end{slide}
 
 
@@ -332,11 +332,11 @@
   \head{How we grow}{Every survey we run should bring in the next user.}
   \node[t, text=soft] at (64,384) {\seclabel{Channels}};
   \foreach \r/\a/\b in {
-      0/{LinkedIn}/{Videos of an interview filling itself, for researchers and NGOs.},
-      1/{Instagram reels}/{``A whole survey in Tamil in 60 seconds'': quick demos students share.},
-      2/{Ready-made templates}/{Household, health visit, ration check and consent forms, easy to copy.},
-      3/{Research methods classes}/{Show it where students first learn to run surveys, so they start with it.},
-      4/{Ambassadors and team invites}/{Students take it to other colleges; researchers invite their whole team.}} {
+      0/{LinkedIn}/{Videos of an interview filling itself, aimed at researchers, NGO leaders and CSR teams.},
+      1/{Instagram and YouTube reels}/{``A whole survey in Tamil in 60 seconds'': short demos field workers forward on WhatsApp.},
+      2/{Where they already meet}/{Live demos at research conferences, NGO networks and development-sector forums.},
+      3/{Ready-made templates}/{Household, health visit, ration check and consent forms, easy to copy.},
+      4/{Team invites}/{Every researcher or NGO invites its whole field team, and each team brings the next.}} {
     \pgfmathsetmacro{\ry}{360 - \r*64}
     \draw[line] (64,\ry+10) -- (450,\ry+10);
     \node[t, text width=386pt] at (64,\ry) {{\fs{14}{18}\semibold \a}\par\vspace{4pt}{\fs{12}{16.5}\color{muted}\b}};
@@ -360,7 +360,7 @@
       3/{Depends on}/{Sarvam AI for Indian speech and voices, ElevenLabs Scribe for who said what, Claude Haiku 5.5 to fill the form.},
       4/{Low cost}/{One AI call per interview, cached voices, and open models that can run on our own GPU.},
       5/{Proof}/{0.3 s per answer to text, the whole form in 2 s, 98\% of fields right even in heavy noise.},
-      6/{Launch}/{IIIT-Bangalore students, then researchers and their field teams, schools and colleges, then NGOs and government.},
+      6/{Launch}/{Researchers, field workers and NGOs from day one, via direct outreach and social media; then government.},
       7/{Live demo}/{\href{https://16-4-158-202.sslip.io}{16-4-158-202.sslip.io}: log in as Aaryan, password demo123, or watch the demo interview at /demo.}} {
     \pgfmathsetmacro{\ry}{380 - \r*40}
     \draw[line] (64,\ry+10) -- (896,\ry+10);
