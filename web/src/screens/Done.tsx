@@ -14,7 +14,7 @@ export function Done({ form, session: initial }: { form: Form; session: Session 
   const answered = qs.filter((q) => session.answers[q.id]).length
   const missing = missingRequired(form, session.answers).length
   const name = session.respondent ?? session.answers.respondent_name?.value
-  const demo = form.id === 'health_household_v1' // the public demo survey; every account has its own copy
+  const demo = form.id === 'hostel_grievance_v1' // the public demo survey (App.tsx DEMO_SURVEY)
 
   const download = () => {
     const blob = new Blob([toCSV(form, session)], { type: 'text/csv;charset=utf-8' })

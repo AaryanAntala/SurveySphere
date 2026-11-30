@@ -157,13 +157,16 @@ function SessionRoute({ sid, health, view }: { sid: string; health: Health | nul
   )
 }
 
+// The public demo: a student's hostel complaint, in Hindi (survey/demo_script.json).
+export const DEMO_SURVEY = 'hostel_grievance_v1'
+
 function DemoRoute({ health }: { health: Health | null }) {
   useTitle('Demo interview')
   const [data, setData] = useState<{ session: Session; form: Form } | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
     api
-      .survey('health_household_v1')
+      .survey(DEMO_SURVEY)
       .then(async (form) => ({ form, session: await api.createSession({ surveyId: form.id, language: 'hi' }) })) // the demo script is Hindi
       .then(setData, (e) => setError(e.message))
   }, [])

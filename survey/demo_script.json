@@ -1,118 +1,169 @@
 {
-  "surveyId": "health_household_v1",
-  "language": "hi",
-  "notes": "Demo mode plays these turns in order. kind \"ask\": the interviewer's question, shown (and spoken) only; its questionId becomes askedQuestionId for the next answer. kind \"answer\": the respondent, POSTed as a turn with `transcript` = text. kind \"command\": the interviewer's voice command, POSTed with no askedQuestionId. `en` is a gloss for subtitles. `expect` is what the turn should fill (checked by server/src/extract/rules.test.ts with the no-key extractor). `shows` names the app behaviour the turn demonstrates.",
-  "turns": [
-    { "kind": "ask", "questionId": "respondent_name",
-      "text": "नमस्ते, मैं स्वास्थ्य सर्वे के लिए आई हूँ। आपका नाम और उम्र बताइए?",
-      "en": "Hello, I'm here for the health survey. Your name and age?" },
-    { "kind": "answer",
-      "text": "मेरा नाम सुनीता देवी है, मैं बयालीस साल की हूँ।",
-      "en": "My name is Sunita Devi, I'm 42.",
-      "expect": { "respondent_name": "सुनीता देवी", "respondent_age": 42 },
-      "shows": "one answer fills two fields" },
-
-    { "kind": "ask", "questionId": "household_size",
-      "text": "घर में कितने लोग रहते हैं?",
-      "en": "How many people live in the house?" },
-    { "kind": "answer",
-      "text": "हम पाँच लोग हैं। पाँच साल से छोटे दो बच्चे हैं, और तीन बच्चे स्कूल जाते हैं।",
-      "en": "We are five. Two children under five, and three go to school.",
-      "expect": { "household_size": 5, "children_under_5": 2, "children_in_school": 3 },
-      "shows": "contradiction kids_exceed_household: 2 + 3 children >= 5 people" },
-
-    { "kind": "ask", "questionId": "household_size",
-      "text": "बच्चे ही पाँच हो गए, तो घर में कुल कितने लोग हैं?",
-      "en": "That's five children already, so how many people in total?" },
-    { "kind": "answer",
-      "text": "अरे हाँ, सास-ससुर को तो गिना ही नहीं। कुल नौ लोग हैं।",
-      "en": "Oh right, I didn't count my in-laws. Nine people in all.",
-      "expect": { "household_size": 9 },
-      "shows": "the new answer overwrites the old one and the contradiction clears" },
-
-    { "kind": "ask", "questionId": "eldest_child_age",
-      "text": "सबसे बड़ा बच्चा कितने साल का है?",
-      "en": "How old is the eldest child?" },
-    { "kind": "answer",
-      "text": "बड़ा बेटा चौदह साल का है।",
-      "en": "The eldest son is fourteen.",
-      "expect": { "eldest_child_age": 14 } },
-
-    { "kind": "ask", "questionId": "main_income_source",
-      "text": "घर का खर्चा कैसे चलता है?",
-      "en": "How does the household earn its living?" },
-    { "kind": "answer",
-      "text": "पति दिहाड़ी मज़दूरी करते हैं, महीने के आठ-दस हज़ार आ जाते हैं।",
-      "en": "My husband does daily-wage work, eight to ten thousand a month.",
-      "expect": { "main_income_source": "daily_wage", "monthly_income_inr": 9000 },
-      "shows": "a range becomes its midpoint, the original words stay as evidence" },
-
-    { "kind": "ask", "questionId": "drinking_water_source",
-      "text": "पीने का पानी कहाँ से आता है?",
-      "en": "Where does your drinking water come from?" },
-    { "kind": "answer",
-      "text": "गली के हैंडपंप से भरकर लाते हैं।",
-      "en": "We fetch it from the handpump in the lane.",
-      "expect": { "drinking_water_source": "handpump" } },
-
-    { "kind": "ask", "questionId": "cooking_fuel",
-      "text": "खाना किस पर बनता है?",
-      "en": "What do you cook on?" },
-    { "kind": "answer",
-      "text": "गैस पर, उज्ज्वला वाला सिलेंडर मिला है।",
-      "en": "On gas, we got the Ujjwala cylinder.",
-      "expect": { "cooking_fuel": "lpg" } },
-
-    { "kind": "ask", "questionId": "toilet_facility",
-      "text": "शौचालय की क्या सुविधा है?",
-      "en": "What toilet facility do you have?" },
-    { "kind": "answer",
-      "text": "घर में अपना शौचालय है, पिछले साल बना।",
-      "en": "We have our own toilet at home, built last year.",
-      "expect": { "toilet_facility": "own" } },
-
-    { "kind": "ask", "questionId": "illness_last_30_days",
-      "text": "पिछले तीस दिनों में घर में कोई बीमार हुआ?",
-      "en": "Was anyone ill in the last 30 days?" },
-    { "kind": "answer",
-      "text": "हाँ, छोटी बेटी को पिछले हफ्ते बुखार और दस्त हुए थे।",
-      "en": "Yes, my younger daughter had fever and diarrhoea last week.",
-      "expect": { "illness_last_30_days": true, "illness_details": "छोटी बेटी को पिछले हफ्ते बुखार और दस्त हुए थे।" },
-      "shows": "a yes also fills the follow-up question" },
-
-    { "kind": "ask", "questionId": "health_insurance",
-      "text": "कोई स्वास्थ्य बीमा है, जैसे आयुष्मान कार्ड?",
-      "en": "Any health insurance, like an Ayushman card?" },
-    { "kind": "answer",
-      "text": "हाँ जी, आयुष्मान कार्ड बना हुआ है।",
-      "en": "Yes, we have an Ayushman card.",
-      "expect": { "health_insurance": true },
-      "shows": "missing prompt: the vaccination-card question is still open (children under 5 > 0)" },
-
-    { "kind": "command",
-      "text": "इनकम बारह हज़ार करो।",
-      "en": "Make the income twelve thousand.",
-      "expect": { "monthly_income_inr": 12000 },
-      "shows": "voice correction overwrites a field" },
-
-    { "kind": "ask", "questionId": "child_vaccination_card",
-      "text": "छोटे बच्चों का टीकाकरण कार्ड है?",
-      "en": "Is there a vaccination card for the young children?" },
-    { "kind": "answer",
-      "text": "हाँ, कार्ड है, ये देखिए।",
-      "en": "Yes, here's the card, have a look.",
-      "expect": { "child_vaccination_card": "seen" } },
-
-    { "kind": "command",
-      "text": "बस, खत्म करो।",
-      "en": "That's all, finish.",
-      "expect": {}, "command": "finish",
-      "shows": "review screen reads every answer back" },
-
-    { "kind": "command",
-      "text": "हाँ, सही है।",
-      "en": "Yes, it's correct.",
-      "expect": {}, "command": "confirm",
-      "shows": "confirmed by voice, then export" }
-  ]
+ "surveyId": "hostel_grievance_v1",
+ "language": "hi",
+ "notes": "Demo mode plays these turns in order. kind \"ask\": the interviewer's question, shown (and spoken) only; its questionId becomes askedQuestionId for the next answer. kind \"answer\": the respondent, POSTed as a turn with `transcript` = text. kind \"command\": the interviewer's voice command. `en` is a gloss for subtitles. `expect` is what the turn should fill with no keys (checked by server/src/extract/rules.test.ts).",
+ "turns": [
+  {
+   "kind": "ask",
+   "questionId": "full_name_of_the_complainant",
+   "text": "नमस्ते, हॉस्टल शिकायत के लिए आई हूँ। आपका पूरा नाम बताइए?",
+   "en": "Hello, I'm here about the hostel complaint. Your full name, please?"
+  },
+  {
+   "kind": "answer",
+   "text": "प्रिया शर्मा",
+   "en": "Priya Sharma",
+   "expect": {
+    "full_name_of_the_complainant": "प्रिया शर्मा"
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "student_or_staff_id_number",
+   "text": "आपका स्टूडेंट आईडी नंबर क्या है?",
+   "en": "What's your student ID number?"
+  },
+  {
+   "kind": "answer",
+   "text": "B22CS104",
+   "en": "B22CS104",
+   "expect": {
+    "student_or_staff_id_number": "B22CS104"
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "contact_phone_number",
+   "text": "और आपका फ़ोन नंबर?",
+   "en": "And your phone number?"
+  },
+  {
+   "kind": "answer",
+   "text": "98765 43210",
+   "en": "98765 43210",
+   "expect": {
+    "contact_phone_number": "98765 43210"
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "which_location_does_the_grievanc",
+   "text": "शिकायत किस जगह की है?",
+   "en": "Where is the problem?"
+  },
+  {
+   "kind": "answer",
+   "text": "हॉस्टल के कमरे की है।",
+   "en": "It's in my hostel room.",
+   "expect": {
+    "which_location_does_the_grievanc": "hostel"
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "specific_hostel_block_building_n",
+   "text": "कौन सा ब्लॉक और कमरा नंबर?",
+   "en": "Which block and room number?"
+  },
+  {
+   "kind": "answer",
+   "text": "ब्लॉक C, कमरा 214",
+   "en": "Block C, room 214",
+   "expect": {
+    "which_location_does_the_grievanc": "hostel",
+    "specific_hostel_block_building_n": "ब्लॉक C, कमरा 214"
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "category_of_the_problem",
+   "text": "समस्या किस तरह की है?",
+   "en": "What kind of problem is it?"
+  },
+  {
+   "kind": "answer",
+   "text": "पंखा नहीं चल रहा, और नल से पानी टपकता रहता है।",
+   "en": "The fan doesn't work, and the tap keeps dripping.",
+   "shows": "one answer picks two categories",
+   "expect": {
+    "category_of_the_problem": [
+     "electrical",
+     "plumbing_or_water"
+    ]
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "which_department_should_handle_t",
+   "text": "यह शिकायत कौन सा विभाग देखे?",
+   "en": "Which department should handle it?"
+  },
+  {
+   "kind": "answer",
+   "text": "मेंटेनेंस विभाग को भेज दीजिए।",
+   "en": "Please send it to the maintenance department.",
+   "expect": {
+    "which_department_should_handle_t": "estate_or_maintenance_department"
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "describe_the_problem_in_detail",
+   "text": "थोड़ा विस्तार से बताइए, क्या हुआ?",
+   "en": "Tell me a little more, what happened?"
+  },
+  {
+   "kind": "answer",
+   "text": "कल रात से पंखा बिल्कुल बंद है, बहुत गर्मी में नींद नहीं आती, और नल पूरी रात टपकता है।",
+   "en": "Since last night the fan is completely dead, I can't sleep in the heat, and the tap drips all night.",
+   "expect": {
+    "category_of_the_problem": [
+     "electrical",
+     "plumbing_or_water"
+    ],
+    "describe_the_problem_in_detail": "कल रात से पंखा बिल्कुल बंद है, बहुत गर्मी में नींद नहीं आती, और नल पूरी रात टपकता है।"
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "date_the_problem_first_occurred",
+   "text": "यह समस्या पहली बार कब शुरू हुई?",
+   "en": "When did the problem first start?"
+  },
+  {
+   "kind": "answer",
+   "text": "कल रात से।",
+   "en": "Since last night.",
+   "shows": "\"kal\" becomes yesterday's date",
+   "expect": {
+    "date_the_problem_first_occurred": "yesterday"
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "has_this_problem_been_reported_b",
+   "text": "क्या पहले भी इसकी शिकायत की है?",
+   "en": "Has it been reported before?"
+  },
+  {
+   "kind": "answer",
+   "text": "हाँ जी, पिछले हफ्ते भी बताया था।",
+   "en": "Yes, I told them last week too.",
+   "expect": {
+    "has_this_problem_been_reported_b": true
+   }
+  },
+  {
+   "kind": "command",
+   "text": "बस, खत्म करो।",
+   "en": "That's all, finish.",
+   "command": "finish"
+  },
+  {
+   "kind": "command",
+   "text": "हाँ, सही है।",
+   "en": "Yes, it's correct.",
+   "command": "confirm"
+  }
+ ]
 }

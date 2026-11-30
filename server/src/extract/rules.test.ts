@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
+import { normalizeForm } from '../forms.js'
 import { extractRules, type Extraction, type Survey } from './rules.js'
 
 const root = path.resolve(import.meta.dirname, '../../..')
@@ -95,23 +96,22 @@ test('commands, confirm and chatter', () => {
 
 test('demo script plays end to end with no keys', () => {
   const demo = JSON.parse(readFileSync(path.join(root, 'survey/demo_script.json'), 'utf8'))
+  const form: Survey = normalizeForm(JSON.parse(readFileSync(path.join(root, `survey/${demo.surveyId}.json`), 'utf8')))
+  const yesterday = new Date(Date.now() + 5.5 * 3600_000 - 86_400_000).toISOString().slice(0, 10)
   const answers: Record<string, unknown> = {}
-  const clash = () => (answers.children_under_5 as number) + (answers.children_in_school as number) >= (answers.household_size as number)
   let asked: string | null = null
-  const seen: boolean[] = []
   for (const turn of demo.turns) {
     if (turn.kind === 'ask') {
       asked = turn.questionId
       continue
     }
-    const r = run(turn.text, turn.kind === 'answer' ? asked : null)
-    assert.deepEqual(values(r), turn.expect, turn.text)
+    const r = extractRules(form, turn.text, turn.kind === 'answer' ? asked : null)
+    const want = Object.fromEntries(Object.entries(turn.expect ?? {}).map(([k, v]) => [k, v === 'yesterday' ? yesterday : v]))
+    assert.deepEqual(values(r), want, turn.text)
     assert.equal(r.command, turn.command ?? null, turn.text)
     Object.assign(answers, values(r))
-    seen.push(clash())
   }
-  assert.ok(seen.includes(true) && !clash(), 'the kids_exceed_household contradiction appears, then clears')
-  const required = survey.questions.filter((q) => q.required).map((q) => q.id)
+  const required = form.questions.filter((q) => q.required).map((q) => q.id)
   assert.deepEqual(required.filter((q) => !(q in answers)), [], 'every required question is answered')
 })
 

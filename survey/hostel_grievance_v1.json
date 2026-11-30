@@ -1,0 +1,409 @@
+{
+ "id": "hostel_grievance_v1",
+ "version": 1,
+ "language": "en",
+ "title": {
+  "en": "Hostel and Academic Building Grievance Form",
+  "hi": "छात्रावास और शैक्षणिक भवन शिकायत फ़ॉर्म"
+ },
+ "questions": [
+  {
+   "id": "full_name_of_the_complainant",
+   "type": "text",
+   "required": true,
+   "label": {
+    "en": "Full name of the complainant",
+    "hi": "शिकायतकर्ता का पूरा नाम"
+   }
+  },
+  {
+   "id": "student_or_staff_id_number",
+   "type": "text",
+   "required": true,
+   "label": {
+    "en": "Student or staff ID number",
+    "hi": "छात्र या स्टाफ़ आईडी नंबर"
+   }
+  },
+  {
+   "id": "contact_phone_number",
+   "type": "text",
+   "required": true,
+   "label": {
+    "en": "Contact phone number",
+    "hi": "संपर्क फ़ोन नंबर"
+   }
+  },
+  {
+   "id": "which_location_does_the_grievanc",
+   "type": "choice",
+   "required": true,
+   "label": {
+    "en": "Which location does the grievance relate to?",
+    "hi": "शिकायत किस जगह से जुड़ी है?"
+   },
+   "choices": [
+    {
+     "code": "hostel",
+     "label": {
+      "en": "Hostel",
+      "hi": "छात्रावास"
+     },
+     "aliases": [
+      "hostel",
+      "हॉस्टल",
+      "छात्रावास",
+      "room",
+      "कमरा",
+      "कमरे"
+     ]
+    },
+    {
+     "code": "academic_building",
+     "label": {
+      "en": "Academic building",
+      "hi": "शैक्षणिक भवन"
+     },
+     "aliases": [
+      "academic building",
+      "class",
+      "classroom",
+      "क्लास",
+      "lab",
+      "लैब",
+      "department"
+     ]
+    },
+    {
+     "code": "mess_or_dining_hall",
+     "label": {
+      "en": "Mess or dining hall",
+      "hi": "मेस या भोजनालय"
+     },
+     "aliases": [
+      "mess",
+      "मेस",
+      "canteen",
+      "कैंटीन",
+      "dining"
+     ]
+    },
+    {
+     "code": "library",
+     "label": {
+      "en": "Library",
+      "hi": "पुस्तकालय"
+     },
+     "aliases": [
+      "library",
+      "लाइब्रेरी",
+      "पुस्तकालय"
+     ]
+    },
+    {
+     "code": "other_campus_area",
+     "label": {
+      "en": "Other campus area",
+      "hi": "कैंपस में कहीं और"
+     },
+     "aliases": [
+      "campus",
+      "कैंपस",
+      "ground",
+      "ग्राउंड"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "specific_hostel_block_building_n",
+   "type": "text",
+   "required": true,
+   "label": {
+    "en": "Specific hostel block, building name, or room number",
+    "hi": "हॉस्टल ब्लॉक, भवन का नाम या कमरा नंबर"
+   }
+  },
+  {
+   "id": "which_department_should_handle_t",
+   "type": "choice",
+   "required": true,
+   "label": {
+    "en": "Which department should handle this grievance?",
+    "hi": "यह शिकायत कौन सा विभाग देखे?"
+   },
+   "choices": [
+    {
+     "code": "hostel_warden_office",
+     "label": {
+      "en": "Hostel warden office",
+      "hi": "हॉस्टल वार्डन ऑफ़िस"
+     },
+     "aliases": [
+      "warden",
+      "वार्डन"
+     ]
+    },
+    {
+     "code": "estate_or_maintenance_department",
+     "label": {
+      "en": "Estate or maintenance department",
+      "hi": "एस्टेट या मेंटेनेंस विभाग"
+     },
+     "aliases": [
+      "maintenance",
+      "मेंटेनेंस",
+      "estate",
+      "एस्टेट"
+     ]
+    },
+    {
+     "code": "academic_administration",
+     "label": {
+      "en": "Academic administration",
+      "hi": "शैक्षणिक प्रशासन"
+     },
+     "aliases": [
+      "academic office",
+      "dean",
+      "डीन",
+      "administration"
+     ]
+    },
+    {
+     "code": "mess_committee",
+     "label": {
+      "en": "Mess committee",
+      "hi": "मेस कमेटी"
+     },
+     "aliases": [
+      "mess committee",
+      "मेस कमेटी"
+     ]
+    },
+    {
+     "code": "security_office",
+     "label": {
+      "en": "Security office",
+      "hi": "सुरक्षा कार्यालय"
+     },
+     "aliases": [
+      "security",
+      "सिक्योरिटी",
+      "guard",
+      "गार्ड"
+     ]
+    },
+    {
+     "code": "medical_or_health_centre",
+     "label": {
+      "en": "Medical or health centre",
+      "hi": "मेडिकल या स्वास्थ्य केंद्र"
+     },
+     "aliases": [
+      "medical",
+      "मेडिकल",
+      "doctor",
+      "डॉक्टर",
+      "health centre"
+     ]
+    },
+    {
+     "code": "other",
+     "label": {
+      "en": "Other",
+      "hi": "अन्य"
+     },
+     "aliases": [
+      "other",
+      "कोई और"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "category_of_the_problem",
+   "type": "multi_choice",
+   "required": true,
+   "label": {
+    "en": "Category of the problem",
+    "hi": "समस्या की श्रेणी"
+   },
+   "choices": [
+    {
+     "code": "electrical",
+     "label": {
+      "en": "Electrical",
+      "hi": "बिजली"
+     },
+     "aliases": [
+      "electrical",
+      "बिजली",
+      "light",
+      "लाइट",
+      "fan",
+      "पंखा",
+      "switch",
+      "स्विच"
+     ]
+    },
+    {
+     "code": "plumbing_or_water",
+     "label": {
+      "en": "Plumbing or water",
+      "hi": "पानी या प्लंबिंग"
+     },
+     "aliases": [
+      "water",
+      "पानी",
+      "tap",
+      "नल",
+      "leak",
+      "लीक",
+      "plumbing",
+      "टपक"
+     ]
+    },
+    {
+     "code": "cleanliness_and_sanitation",
+     "label": {
+      "en": "Cleanliness and sanitation",
+      "hi": "सफ़ाई"
+     },
+     "aliases": [
+      "cleaning",
+      "सफ़ाई",
+      "सफाई",
+      "dirty",
+      "गंदा",
+      "गंदगी",
+      "washroom",
+      "बाथरूम"
+     ]
+    },
+    {
+     "code": "furniture_or_fixtures",
+     "label": {
+      "en": "Furniture or fixtures",
+      "hi": "फ़र्नीचर"
+     },
+     "aliases": [
+      "furniture",
+      "फ़र्नीचर",
+      "bed",
+      "बेड",
+      "table",
+      "टेबल",
+      "chair",
+      "कुर्सी",
+      "almirah"
+     ]
+    },
+    {
+     "code": "internet_or_wi_fi",
+     "label": {
+      "en": "Internet or Wi-Fi",
+      "hi": "इंटरनेट या वाई-फ़ाई"
+     },
+     "aliases": [
+      "wifi",
+      "wi-fi",
+      "वाई-फ़ाई",
+      "वाईफाई",
+      "internet",
+      "इंटरनेट",
+      "network",
+      "नेटवर्क"
+     ]
+    },
+    {
+     "code": "food_quality",
+     "label": {
+      "en": "Food quality",
+      "hi": "खाने की गुणवत्ता"
+     },
+     "aliases": [
+      "food",
+      "खाना",
+      "खाने"
+     ]
+    },
+    {
+     "code": "safety_or_security",
+     "label": {
+      "en": "Safety or security",
+      "hi": "सुरक्षा"
+     },
+     "aliases": [
+      "safety",
+      "सुरक्षा",
+      "unsafe",
+      "चोरी",
+      "theft"
+     ]
+    },
+    {
+     "code": "harassment_or_misconduct",
+     "label": {
+      "en": "Harassment or misconduct",
+      "hi": "उत्पीड़न या दुर्व्यवहार"
+     },
+     "aliases": [
+      "harassment",
+      "ragging",
+      "रैगिंग",
+      "misbehave",
+      "बदतमीज़ी"
+     ]
+    },
+    {
+     "code": "other",
+     "label": {
+      "en": "Other",
+      "hi": "अन्य"
+     },
+     "aliases": [
+      "other problem"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "describe_the_problem_in_detail",
+   "type": "long_text",
+   "required": true,
+   "label": {
+    "en": "Describe the problem in detail",
+    "hi": "समस्या विस्तार से बताइए"
+   }
+  },
+  {
+   "id": "date_the_problem_first_occurred",
+   "type": "date",
+   "required": true,
+   "label": {
+    "en": "Date the problem first occurred",
+    "hi": "समस्या पहली बार कब हुई?"
+   }
+  },
+  {
+   "id": "has_this_problem_been_reported_b",
+   "type": "yes_no",
+   "required": true,
+   "label": {
+    "en": "Has this problem been reported before?",
+    "hi": "क्या यह समस्या पहले भी बताई गई है?"
+   }
+  },
+  {
+   "id": "do_you_have_a_voice_note_describ",
+   "type": "audio",
+   "required": false,
+   "label": {
+    "en": "Do you have a voice note describing the problem?",
+    "hi": "क्या समस्या के बारे में कोई वॉइस नोट है?"
+   }
+  }
+ ],
+ "consistency": []
+}

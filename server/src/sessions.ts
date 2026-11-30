@@ -123,6 +123,10 @@ export async function inFormScript(survey: Survey, updates: Verified, translate 
     updates.map(async (u) => {
       const q = survey.questions.find((x) => x.id === u.questionId)
       if (!q || !['text', 'long_text', 'audio'].includes(q.type) || typeof u.value !== 'string') return u
+      if (!/\p{L}/u.test(u.value)) {
+        const { translation: _, ...digits } = u // a phone number or an ID reads the same everywhere: never spell it out
+        return digits
+      }
       if (u.translation && inScriptOf(u.translation, lang)) return u
       if (inScriptOf(u.value, lang)) return u
       const t = await translate(u.value, lang).catch(() => null)

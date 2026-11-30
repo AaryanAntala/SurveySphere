@@ -27,7 +27,7 @@ docker compose up --build
 
 Open **http://localhost:3000**.
 
-- **Watch a demo interview** (no account): a scripted Hindi household survey runs through the real pipeline: one answer fills several fields, a contradiction is caught, and the interviewer finishes and confirms by voice.
+- **Watch a demo interview** (no account): a student reports a hostel problem in Hindi, played through the real pipeline with both voices and a live transcript. When she finishes, the form fills from the whole conversation: one answer picks two problem categories, "since last night" becomes a date, and the interviewer confirms by voice.
 - **Create an account** to build your own forms. Every account starts with a sample health survey.
 
 Every API key is optional. Without keys the app uses its built-in rule extractor and the browser's speech recognition, and Settings (gear icon) shows "Key not set" for each cloud provider. To use the cloud models, copy `.env.example` to `.env` and fill in any keys.

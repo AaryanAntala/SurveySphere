@@ -49,5 +49,6 @@ const SCRIPTS: Record<string, RegExp> = {
   ml: /[ഀ-ൿ]/,
   ur: /[؀-ۿ]/,
 }
-/** True if the text uses the language's own script (or the language isn't one we know the script of). */
-export const inScriptOf = (text: string, lang: string) => !SCRIPTS[lang] || SCRIPTS[lang].test(text)
+/** True if the text uses the language's own script, has no letters at all (a phone number, an ID), or the
+ *  language isn't one we know the script of. */
+export const inScriptOf = (text: string, lang: string) => !SCRIPTS[lang] || !/\p{L}/u.test(text) || SCRIPTS[lang].test(text)

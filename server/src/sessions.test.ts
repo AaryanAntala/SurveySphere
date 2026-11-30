@@ -210,5 +210,7 @@ test('free-text answers get a version in the form’s script; ones already in it
   assert.equal(out[1].translation, undefined, 'numbers need no translation')
   const same = await inFormScript(survey, [{ questionId: 'name', value: 'Sunita', evidence: 'Sunita', confidence: 0.9 }] as any, translate)
   assert.equal(same[0].translation, undefined)
+  const digits = await inFormScript(survey, [{ questionId: 'name', value: '98765 43210', evidence: '98765 43210', confidence: 0.9, translation: 'Nine eight seven six five, four three two one zero' }] as any, translate)
+  assert.equal(digits[0].translation, undefined, 'numbers and IDs are the same in every script')
   assert.deepEqual(asked, ['लक्ष्मी'], 'only the off-script answer is translated')
 })
