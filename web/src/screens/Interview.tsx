@@ -373,44 +373,66 @@ export function Interview({
     stopSpeaking()
     listener.current?.resume()
   }
-  const finishRef = useRef<(byHand?: boolean) => void>(() => {})
+  const finishRef = useRef<(byHand?: boolean) => Promise<void>>(async () => {})
 
   // ---- Demo: plays survey/demo_script.json through the real server pipeline (no mic, no keys) ----
+  // The conversation plays first, with a live transcript, and nothing fills. The interviewer's spoken
+  // "finish" (the first of the script's closing commands) fills the form from everything said; the
+  // commands after it ("haan") are said in review.
+  const demoQueue = useRef<Part[]>([])
+  const [live, setLive] = useState<{ who: LogEntry['speaker']; words: string[]; shown: number } | null>(null)
+  const convoRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = convoRef.current
+    if (el) el.scrollTop = el.scrollHeight // keep the newest words in view
+  }, [log, live])
   const runDemo = useCallback(
     async (cancelled: () => boolean) => {
       const script = await api.demoScript(form.id).catch(() => null)
       if (!script) return toast('No demo script found.')
+      const turns = script.turns as DemoTurn[]
+      let end = turns.length
+      while (end > 0 && turns[end - 1].kind === 'command') end--
       let asked: string | undefined
-      for (const t of script.turns as DemoTurn[]) {
+      for (let i = 0; i < turns.length; i++) {
+        const t = turns[i]
+        const who = t.kind === 'answer' ? 'respondent' : 'interviewer'
+        const words = t.text.split(/\s+/)
         const talkMs = Math.min(4200, 900 + t.text.length * 38)
         const start = performance.now()
-        while (performance.now() - start < talkMs) {
-          if (cancelled()) return
+        setLive({ who, words, shown: 0 })
+        for (let f = 0; f < 1; f = (performance.now() - start) / talkMs) {
+          if (cancelled()) return setLive(null)
+          setLive((l) => l && { ...l, shown: Math.ceil(f * words.length) })
           setLevel(0.25 + Math.random() * 0.6)
           await sleep(90)
         }
         setLevel(0)
-        if (t.kind === 'ask') {
-          asked = t.questionId
-          setLog((l) => [...l, localEntry('interviewer', t.text, { translation: t.en })])
+        setLive(null)
+        setLog((l) => [...l, localEntry(who, t.text, { translation: t.en })])
+        await sleep(500)
+        if (cancelled()) return
+        if (i < end) {
+          if (t.kind === 'ask') asked = t.questionId
+          else demoQueue.current.push({ transcript: t.text, askedQuestionId: t.kind === 'answer' ? asked : undefined })
+        } else if (i === end) {
+          await finishRef.current(false) // fills the form from the conversation, then opens review
+          await sleep(6000) // time to read the review before the respondent's "haan"
         } else {
-          setBusy((b) => b + 1)
           try {
-            const r = await api.turn(sessionRef.current, { transcript: t.text, askedQuestionId: t.kind === 'answer' ? asked : undefined })
-            if (!r.log?.length)
-              r.log = [localEntry(t.kind === 'answer' ? 'respondent' : 'interviewer', t.text, { translation: t.en, filled: r.updates.map((u) => u.questionId) })]
-            addTurn(r)
+            const r = await api.turn(sessionRef.current, { transcript: t.text })
+            applySession(r.session)
+            onCommand.current(r.command)
           } catch {
             toast('Demo turn failed: is the server running?')
-          } finally {
-            setBusy((b) => b - 1)
           }
         }
         if (cancelled()) return
-        await sleep(700)
+        await sleep(400)
       }
+      if (end === turns.length) finishRef.current(false)
     },
-    [form.id, addTurn, toast],
+    [form.id, toast],
   )
 
   // ElevenLabs realtime first (words appear as they're spoken); else clips per pause; else Chrome speech.
@@ -550,6 +572,23 @@ export function Interview({
     window.scrollTo({ top: 0, behavior: 'smooth' })
     // Answers still being processed aren't missing: wait for them (the screen says the form is filling).
     await sleep(demo ? 0 : 1300) // the last sentence is still being committed
+    if (demo && demoQueue.current.length) {
+      // The demo's conversation is over: fill the form from it, one answer at a time, in order.
+      const parts = demoQueue.current.splice(0)
+      setFilling({ done: 0, total: parts.length })
+      for (let i = 0; i < parts.length; i++) {
+        try {
+          const r = await api.turn(sessionRef.current, parts[i])
+          applySession(r.session)
+          if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
+        } catch {
+          toast('Demo turn failed: is the server running?')
+        }
+        setFilling({ done: i + 1, total: parts.length })
+        await sleep(300)
+      }
+      setFilling(null)
+    }
     if (inFlight.current.size) {
       setFilling({ done: 0, total: inFlight.current.size })
       let done = 0
@@ -665,7 +704,42 @@ export function Interview({
   return (
     <>
       <Header backTo="/" title={demo ? 'Demo interview' : L(form.title)} actions={who ? <span className="iv-who">{who}</span> : undefined} />
-      <main className="interview interview-solo">
+      <main className={demo ? 'interview interview-demo' : 'interview interview-solo'}>
+        {demo && (
+          <section className="demo-convo" aria-label="Conversation" ref={convoRef}>
+            <div className="demo-convo-head">
+              <h2>Conversation</h2>
+              <span className="muted small">Hindi, with English below</span>
+            </div>
+            <ol className="transcript-list">
+              {log.map((e) => (
+                <li key={e.id} className="t-turn" data-speaker={e.speaker}>
+                  <div className="t-bubble">
+                    <div className="t-head">
+                      <b>{e.speaker === 'interviewer' ? 'Interviewer' : 'Respondent'}</b>
+                    </div>
+                    <p lang="hi">{e.text}</p>
+                    {e.translation && <p className="t-tr">{e.translation}</p>}
+                  </div>
+                </li>
+              ))}
+              {live && (
+                <li className="t-turn is-live" data-speaker={live.who}>
+                  <div className="t-bubble">
+                    <div className="t-head">
+                      <b>{live.who === 'interviewer' ? 'Interviewer' : 'Respondent'}</b>
+                      <span className="live-tag">Live</span>
+                    </div>
+                    <p lang="hi">
+                      {live.words.slice(0, live.shown).join(' ')}
+                      <span className="live-caret" aria-hidden />
+                    </p>
+                  </div>
+                </li>
+              )}
+            </ol>
+          </section>
+        )}
         <section className="iv-form" aria-label="Survey form">
           <div className="sticky">
             {mode === 'listen' ? (
@@ -856,7 +930,14 @@ export function Interview({
             )
           })()}
 
-          {mode === 'listen' && !guided && next && !stillToAsk.length && (
+          {mode === 'listen' && demo && !filling && (
+            <p className="later-note">
+              <Icon name="mic" size={16} />
+              A recorded Hindi interview. The form stays empty while they talk, and fills from the whole conversation when the interviewer says “बस, खत्म करो” (that’s all).
+            </p>
+          )}
+
+          {mode === 'listen' && !guided && !demo && next && !stillToAsk.length && (
             <div className="next">
               <b>Next</b>
               <div className="q grow">{L(next.label)}</div>
