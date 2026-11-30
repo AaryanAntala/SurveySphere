@@ -23,6 +23,7 @@ export type Question = {
 }
 
 export type Form = {
+  starter?: boolean // the copy of the sample form every account gets at signup
   seed?: string // one of the default forms every account starts with (default-forms.ts)
   id: string
   title: Text
