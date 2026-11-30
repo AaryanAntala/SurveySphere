@@ -57,53 +57,94 @@ export function LanguageSheet({ value, onPick, onClose, title }: { value: string
   )
 }
 
-const LABEL: Record<string, string> = {
-  sarvam: 'Sarvam', elevenlabs: 'ElevenLabs', 'groq-whisper': 'Groq Whisper', gemini: 'Gemini', 'local-gpu': 'Team GPU Whisper',
-  claude: 'Claude Haiku', groq: 'Groq', 'team-llm': 'Team GPU (Qwen)', rules: 'Built-in rules',
+/** A setting kept in this browser; the interview start screen and the form builder read the same keys. */
+function usePref<T extends string>(key: string, fallback: T) {
+  const [v, setV] = useState<T>(() => (localStorage.getItem(key) as T) ?? fallback)
+  return [v, (x: T) => (localStorage.setItem(key, x), setV(x))] as const
+}
+
+function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
+  return (
+    <div className="set-seg" role="radiogroup">
+      {options.map(([k, label]) => (
+        <button key={k} type="button" role="radio" aria-checked={value === k} onClick={() => onChange(k)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  )
 }
 
 export function SettingsSheet({ health, onClose }: { health: Health | null; onClose: () => void }) {
-  const groups: [keyof Health['providers'], string][] = [
-    ['stt', 'Speech to text'],
-    ['llm', 'Understanding answers'],
-    ['tts', 'Spoken prompts'],
-  ]
+  const [lang, setLang] = usePref<string>('sb.lang', 'hi')
+  const [ask, setAsk] = usePref<'me' | 'app'>('sb.ask', 'me')
+  const [fill, setFill] = usePref<'live' | 'after'>('sb.fill', 'live')
+  const [formLang, setFormLang] = usePref<string>('sb.formLang', 'en')
+  // Keys are the server's business: say only whether the AI services are on.
+  const cloud = health && (['stt', 'llm', 'tts'] as const).some((k) => health.providers[k].some((p) => p.ready && p.name !== 'rules'))
+  const sorted = useMemo(() => [...LANGUAGES].sort((x, y) => x.name.localeCompare(y.name)), [])
   return (
     <Sheet title="Settings" onClose={onClose}>
-      <div style={{ overflowY: 'auto' }}>
-        {!health && <p className="mic-hint" style={{ padding: 16 }}>Can’t reach the server.</p>}
-        {health && (
-          <ul className="prov">
-            {groups.map(([k, title]) => (
-              <li key={k} style={{ display: 'block', border: 0, padding: 0 }}>
-                <h3>{title}</h3>
-                <ul className="prov" style={{ padding: 0 }}>
-                  {health.providers[k].map((p) => (
-                    <li key={p.name}>
-                      <span>{LABEL[p.name] ?? p.name}</span>
-                      <span className="state" data-ready={p.ready}>{p.ready ? 'Ready' : p.reason === 'unreachable' ? 'Not reachable' : 'Key not set'}</span>
-                    </li>
-                  ))}
-                  {k === 'stt' && (
-                    <li>
-                      <span>Browser speech (Chrome)</span>
-                      <span className="state" data-ready="true">Fallback</span>
-                    </li>
-                  )}
-                  {k === 'tts' && (
-                    <li>
-                      <span>Browser voice</span>
-                      <span className="state" data-ready="true">Fallback</span>
-                    </li>
-                  )}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mic-hint" style={{ padding: '8px 16px', textAlign: 'left' }}>
-          Add keys in <code>.env</code> on the server. Missing providers fall back automatically.
-        </p>
+      <div className="settings">
+        <section>
+          <h3>AI services</h3>
+          <p className="set-status" data-on={!!cloud}>
+            <Icon name={cloud ? 'check' : 'info'} size={16} />
+            {!health
+              ? 'Can’t reach the server.'
+              : cloud
+                ? 'Configured for this demo: speech, understanding answers and spoken questions are ready.'
+                : 'Not configured: the app uses its built-in rules and the browser’s speech.'}
+          </p>
+        </section>
+
+        <section>
+          <h3>Interview defaults</h3>
+          <label className="set-row">
+            <span>
+              <b>Respondent’s language</b>
+              <small>Preselected when you start an interview</small>
+            </span>
+            <select value={lang} onChange={(e) => setLang(e.target.value)}>
+              {sorted.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="set-row">
+            <span>
+              <b>Who asks the questions</b>
+              <small>The app can read each question aloud in the respondent’s language</small>
+            </span>
+            <Seg value={ask} onChange={setAsk} options={[['me', 'I ask'], ['app', 'The app asks']]} />
+          </div>
+          <div className="set-row">
+            <span>
+              <b>When the form fills</b>
+              <small>Live as people talk, or from the whole recording at the end</small>
+            </span>
+            <Seg value={fill} onChange={setFill} options={[['live', 'Live'], ['after', 'After']]} />
+          </div>
+        </section>
+
+        <section>
+          <h3>Forms</h3>
+          <label className="set-row">
+            <span>
+              <b>Language for new forms</b>
+              <small>Answers are saved in the form’s language</small>
+            </span>
+            <select value={formLang} onChange={(e) => setFormLang(e.target.value)}>
+              {sorted.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
       </div>
     </Sheet>
   )
