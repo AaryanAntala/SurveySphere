@@ -58,6 +58,8 @@ export type LogEntry = {
   language?: string
   clipId?: string
   filled: string[]
+  byApp?: boolean
+  questionId?: string
 }
 export type TranscriptTurn = {
   speaker: 'interviewer' | 'respondent' | 'other'

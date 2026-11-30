@@ -12,6 +12,9 @@ import { PlayButton } from './PlayButton'
  * question is shown from the form.
  */
 export function Transcript({ form, session }: { form: Form; session: Session }) {
+  // The app asked (some of) the questions: its voice isn't in the recording, and a single human voice can't
+  // be split by speaker, so the conversation is built from what the app said and each answer as heard.
+  if (session.log?.some((e) => e.byApp)) return <AskedTranscript form={form} session={session} />
   const recs = session.recordings ?? []
   if (!recs.length) return null
   const lang = form.language
@@ -78,4 +81,40 @@ export function useTranscriptPolling(session: Session | null, onUpdate: (s: Sess
     }, 2000)
     return () => clearTimeout(t)
   }, [session, waiting, tick, onUpdate])
+}
+
+/** "The app asks" interviews: the app's question, then the respondent's answer with its own clip. */
+function AskedTranscript({ form, session }: { form: Form; session: Session }) {
+  const lang = form.language
+  const label = (id: string) => tr(form.questions.find((q) => q.id === id)?.label, lang)
+  const lines = [...(session.log ?? [])].sort((a, b) => a.at.localeCompare(b.at))
+  return (
+    <div className="transcript">
+      <ol className="transcript-list">
+        {lines.map((e) => (
+          <li key={e.id} className="t-turn" data-speaker={e.speaker}>
+            <div className="t-bubble">
+              <div className="t-head">
+                <b>{e.byApp ? `App, for ${session.interviewer || 'the interviewer'}` : e.speaker === 'interviewer' ? session.interviewer || 'Interviewer' : session.respondent || 'Respondent'}</b>
+                {e.language && e.language !== lang && <span>{langName(e.language)}</span>}
+                {e.clipId && <PlayButton id={`clip-${e.clipId}`} url={api.clipUrl(e.clipId)} label="Play this answer" />}
+              </div>
+              <p lang={e.language}>{e.text}</p>
+              {e.translation && e.translation !== e.text && <p className="t-tr">{e.translation}</p>}
+              {e.filled.length > 0 && (
+                <div className="t-chips">
+                  {e.filled.map((id) => (
+                    <span key={id} className="chip">
+                      <Icon name="check" size={12} />
+                      {label(id)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
 }
