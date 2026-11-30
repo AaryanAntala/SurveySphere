@@ -72,7 +72,7 @@ All JSON. Errors look like `{ error: { code, message } }`.
 | PATCH | `/api/sessions/:id/answers/:questionId` | `{ value }` (manual edit) | `Session` |
 | POST | `/api/sessions/:id/confirm` | — | `Session` (status `confirmed`) |
 | DELETE | `/api/sessions/:id` | — | `204`: respondent withdrew consent; the session, its answers and every audio clip are deleted (`404` if unknown) |
-| GET | `/api/sessions/:id/export.csv` | — | CSV (one session). All-sessions export moved to `/api/forms/:id/export.csv` and `.zip` (docs/V2.md §2) |
+| GET | `/api/sessions/:id/export.csv` | — | CSV (one session). All-sessions export moved to `/api/forms/:id/export.csv` and `.zip` |
 | GET | `/api/clips/:clipId` | — | audio |
 | POST | `/api/tts` | `{ text, language }` | audio, or `404` if no TTS key (client uses speechSynthesis) |
 

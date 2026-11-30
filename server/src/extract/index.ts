@@ -14,7 +14,7 @@ export type ExtractInput = {
   askedQuestionId?: string
   transcript: string
   language: string // spoken language hint
-  // v2 (docs/V2.md §4), all optional so v1 callers keep working:
+  // v2, all optional so v1 callers keep working:
   formLanguage?: string // values and translations go in this language
   utterances?: { speaker: string; text: string }[] // Scribe's speaker turns (ids like "speaker_0" are a hint)
   context?: { speaker: string; text: string }[] // the last 2 conversation-log entries
@@ -176,7 +176,7 @@ export function parseExtraction(raw: unknown): ExtractResult {
 }
 
 // multi_choice comes back as "lpg,wood"; the form stores a code array. Only free text and audio keep a
-// translation: codes, numbers, dates and yes/no are language-neutral (docs/V2.md §4).
+// translation: codes, numbers, dates and yes/no are language-neutral.
 function toFormTypes(survey: Survey, r: ExtractResult): ExtractResult {
   const type = new Map(survey.questions.map((q: any) => [q.id, q.type as string]))
   return {

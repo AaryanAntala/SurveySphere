@@ -1,7 +1,7 @@
 import { languageName } from '../languages.js'
 import { askJson, jsonLlms } from './index.js'
 
-// docs/V2.md §2: translate a form's questions for read-aloud, and draft a new form from a description.
+// Translate a form's questions for read-aloud, and draft a new form from a description.
 // Both use the extraction provider chain. Forms are loosely typed here: the v1 sample ({ en, hi } labels,
 // choices with en/hi) and v2 forms (label maps) both work.
 

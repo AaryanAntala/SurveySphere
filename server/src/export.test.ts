@@ -79,7 +79,7 @@ test('export routes return csv and json for one and all sessions', async () => {
   assert.match(one.headers.get('content-disposition') ?? '', /attachment/)
   assert.match(await one.text(), new RegExp(`${s.id},health_household_v1,1,hi,active`))
 
-  // The old all-sessions export is gone (docs/V2.md §2): per-form, owner-only exports replace it.
+  // The old all-sessions export is gone: per-form, owner-only exports replace it.
   assert.equal((await fetch(`${base}/export.csv`)).status, 404)
   assert.equal((await fetch(`${base}/export.json`)).status, 404)
   assert.equal((await fetch(`${base}/sessions/${s.id}/export.json`)).status, 200, 'per-session export stays open')
