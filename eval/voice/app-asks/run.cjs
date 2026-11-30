@@ -34,12 +34,12 @@ const answers = [`${lang}_0.mp3`, `${lang}_hes.webm`, `${lang}_3.mp3`, `${lang}_
   })
   p.on('pageerror', (e) => console.log('PAGE ERROR', e.message))
   await p.goto('http://localhost:3000/login')
-  const sid = await p.evaluate(async (lang) => {
+  const sid = await p.evaluate(async ([lang, user, pass]) => {
     const j = (m, u, b) => fetch(u, { method: m, headers: { 'content-type': 'application/json' }, body: b && JSON.stringify(b) }).then((r) => r.json())
-    await j('POST', '/api/auth/login', { username: process.env.SURVEY_USER, password: process.env.SURVEY_PASS })
+    await j('POST', '/api/auth/login', { username: user, password: pass })
     const f = (await j('GET', '/api/forms')).find((x) => Object.values(x.title)[0] === 'Village health check')
     return (await j('POST', '/api/sessions', { formId: f.id, language: lang, consent: true, interviewer: 'Aaryan' })).id
-  }, lang)
+  }, [lang, process.env.SURVEY_USER, process.env.SURVEY_PASS])
   await p.goto(`http://localhost:3000/interview/${sid}?ask=app&fill=live`)
   let next = 0
   let lastQ = ''
