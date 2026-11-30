@@ -51,7 +51,7 @@ test('signup sets an httpOnly cookie, me works, and the account gets the sample 
   assert.equal(sample.questions.length, 15)
   assert.notEqual(sample.id, 'health_household_v1', 'a copy, not the shared demo survey')
   assert.ok(forms.every((f) => f.ownerId === user.id))
-  for (const f of forms.filter((f) => f.seed)) assert.ok(f.questions.length >= 5 && f.questions.length <= 6, f.seed)
+  assert.deepEqual(forms.filter((f) => f.seed).map((f) => f.questions.length).sort(), [11, 6, 6, 6].sort())
 })
 
 test('signup validation and duplicate usernames', async () => {
