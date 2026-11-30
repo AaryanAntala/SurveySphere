@@ -2,6 +2,7 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_dispatch: # redeploy by hand from the Actions tab
 
 jobs:
   check:
@@ -28,3 +29,40 @@ jobs:
           curl -fsS localhost:3000/ | grep -i "SurveySphere"
       - if: always()
         run: docker compose logs && docker compose down -v
+
+  # Every green push to main goes live on the AWS server (Mumbai). Keys live in SSM Parameter Store, not here.
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [check, docker-smoke]
+    runs-on: ubuntu-latest
+    concurrency: deploy
+    permissions: { id-token: write, contents: read }
+    env:
+      AWS_REGION: ap-south-1
+      INSTANCE: i-07a47efbfd7f2394a
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: ap-south-1
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/surveysphere:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/surveysphere:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Swap the container on the server
+        run: |
+          id=$(aws ssm send-command --instance-ids $INSTANCE --document-name AWS-RunShellScript \
+            --parameters 'commands=["/usr/local/bin/deploy-surveysphere ${{ github.sha }}"]' --query Command.CommandId --output text)
+          aws ssm wait command-executed --command-id $id --instance-id $INSTANCE || true
+          aws ssm get-command-invocation --command-id $id --instance-id $INSTANCE --query '[StandardOutputContent,StandardErrorContent]' --output text
+          test "$(aws ssm get-command-invocation --command-id $id --instance-id $INSTANCE --query Status --output text)" = Success
+      - name: Live site responds
+        run: curl -fsS https://16-4-158-202.sslip.io/api/health
