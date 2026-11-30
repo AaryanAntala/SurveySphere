@@ -112,7 +112,10 @@ Rules:
     past, "last Monday", "two weeks ago", "do mahine pehle". A vague time ("last March", "a few months ago")
     gets an approximate date (1st of that month) with confidence 0.5, so the interviewer checks it.
   - text, long_text, audio: the respondent's own words as said, in the original language and script.
-    Put the meaning in the form language in "translation" when the spoken language differs, else "".
+    "translation" is the same answer in the form language AND its script, so every answer in the form reads
+    alike. Names and places are transliterated, not translated ("सुनीता देवी" → "Sunita Devi" in an English
+    form, "Lakshmi" → "लक्ष्मी" in a Hindi form). Leave "" only when the words are already in the form
+    language and its script.
   Choices, numbers, dates and yes/no are language-neutral, so they never need a translation.
 - One turn can fill several fields. Only include fields that this turn gives or changes.
 - Go through EVERY clause of the respondent's answer: each clause usually answers one field. Don't stop after the first.

@@ -195,3 +195,20 @@ test('a recording uploaded while the last turn is still saving is not lost', asy
     app.close()
   }
 })
+
+test('free-text answers get a version in the form’s script; ones already in it are left alone', async () => {
+  const { inFormScript } = await import('./sessions.js')
+  const survey = { id: 'f', language: 'en', title: { en: 'f' }, questions: [{ id: 'name', type: 'text', label: { en: 'Name' } }, { id: 'n', type: 'int', label: { en: 'N' } }] } as any
+  const asked: string[] = []
+  const translate = async (t: string) => (asked.push(t), t === 'लक्ष्मी' ? 'Lakshmi' : null)
+  const out = await inFormScript(survey, [
+    { questionId: 'name', value: 'लक्ष्मी', evidence: 'लक्ष्मी', confidence: 0.9 },
+    { questionId: 'n', value: 6, evidence: 'छह', confidence: 0.9 },
+  ] as any, translate)
+  assert.equal(out[0].translation, 'Lakshmi')
+  assert.equal(out[0].value, 'लक्ष्मी', 'the respondent’s own words stay as the value')
+  assert.equal(out[1].translation, undefined, 'numbers need no translation')
+  const same = await inFormScript(survey, [{ questionId: 'name', value: 'Sunita', evidence: 'Sunita', confidence: 0.9 }] as any, translate)
+  assert.equal(same[0].translation, undefined)
+  assert.deepEqual(asked, ['लक्ष्मी'], 'only the off-script answer is translated')
+})

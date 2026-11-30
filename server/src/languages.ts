@@ -30,3 +30,24 @@ export function languageName(code: string): string {
     return c
   }
 }
+
+// The letters each form language is written in. A free-text answer with none of them (a Tamil-script
+// name in an English form) is shown in the form's script instead (see sessions.ts inFormScript).
+const SCRIPTS: Record<string, RegExp> = {
+  en: /[A-Za-z]/,
+  hi: /[ऀ-ॿ]/,
+  mr: /[ऀ-ॿ]/,
+  ne: /[ऀ-ॿ]/,
+  bn: /[ঀ-৿]/,
+  as: /[ঀ-৿]/,
+  pa: /[਀-੿]/,
+  gu: /[઀-૿]/,
+  or: /[଀-୿]/,
+  ta: /[஀-௿]/,
+  te: /[ఀ-౿]/,
+  kn: /[ಀ-೿]/,
+  ml: /[ഀ-ൿ]/,
+  ur: /[؀-ۿ]/,
+}
+/** True if the text uses the language's own script (or the language isn't one we know the script of). */
+export const inScriptOf = (text: string, lang: string) => !SCRIPTS[lang] || SCRIPTS[lang].test(text)

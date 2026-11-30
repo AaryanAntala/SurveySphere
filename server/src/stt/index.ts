@@ -1,4 +1,5 @@
 import { geminiClient, geminiModel, logProvider, okJson, withTimeout } from '../http.js'
+import { ffmpeg } from '../ffmpeg.js'
 import { has } from '../providers.js'
 
 // Speech-to-text chain: ElevenLabs Scribe → team GPU Whisper (LOCAL_STT_URL) → Sarvam Saaras
@@ -93,8 +94,12 @@ export const providers: Stt[] = [
     name: 'sarvam',
     ready: () => has('SARVAM_API_KEY'),
     async run(audio, mime, lang, signal) {
+      // Browser recordings (webm/ogg) carry no duration, and Sarvam rejects those as "longer than 30 s".
+      // Re-encode them to MP3 (known length); without ffmpeg the original goes as before.
+      const mp3 = /webm|ogg/.test(mime) ? await ffmpeg(['-i', 'pipe:0', '-ac', '1', '-ar', '16000', '-b:a', '48k', '-f', 'mp3', 'pipe:1'], audio).catch(() => null) : null
       const fd = new FormData()
-      fd.append('file', blob(audio, mime), `turn.${ext(mime)}`)
+      if (mp3?.length) fd.append('file', blob(mp3, 'audio/mpeg'), 'turn.mp3')
+      else fd.append('file', blob(audio, mime), `turn.${ext(mime)}`)
       fd.append('model', process.env.SARVAM_STT_MODEL?.trim() || 'saaras:v4')
       // Auto-detect ("unknown"): the interviewer and respondent may speak different languages.
       // codemix: each language in its own script, so the interviewer's English stays English next to the

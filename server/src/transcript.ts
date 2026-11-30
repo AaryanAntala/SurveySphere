@@ -1,6 +1,6 @@
-import { spawn } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { askJson } from './extract/index.js'
+import { ffmpeg } from './ffmpeg.js'
 import { languageName } from './languages.js'
 import { logProvider } from './http.js'
 import { chainFor, toLang2, transcribe } from './stt/index.js'
@@ -33,16 +33,7 @@ export type Recording = {
 type Word = { text: string; start: number; end: number; type?: string; speaker_id?: string | null }
 type RawTurn = { speakerId: string; text: string; start: number; end: number; language?: string }
 
-const run = (args: string[], input?: Buffer) =>
-  new Promise<Buffer>((resolve, reject) => {
-    const p = spawn('ffmpeg', ['-loglevel', 'error', ...args])
-    const out: Buffer[] = []
-    p.stdout.on('data', (d) => out.push(d))
-    p.on('error', reject) // ffmpeg not installed
-    p.on('close', (code) => (code === 0 ? resolve(Buffer.concat(out)) : reject(new Error(`ffmpeg ${code}`))))
-    if (input) p.stdin.end(input)
-    else p.stdin.end()
-  })
+const run = ffmpeg
 
 /** MediaRecorder files have no index, so browsers can't seek in them: rewrite with cues (same audio). */
 export async function makeSeekable(file: string) {

@@ -4,6 +4,8 @@ import { detectCommand } from './commands.js'
 import { evaluate, visibleQuestionIds } from './rules/engine.js'
 import type { Store } from './store/db.js'
 import { normalizeForm } from './forms.js'
+import { translateText } from './extract/forms-ai.js'
+import { inScriptOf } from './languages.js'
 import { buildLog } from './log.js'
 import { chainFor, transcribe as defaultTranscribe, type SttResult } from './stt/index.js'
 import { asText, transcribeRecording, type Recording, type TranscriptTurn } from './transcript.js'
@@ -109,6 +111,24 @@ export function coerce(q: Question, raw: unknown, code?: string): { value: Answe
     }
   }
   return null
+}
+
+// Every free-text answer reads in the form's language and script. When the model didn't give that version
+// and the words are in another script (a Tamil name in an English form), translate/transliterate it once.
+// The respondent's own words stay in `value` and `evidence`.
+type Verified = ReturnType<typeof verifyUpdates>
+export async function inFormScript(survey: Survey, updates: Verified, translate = translateText): Promise<Verified> {
+  const lang = survey.language ?? 'en'
+  return Promise.all(
+    updates.map(async (u) => {
+      const q = survey.questions.find((x) => x.id === u.questionId)
+      if (!q || !['text', 'long_text', 'audio'].includes(q.type) || typeof u.value !== 'string') return u
+      if (u.translation && inScriptOf(u.translation, lang)) return u
+      if (inScriptOf(u.value, lang)) return u
+      const t = await translate(u.value, lang).catch(() => null)
+      return t && inScriptOf(t, lang) ? { ...u, translation: t.slice(0, 5000) } : u
+    }),
+  )
 }
 
 // The server, not the model, decides if an update is trustworthy: the evidence must be in the transcript.
@@ -348,7 +368,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         if (turns?.length && session.status !== 'confirmed' && survey.questions.some((q) => !session.answers[q.id])) {
           const text = asText(turns)
           const r = await extract({ survey, answers: session.answers, transcript: text, language: session.language, formLanguage: survey.language }).catch(() => null)
-          const fresh = verifyUpdates(survey, text, r?.updates ?? []).filter((u) => !session.answers[u.questionId])
+          const fresh = (await inFormScript(survey, verifyUpdates(survey, text, r?.updates ?? []))).filter((u) => !session.answers[u.questionId])
           if (fresh.length) {
             history.push(structuredClone(session.answers))
             for (const u of fresh) session.answers[u.questionId] = { ...u, turn: session.turns, source: 'voice', fromTranscript: true }
@@ -414,7 +434,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         : readOut
           ? { updates: [], command: null, unrelated: false, provider: 'question' }
           : await extract(extractInput).catch(() => null)
-      const verified = verifyUpdates(survey, transcript, result?.updates ?? [])
+      const verified = await inFormScript(survey, verifyUpdates(survey, transcript, result?.updates ?? []))
       const command = result?.command ?? null
       const spoken = (input.transcript?.trim() && input.language) || stt?.language || session.language
 
@@ -434,7 +454,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       // No respondent name typed at the start: take it from the answer to the form's name question.
       if (!session.respondent?.trim()) {
         const named = applied.find((u) => typeof u.value === 'string' && isNameQuestion(survey.questions.find((q) => q.id === u.questionId)))
-        if (named) session.respondent = String(named.value).slice(0, 80)
+        if (named) session.respondent = String(named.translation ?? named.value).slice(0, 80)
       }
 
       const entries = buildLog({
@@ -496,5 +516,5 @@ function isNameQuestion(q: { id: string; type: string; label?: Record<string, st
 export function respondentName(s: Session, questions: { id: string; type: string; label?: Record<string, string> }[]): string | undefined {
   if (s.respondent?.trim()) return s.respondent
   const q = questions.find((q) => isNameQuestion(q) && typeof s.answers[q.id]?.value === 'string')
-  return q ? String(s.answers[q.id].value).slice(0, 80) : undefined
+  return q ? String(s.answers[q.id].translation ?? s.answers[q.id].value).slice(0, 80) : undefined
 }
