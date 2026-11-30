@@ -80,20 +80,33 @@
     \draw[white, line width=#2*0.1, line cap=round] ($(#1)+(\dx*#2,-\h*#2)$) -- ($(#1)+(\dx*#2,\h*#2)$);
 }
 
+\newlength{\wordmark}
+
 \begin{document}
+\settowidth{\wordmark}{\fs{28}{28}\extrabold SurveySphere}
 
 % =====================================================================================
 % 1. Title: the earlier deck's opening layout (white page, theme line, statement heading,
 %    description, language pill, team in the footer), with the SurveySphere mark and name.
 \begin{slide}
-  \node[t, text=soft] at (64,432) {\seclabel{India Runs on Voice \,·\, Scaler × Wispr Flow \,·\, Public infrastructure and civic services}};
-  \brandmark{82,388}{18}
-  \node[anchor=base west, inner sep=0] at (110,377) {\fs{28}{28}\extrabold SurveySphere};
-  \node[t, text width=800pt] at (64,348) {\fs{44}{50}\bfseries Talk with the respondent.\\ The form fills itself.};
-  \node[t, text width=640pt, text=muted] at (64,240) {\fs{17}{26}A voice-first survey app for India. The interviewer simply talks, in any Indian language, and the questionnaire fills itself live. Every answer keeps the respondent's own words and an audio clip as proof.};
-  \node[t, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (64,146) {\fs{12}{15}\semibold One tap to listen \,·\, {\deva हिंदी} \,·\, English \,·\, Hinglish \,·\, {\kann ಕನ್ನಡ} \,·\, {\tamil தமிழ்}};
-  \node[anchor=base west, inner sep=0, text=soft] at (64,24) {\fs{8.5}{10}SurveySphere};
-  \node[anchor=base east, inner sep=0, text=soft] at (896,24) {\fs{8.5}{10}Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj \,·\, IIIT-Bangalore};
+  % Centred opening slide in the deck's white theme: mark and name as one group, two-tone headline,
+  % description, language pill, a soft voice waveform, then the team.
+  \pgfmathsetmacro{\gx}{480 - (36 + 12 + \wordmark/1pt)/2}
+  \brandmark{\gx+18,436}{18}
+  \node[anchor=base west, inner sep=0] at (\gx+48,425) {\fs{28}{28}\extrabold SurveySphere};
+  \node[tc] at (480,398) {\fs{46}{52}\bfseries Talk with the respondent.};
+  \node[tc, text=soft] at (480,346) {\fs{46}{52}\bfseries The form fills itself.};
+  \node[tc, text width=640pt, text=muted] at (480,280) {\fs{16}{24}A voice-first survey app for India. Interview in any Indian language;\\ every answer fills the form, with the respondent's own words and audio as proof.};
+  \node[tc, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (480,212) {\fs{12}{15}\semibold One tap to listen \,·\, {\deva हिंदी} \,·\, English \,·\, Hinglish \,·\, {\kann ಕನ್ನಡ} \,·\, {\tamil தமிழ்}};
+  \foreach \i in {0,...,104} {
+    \pgfmathsetmacro{\x}{64 + \i*8}
+    \pgfmathsetmacro{\env}{sin(\i/104*180)}
+    \pgfmathsetmacro{\w}{abs(sin(mod(\i*47,360))*cos(mod(\i*23,360)))}
+    \pgfmathsetmacro{\h}{2 + 14*\env*(0.3 + 0.7*\w)}
+    \draw[line, line width=3pt, line cap=round] (\x,136-\h) -- (\x,136+\h);
+  }
+  \node[tc] at (480,90) {\fs{15}{18}\semibold Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj};
+  \node[tc, text=muted] at (480,66) {\fs{12.5}{15}IIIT-Bangalore \,·\, Scaler × Wispr Flow, India Runs on Voice \,·\, Public infrastructure and civic services};
 \end{slide}
 
 % =====================================================================================
