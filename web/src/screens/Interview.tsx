@@ -6,6 +6,7 @@ import { ListenBar } from '../components/ListenBar'
 import { api, applyLocal, PipelineUnavailable } from '../lib/api'
 import { conflicts, displayValue, missingRequired, statusOf, visibleQuestions } from '../lib/form'
 import { langName } from '../lib/languages'
+import { AnswerRecorder } from '../lib/answer'
 import { Listener } from '../lib/listener'
 import { RealtimeListener } from '../lib/realtime'
 import { preferredVoice, speak, stopSpeaking } from '../lib/speak'
@@ -106,7 +107,7 @@ export function Interview({
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [recorded, setRecorded] = useState(0)
   const [filling, setFilling] = useState<{ done: number; total: number } | null>(null)
-  const [asking, setAsking] = useState<{ id: string; phase: 'speaking' | 'listening' | 'moving'; got?: string } | null>(null)
+  const [asking, setAsking] = useState<{ id: string; phase: 'speaking' | 'listening' | 'moving' | 'filling'; got?: string } | null>(null)
   const askingRef = useRef<string | null>(null)
   const listeningFor = useRef<string | null>(null) // the asked question, once the app has finished saying it
   const skipped = useRef(new Set<string>())
@@ -300,8 +301,15 @@ export function Interview({
   }
   const introduced = useRef(false)
 
-  const askQuestion = async (q: Question | undefined) => {
+  // When the server can transcribe, each question gets its own recording (see lib/answer.ts):
+  // ask → record until a 2 s pause after the answer → fill that question from the clip → next.
+  const answerRec = useRef<AnswerRecorder | null>(null)
+  const sttReady = useRef(false)
+  const askToken = useRef(0)
+  const askQuestion = async (q: Question | undefined): Promise<void> => {
     clearTimeout(retry.current)
+    const token = ++askToken.current
+    answerRec.current?.cancel()
     if (!q) {
       askingRef.current = null
       setAsking(null)
@@ -327,11 +335,78 @@ export function Interview({
     if (askingRef.current !== q.id) return // skipped, switched off or finished meanwhile
     await sleep(400) // let the room go quiet: the end of our own voice isn't an answer
     if (askingRef.current !== q.id) return
+    if (sttReady.current) return answerByRecording(q, token)
     setAsking({ id: q.id, phase: 'listening' })
     listeningFor.current = q.id
     heard.current = { start: Date.now(), lastVoice: 0, spoke: false, filled: false, filledAt: 0, pending: 0 }
     listener.current?.resume()
     watchAnswer(q.id)
+  }
+
+  const answerByRecording = async (q: Question, token: number): Promise<void> => {
+    const live = () => askToken.current === token && askingRef.current === q.id
+    if (!answerRec.current) answerRec.current = await AnswerRecorder.open(setLevel)
+    if (!answerRec.current) return toast('Couldn’t start the microphone.')
+    if (!live()) return
+    setAsking({ id: q.id, phase: 'listening' })
+    listeningFor.current = q.id
+    const ans = await answerRec.current.listen()
+    if (!ans || !live()) return // Repeat, switched off or finished
+    listeningFor.current = null
+    if (!ans.spoke) {
+      skipped.current.add(q.id) // nothing said: it's listed as missed at Finish
+      return askQuestion(nextToAsk())
+    }
+    if (later) {
+      // Fill after the interview: keep this answer's clip, fill everything at Finish.
+      queue.current.push({ audio: ans.audio, askedQuestionId: q.id })
+      setRecorded(queue.current.length)
+      setLog((l) => [...l, localEntry('respondent', `Recorded answer · ${Math.max(1, Math.round(ans.ms / 1000))} s`, { language: 'rec' })])
+      return askQuestion(nextToAsk())
+    }
+    // Fill from this clip. Meanwhile keep listening: if the clip held no answer ("umm…", then a pause),
+    // what they say next is this question's answer too. One extra try, then move on either way.
+    let clip: typeof ans | null = ans
+    for (let attempt = 0; clip?.spoke && live(); attempt++) {
+      const more = attempt === 0 ? answerRec.current.listen(6000) : null
+      setAsking((a) => (a && a.id === q.id ? { ...a, phase: 'filling' } : a))
+      const caught = await fillFrom(q, clip.audio)
+      if (caught && live()) {
+        answerRec.current?.cancel()
+        setAsking({ id: q.id, phase: 'filling', got: displayValue(q, caught, formLang) })
+        await sleep(1000) // a moment to see what was caught
+        break
+      }
+      if (!more || !live()) {
+        skipped.current.add(q.id)
+        break
+      }
+      setAsking((a) => (a && a.id === q.id ? { ...a, phase: 'listening' } : a))
+      clip = await more
+      if (!clip && !live()) return
+      if (!clip?.spoke) skipped.current.add(q.id)
+    }
+    if (live()) askQuestion(nextToAsk())
+  }
+
+  // One answer clip → the server fills the asked question. Returns that question's answer, if caught.
+  const fillFrom = async (q: Question, audio: Blob): Promise<Answer | undefined> => {
+    setBusy((b) => b + 1)
+    const input = { audio, askedQuestionId: q.id, speaker: 'respondent' as const }
+    try {
+      const r = await withRetry(() => api.turn(sessionRef.current, input))
+      applySession(r.session)
+      if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
+      if (r.log?.length) setLog((l) => [...l, ...r.log!])
+      return r.session.answers[q.id]
+    } catch (e) {
+      if (!(e instanceof PipelineUnavailable) && (e as { status?: number }).status !== 422) {
+        failed.current.push(input) // retried at Finish
+        setFailedCount(failed.current.length)
+      }
+    } finally {
+      setBusy((b) => b - 1)
+    }
   }
 
   // Moving on. A captured answer moves on by itself 1.5 s later (they may still be finishing the sentence).
@@ -351,6 +426,7 @@ export function Interview({
   // understood, then move on. If it still isn't captured, the question goes to the missed list.
   const goNext = async (id: string) => {
     if (askingRef.current !== id || asking?.phase === 'moving') return
+    if (sttReady.current) return answerRec.current?.finish() // send what was said so far, then move on
     clearTimeout(retry.current)
     setAsking((a) => a && { ...a, phase: 'moving' })
     const h = heard.current
@@ -367,6 +443,7 @@ export function Interview({
   }
   const stopAsking = () => {
     clearTimeout(retry.current)
+    answerRec.current?.cancel()
     askingRef.current = null
     listeningFor.current = null
     setAsking(null)
@@ -374,6 +451,7 @@ export function Interview({
     listener.current?.resume()
   }
   const finishRef = useRef<(byHand?: boolean) => Promise<void>>(async () => {})
+  useEffect(() => () => answerRec.current?.close(), [])
 
   // ---- Demo: plays survey/demo_script.json through the real server pipeline (no mic, no keys) ----
   // The conversation plays first, with a live transcript, and nothing fills. The interviewer's spoken
@@ -454,6 +532,7 @@ export function Interview({
     const onError = (k: string) => toast(k === 'denied' ? 'Microphone blocked. Allow it in the browser’s site settings, then press resume.' : 'Couldn’t start the microphone.')
     // On a reload the app may not know the providers yet: ask the server rather than guess.
     const h = health ?? (await api.health().catch(() => null))
+    sttReady.current = !!h?.providers.stt.some((p) => p.ready)
     if (h?.providers.stt.some((p) => p.name === 'elevenlabs' && p.ready)) {
       // No live transcript on screen (it distracted); the full one is made from the recording afterwards.
       const rt = new RealtimeListener({ onPartial: () => {}, onCommit: (c) => onSegment({ draft: c.text, language: c.language, audio: c.audio, ms: c.ms }), onLevel: setLevel, onError })
@@ -522,8 +601,10 @@ export function Interview({
 
   const togglePause = useCallback(() => {
     setPaused((p) => {
-      if (p) listener.current?.resume()
-      else listener.current?.pause()
+      answerRec.current?.pause(!p)
+      if (p) {
+        if (!(sttReady.current && guidedRef.current)) listener.current?.resume() // the app's own recorder has the mic
+      } else listener.current?.pause()
       return !p
     })
   }, [])
@@ -578,6 +659,8 @@ export function Interview({
     if (byHand) demoStopped.current = true
     askingRef.current = null
     listeningFor.current = null
+    answerRec.current?.close()
+    answerRec.current = null
     setAsking(null)
     setToasts([])
     stopSpeaking()
@@ -922,7 +1005,17 @@ export function Interview({
                 <div className="asking-top">
                   <span className="asking-state">
                     <span className="asking-dot" aria-hidden />
-                    {asking.phase === 'speaking' ? 'Asking' : asking.phase === 'moving' ? 'Moving on…' : asking.got ? 'Got it' : 'Listening for the answer'}
+                    {asking.got
+                      ? 'Got it'
+                      : asking.phase === 'speaking'
+                        ? 'Asking'
+                        : asking.phase === 'moving'
+                          ? 'Moving on…'
+                          : asking.phase === 'filling'
+                            ? 'Filling in the answer…'
+                            : sttReady.current
+                              ? 'Listening · moves on 2 s after they stop'
+                              : 'Listening for the answer'}
                   </span>
                   <span className="muted num">
                     {form.questions.indexOf(q) + 1} / {form.questions.length}
