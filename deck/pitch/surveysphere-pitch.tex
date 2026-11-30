@@ -282,23 +282,25 @@
   \foreach \y/\l in {356/{Answers to text}, 322/{Who said what}, 288/{Filling the form}, 254/{Speaking questions}}
     \node[anchor=west, inner sep=0, text width=160pt] at (64,\y) {\fs{14}{17}\semibold \l};
   \node[main, anchor=west] (a0) at (232,356) {Sarvam AI Saaras};
-  \node[alt, right=20pt of a0] (a1) {Groq Whisper}; \draw[go] (a0) -- (a1);
-  \node[alt, right=20pt of a1] (a2) {Gemini}; \draw[go] (a1) -- (a2);
-  \node[alt, right=20pt of a2] (a3) {Browser speech}; \draw[go] (a2) -- (a3);
+  \node[alt, right=20pt of a0] (a1) {ElevenLabs Scribe}; \draw[go] (a0) -- (a1);
+  \node[alt, right=20pt of a1] (a2) {Groq Whisper}; \draw[go] (a1) -- (a2);
+  \node[alt, right=20pt of a2] (a3) {Gemini}; \draw[go] (a2) -- (a3);
+  \node[alt, right=20pt of a3] (a4) {Browser speech}; \draw[go] (a3) -- (a4);
   \node[main, anchor=west] (b0) at (232,322) {ElevenLabs Scribe v3};
-  \node[alt, right=20pt of b0] (b1) {Groq (free open models)}; \draw[go] (b0) -- (b1);
+  \node[anchor=west, inner sep=0, text=muted, right=14pt of b0] {\fs{12.5}{15}splits the recording into interviewer and respondent};
   \node[main, anchor=west] (c0) at (232,288) {Claude Haiku 5.5};
   \node[alt, right=20pt of c0] (c1) {Groq}; \draw[go] (c0) -- (c1);
   \node[alt, right=20pt of c1] (c2) {Gemini}; \draw[go] (c1) -- (c2);
   \node[alt, right=20pt of c2] (c3) {Built-in rules, no AI}; \draw[go] (c2) -- (c3);
   \node[main, anchor=west] (d0) at (232,254) {Sarvam AI Bulbul};
-  \node[anchor=west, inner sep=0, text=muted, right=14pt of d0] {\fs{12.5}{15}natural, native voices for each Indian language};
+  \node[alt, right=20pt of d0] (d1) {ElevenLabs v3}; \draw[go] (d0) -- (d1);
+  \node[alt, right=20pt of d1] (d2) {Browser voice}; \draw[go] (d1) -- (d2);
   \draw[line] (64,226) -- (896,226);
   \node[t] at (64,214) {\fs{17}{21}\bfseries If a service gets costly or stops working};
-  \ncard{64}{186}{193}{142}{1}{It switches by itself}{Every step has backups. If one service is slow or down, the next one takes over.}
+  \ncard{64}{186}{193}{142}{1}{It switches by itself}{Speech, form filling and voices all have backups. If one is slow or down, the next takes over.}
   \ncard{277}{186}{193}{142}{2}{Our own GPU}{Open models (Whisper, Qwen) can run on our own GPU, with no cost per use.}
   \ncard{490}{186}{193}{142}{3}{Very little paid AI}{One AI call per interview; only answers are transcribed; spoken questions are reused.}
-  \ncard{703}{186}{193}{142}{4}{Works with no paid AI}{Built-in rules and the phone's own speech still fill 94\% of fields in our tests.}
+  \ncard{703}{186}{193}{142}{4}{Works with no paid AI}{With no AI key at all, built-in rules still filled 94\% of fields in our tests.}
 \end{slide}
 
 % =====================================================================================
@@ -356,7 +358,7 @@
       1/{Problem}/{Surveys across India are filled in by hand: slow, tiring, and with no record of what was said.},
       2/{Users}/{Students, PhD scholars, schools, NGOs, health workers and government surveyors: over 50 lakh people.},
       3/{Depends on}/{Sarvam AI for Indian speech and voices, ElevenLabs Scribe for who said what, Claude Haiku 5.5 to fill the form.},
-      4/{Low cost}/{One AI call per interview, cached voices, and open models self-hosted on our own GPU.},
+      4/{Low cost}/{One AI call per interview, cached voices, and open models that can run on our own GPU.},
       5/{Proof}/{0.3 s per answer to text, the whole form in 2 s, 98\% of fields right even in heavy noise.},
       6/{Launch}/{IIIT-Bangalore students, then researchers and their field teams, schools and colleges, then NGOs and government.},
       7/{Live demo}/{\href{https://16-4-158-202.sslip.io}{16-4-158-202.sslip.io}: log in as Aaryan, password demo123, or watch the demo interview at /demo.}} {
