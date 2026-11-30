@@ -61,6 +61,11 @@ export class Listener {
     this.timer = window.setInterval(() => this.tick(), TICK_MS)
   }
 
+  /** The open mic stream, to share with the per-answer recorder. */
+  get mic(): MediaStream | null {
+    return this.stream ?? null
+  }
+
   pause() {
     this.paused = true
     if (this.mode === 'audio') this.cut(true)
@@ -85,7 +90,7 @@ export class Listener {
   }
 
   private tick() {
-    if (!this.analyser || this.paused) return
+    if (!this.analyser || this.paused) return // (paused: another recorder may be driving the level meter)
     const buf = new Float32Array(this.analyser.fftSize)
     this.analyser.getFloatTimeDomainData(buf)
     let sum = 0

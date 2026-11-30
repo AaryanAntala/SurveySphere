@@ -80,8 +80,8 @@ export class RealtimeListener {
       let sum = 0
       for (const x of f) sum += x * x
       const rms = Math.sqrt(sum / f.length)
-      this.ev.onLevel(this.paused ? 0 : Math.min(1, rms * 6))
-      if (this.paused || this.stopped) return
+      if (this.paused || this.stopped) return // (paused: another recorder may be driving the level meter)
+      this.ev.onLevel(Math.min(1, rms * 6))
       // Downsample to 16 kHz PCM16 (nearest sample; speech-to-text doesn't need better).
       const chunk = new Int16Array(Math.ceil((f.length - pos) / ratio))
       let n = 0
@@ -169,6 +169,11 @@ export class RealtimeListener {
   resume() {
     this.segment = []
     this.paused = false
+  }
+
+  /** The open mic stream, to share with the per-answer recorder (one capture of the mic, not two). */
+  get mic(): MediaStream | null {
+    return this.stream
   }
 
   /** The full recording of this listening stretch, once stop() has run (null if none). */
