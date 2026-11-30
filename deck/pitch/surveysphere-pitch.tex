@@ -111,7 +111,8 @@
   \node[tc, text=soft] at (480,346) {\fs{46}{52}\bfseries The form fills itself.};
   \node[tc, text width=660pt, text=muted] at (480,280) {\fs{17}{25}A voice-first survey app for India. Interview in any Indian language;\\ every answer fills the form, with the respondent's own words and audio as proof.};
   \node[tc, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (480,210) {\fs{12.5}{15}\semibold One tap to listen \,·\, {\deva हिंदी} \,·\, English \,·\, Hinglish \,·\, {\kann ಕನ್ನಡ} \,·\, {\tamil தமிழ்}};
-  \waveform{136}
+  \node[tc, text=muted] at (480,172) {\fs{12.5}{15}Live demo: \href{https://16-4-158-202.sslip.io}{\semibold\color{ink}16-4-158-202.sslip.io} \,·\, log in as Aaryan, password demo123};
+  \waveform{128}
   \node[tc] at (480,90) {\fs{15}{18}\semibold Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj};
   \node[tc, text=muted] at (480,66) {\fs{12.5}{15}IIIT-Bangalore \,·\, Scaler × Wispr Flow, India Runs on Voice \,·\, Public infrastructure and civic services};
 \end{slide}
@@ -268,61 +269,7 @@
     \leavevmode\llap{\textbullet\enspace}Any hand edit is marked, and the recording behind every answer is one tap away.};
 \end{slide}
 
-% =====================================================================================
-% 9. Proof
-\begin{slide}
-  \head{Proof}{98\% of fields filled correctly at every noise level, with zero wrong fills.}
-  \foreach \cx/\h in {453.2/{Clean}, 551.6/{Street noise (10 dB)}, 650/{Heavy noise (3 dB)}, 748.4/{Wrong fills}, 846.8/{Speech-to-text time}}
-    \node[tc, text width=92pt, text=muted] at (\cx,380) {\fs{11.5}{14}\semibold \h};
-  \node[t, text=muted] at (64,380) {\fs{11.5}{14}\semibold Speech to text → form filling};
-  \foreach \r/\m/\a/\b/\c/\d/\e in {
-      0/{ElevenLabs Scribe → built-in rules}/{98\%}/{98\%}/{98\%}/{0}/{0.7 s median},
-      1/{Groq Whisper → built-in rules}/{83\%}/{80\%}/{76\%}/{7}/{0.3 s median},
-      2/{Exact transcript → Gemini}/{100\%}/{100\%}/{100\%}/{0}/{—},
-      3/{Exact transcript → built-in rules (no API key at all)}/{94\%}/{94\%}/{94\%}/{0}/{—}} {
-    \pgfmathsetmacro{\ry}{330 - \r*36}
-    \draw[line] (64,\ry+18) -- (896,\ry+18);
-    \node[anchor=west, inner sep=0, text width=330pt] at (64,\ry) {\fs{13}{16}\m};
-    \node[inner sep=0] at (453.2,\ry) {\fs{13}{16}\a};
-    \node[inner sep=0] at (551.6,\ry) {\fs{13}{16}\b};
-    \node[inner sep=0] at (650,\ry) {\fs{13}{16}\c};
-    \node[inner sep=0] at (748.4,\ry) {\fs{13}{16}\d};
-    \node[inner sep=0] at (846.8,\ry) {\fs{13}{16}\e};
-  }
-  \draw[line] (64,204) -- (896,204);
-  \card{64}{186}{406}{120}{Tested in many languages}{Spoken answers in 11 Indian languages and Hinglish: 24/24 filled right. With the app asking the questions itself: 20/20.}
-  \card{490}{186}{406}{120}{How we test}{40 answers in Hindi, Hinglish, Kannada and Tamil at three noise levels, scored field by field. The voices are synthetic, so field numbers will be lower.}
-\end{slide}
 
-% =====================================================================================
-% 10. Why SurveySphere
-\begin{slide}
-  \head{Why SurveySphere}{In person like typed apps, voice-first like AI interviewers, with proof for every answer.}
-  \fill[card, rounded corners=10pt] (743,392) rectangle (896,64);
-  \foreach \cx/\h/\e in {
-      361.5/{Typed survey apps}/{KoboToolbox, ODK, Google Forms},
-      514.5/{AI interview bots}/{Outset, Listen Labs},
-      667.5/{Transcription apps}/{any speech-to-text},
-      819.5/{SurveySphere}/{voice-first, in person}} {
-    \node[tc, text width=140pt] at (\cx,380) {\fs{13}{16}\semibold \h};
-    \node[tc, text width=140pt, text=soft] at (\cx,362) {\fs{10.5}{13}\e};
-  }
-  \foreach \r/\q/\a/\b/\c/\d in {
-      0/{In person, at the doorstep}/{Yes}/{No, online}/{Yes}/{Yes},
-      1/{No typing during the interview}/{No}/{Yes}/{Yes}/{Yes},
-      2/{Fills a structured form}/{By hand}/{Summaries}/{No}/{Automatically},
-      3/{Any Indian language, mixed}/{Form language}/{Mostly English}/{Text only}/{11+ tested},
-      4/{Proof for each value}/{No}/{Partly}/{Audio only}/{Quote and clip},
-      5/{Flags gaps before leaving}/{By hand}/{No}/{No}/{Yes, spoken}} {
-    \pgfmathsetmacro{\ry}{314 - \r*42}
-    \draw[line] (64,\ry+21) -- (743,\ry+21);
-    \node[anchor=west, inner sep=0, text width=220pt] at (64,\ry) {\fs{13.5}{17}\semibold \q};
-    \node[inner sep=0, text=muted] at (361.5,\ry) {\fs{13}{16}\a};
-    \node[inner sep=0, text=muted] at (514.5,\ry) {\fs{13}{16}\b};
-    \node[inner sep=0, text=muted] at (667.5,\ry) {\fs{13}{16}\c};
-    \node[inner sep=0] at (819.5,\ry) {\fs{13}{16}\semibold \d};
-  }
-\end{slide}
 
 % =====================================================================================
 % 11. What it depends on: the services (top), and the plan if they get costly or stop (bottom)
@@ -376,19 +323,6 @@
   \node[anchor=west, inner sep=0, text width=800pt] at (80,63) {\fs{12.5}{16}\semibold Goals for 6 months: \mdseries 500 student users, 25 research projects, 5 schools or colleges, 3 NGO pilots, each measured on minutes per interview against typed forms.};
 \end{slide}
 
-% =====================================================================================
-% 12b. What we learned from tools that scaled
-\begin{slide}
-  \head{Learning from tools that scaled}{Three survey tools grew to thousands of organisations. Each one shaped a part of our plan.}
-  \foreach \x/\n/\g/\t in {
-      64/{SurveyCTO}/{Built closely with research groups IPA and J-PAL, it became J-PAL South Asia's tool for dozens of evaluations in India, then added a free edition and an India office.}/{Win researchers one project at a time, and let each project bring its field team.},
-      348/{KoboToolbox}/{Free for nonprofits. UN OCHA adopted it as its tool of choice for emergencies, and tens of thousands of organisations followed.}/{Stay free for small NGOs, and win one anchor organisation that others copy.},
-      632/{CommCare (Dimagi)}/{Reached Anganwadi workers through the government's ICDS-CAS programme, with the Ministry and CARE, state by state. Most of the cost per worker was phones and training.}/{Enter government with an NGO partner and pilot evidence. We need no new phones, so the cost barrier is far lower.}} {
-    \fill[card, rounded corners=10pt] (\x,384) rectangle ++(264,-262);
-    \node[t, text width=232pt] at (\x+16,368) {{\fs{17}{21}\semibold \n}\par\vspace{12pt}{\seclabel{How it grew}}\par\vspace{5pt}{\fs{12}{16.5}\g}\par\vspace{12pt}{\seclabel{What we take from it}}\par\vspace{5pt}{\fs{12}{16.5}\semibold \t}};
-  }
-  \node[t, text width=832pt] at (64,104) {\fs{15}{20}\semibold Our edge over all three: \mdseries no typing at all, any Indian language, and proof for every answer.};
-\end{slide}
 
 % =====================================================================================
 % 13. How we grow
@@ -416,7 +350,7 @@
 % =====================================================================================
 % 14. At a glance
 \begin{slide}
-  \head{At a glance}{SurveySphere in eight lines.}
+  \head{At a glance}{SurveySphere in eight lines, by Aaryan Antala, Nirbhay Sharma and Kanav Bhardwaj, IIIT-Bangalore.}
   \foreach \r/\a/\b in {
       0/{Product}/{A voice-first survey app: talk in any Indian language and the form fills itself, with quote and audio proof.},
       1/{Problem}/{Surveys across India are filled in by hand: slow, tiring, and with no record of what was said.},
@@ -425,7 +359,7 @@
       4/{Low cost}/{One AI call per interview, cached voices, and open models self-hosted on our own GPU.},
       5/{Proof}/{0.3 s per answer to text, the whole form in 2 s, 98\% of fields right even in heavy noise.},
       6/{Launch}/{IIIT-Bangalore students, then researchers and their field teams, schools and colleges, then NGOs and government.},
-      7/{Team}/{Aaryan Antala, Nirbhay Sharma, Kanav Bhardwaj, IIIT-Bangalore.}} {
+      7/{Live demo}/{\href{https://16-4-158-202.sslip.io}{16-4-158-202.sslip.io}: log in as Aaryan, password demo123, or watch the demo interview at /demo.}} {
     \pgfmathsetmacro{\ry}{380 - \r*40}
     \draw[line] (64,\ry+10) -- (896,\ry+10);
     \node[t, text width=140pt] at (64,\ry) {\fs{13.5}{17}\semibold \a};
@@ -441,8 +375,9 @@
   \node[anchor=base west, inner sep=0] at (\gx+48,409) {\fs{28}{28}\extrabold SurveySphere};
   \node[tc] at (480,380) {\fs{56}{62}\bfseries Thank you.};
   \node[tc, text width=660pt, text=muted] at (480,300) {\fs{17}{25}Talk with the respondent. The form fills itself,\\ in any Indian language, with proof for every answer.};
-  \node[tc, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (480,230) {\fs{12.5}{15}\semibold Try the demo: log in as Aaryan, password demo123};
-  \waveform{150}
+  \node[tc, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (480,236) {\fs{12.5}{15}\semibold Try it live: \href{https://16-4-158-202.sslip.io}{\color{white}16-4-158-202.sslip.io} \,·\, log in as Aaryan, password demo123};
+  \node[tc, text=muted] at (480,196) {\fs{12.5}{15}Watch a demo interview, no login needed: \href{https://16-4-158-202.sslip.io/demo}{\semibold\color{ink}16-4-158-202.sslip.io/demo}};
+  \waveform{146}
   \node[tc] at (480,100) {\fs{15}{18}\semibold Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj};
   \node[tc, text=muted] at (480,76) {\fs{12.5}{15}IIIT-Bangalore \,·\, Scaler × Wispr Flow, India Runs on Voice};
 \end{slide}
