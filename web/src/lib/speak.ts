@@ -10,7 +10,7 @@ let generation = 0 // each speak() or stopSpeaking() makes every earlier call st
  * Only the latest call is ever heard: a newer speak() or stopSpeaking() silences earlier ones, even
  * ones still downloading. Resolves when the speech has finished, failed or been stopped. Never throws.
  */
-export async function speak(text: string, lang: string): Promise<void> {
+export async function speak(text: string, lang: string, voice?: 'interviewer' | 'respondent'): Promise<void> {
   stopSpeaking()
   const mine = generation
   try {
@@ -18,7 +18,7 @@ export async function speak(text: string, lang: string): Promise<void> {
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text, language: lang }),
+        body: JSON.stringify({ text, language: lang, voice }),
       })
       if (res.status === 404) serverTts = false // no TTS key on the server: use the browser voice from now on
       if (res.ok) {
@@ -41,6 +41,7 @@ export async function speak(text: string, lang: string): Promise<void> {
   await new Promise<void>((done) => {
     const u = new SpeechSynthesisUtterance(text)
     u.lang = speechTag(lang)
+    if (voice) u.pitch = voice === 'respondent' ? 1.25 : 0.9 // two people, even with one browser voice
     u.onend = u.onerror = () => done()
     window.speechSynthesis.speak(u)
   })
