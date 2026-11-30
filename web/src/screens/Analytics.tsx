@@ -105,13 +105,6 @@ export function Analytics() {
                 <dd className="num">{minutes(t.medianMinutes)}</dd>
                 <p>median interview</p>
               </div>
-              <div>
-                <dt>Need a check</dt>
-                <dd className="num" data-warn={t.unsure > 0}>
-                  {t.unsure}
-                </dd>
-                <p>answers the app wasn’t sure about</p>
-              </div>
             </dl>
 
             <div className="an-grid">
@@ -198,7 +191,6 @@ export function Analytics() {
                         <th className="num">Interviews</th>
                         <th className="num">Confirmed</th>
                         <th className="num">Answered</th>
-                        <th className="num">Unsure / interview</th>
                         <th className="num">Typical length</th>
                         <th>Last</th>
                       </tr>
@@ -218,9 +210,6 @@ export function Analytics() {
                           <td className="num">{fmt(p.confirmedPct, '%')}</td>
                           <td className="num">
                             <Meter value={p.answeredPct} />
-                          </td>
-                          <td className="num" data-warn={p.unsurePerInterview >= 1}>
-                            {p.unsurePerInterview}
                           </td>
                           <td className="num">{minutes(p.medianMinutes)}</td>
                           <td className="muted">{ago(p.last)}</td>

@@ -6,11 +6,13 @@ import { Link } from '../lib/router'
 // About & Help, built to be narrated: the idea in one picture, why today's tools stop short, what the
 // voice features do (each shown, not described), how it compares, who it's for, and short answers.
 
+// Measured on 30 Nov 2026 (eval/voice and the app-asks runs): Sarvam speech-to-text took 0.2–0.45 s per
+// answer, the next question started ~2 s after an answer ended, and one Claude call filled a whole form in ~2 s.
 const PROOF = [
-  { n: '24/24', l: 'spoken answers filled right, 11 languages + Hinglish' },
-  { n: '20/20', l: 'right when the app asks the questions itself' },
-  { n: '~2.5 s', l: 'from the end of an answer to a filled field' },
-  { n: '100+', l: 'languages understood' },
+  { n: '0.3 s', l: 'to turn a spoken answer into text, in Indian languages' },
+  { n: '2 s', l: 'after an answer ends, the next question is already being asked' },
+  { n: '2 s', l: 'to fill the whole form from a finished interview, in one pass' },
+  { n: '24/24', l: 'spoken answers filled right, in 11 languages and Hinglish' },
 ]
 
 const TODAY: { kind: string; who: string; good: string; stops: string }[] = [
@@ -95,7 +97,7 @@ export function About() {
             </div>
             <dl className="proof">
               {PROOF.map((p) => (
-                <div key={p.n}>
+                <div key={p.l}>
                   <dt className="num">{p.n}</dt>
                   <dd>{p.l}</dd>
                 </div>
