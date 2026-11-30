@@ -8,7 +8,7 @@ import { conflicts, displayValue, missingRequired, statusOf, visibleQuestions } 
 import { langName } from '../lib/languages'
 import { Listener } from '../lib/listener'
 import { RealtimeListener } from '../lib/realtime'
-import { speak, stopSpeaking } from '../lib/speak'
+import { preferredVoice, speak, stopSpeaking } from '../lib/speak'
 import { tr, type Answer, type Form, type Health, type LogEntry, type Question, type Session, type TurnResult } from '../lib/types'
 
 type Toast = { id: number; text: string }
@@ -157,12 +157,12 @@ export function Interview({
       for (const en of [introText(sessionRef.current.interviewer?.trim()), THANKS]) {
         if (off || respLang === 'en') break
         const t = await api.translateText(en, respLang).catch(() => null)
-        if (t) await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t.text, language: respLang }) }).catch(() => {})
+        if (t) await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t.text, language: respLang, voice: preferredVoice() }) }).catch(() => {})
       }
       for (const q of form.questions) {
         if (off) return
         const { text, lang } = spoken(q)
-        await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, language: lang }) }).catch(() => {})
+        await fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, language: lang, voice: preferredVoice() }) }).catch(() => {})
       }
     })
     return () => void (off = true)

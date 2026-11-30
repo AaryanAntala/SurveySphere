@@ -51,7 +51,7 @@ test('signup sets an httpOnly cookie, me works, and the account gets the sample 
   assert.equal(sample.questions.length, 15)
   assert.notEqual(sample.id, 'health_household_v1', 'a copy, not the shared demo survey')
   assert.ok(forms.every((f) => f.ownerId === user.id))
-  for (const f of forms.filter((f) => f.seed)) assert.ok(f.questions.length >= 5 && f.questions.length <= 6, f.seed)
+  assert.deepEqual(forms.filter((f) => f.seed).map((f) => f.questions.length).sort(), [11, 6, 6, 6].sort())
 })
 
 test('signup validation and duplicate usernames', async () => {
@@ -104,6 +104,9 @@ test('accounts made before the default forms get them once, at startup', () => {
   assert.equal(s.listForms(u.id).length, 4)
   createApp({ store: s })
   assert.equal(s.listForms(u.id).length, 4, 'not added twice')
+  for (const f of s.listForms(u.id)) s.deleteForm(f.id)
+  createApp({ store: s })
+  assert.equal(s.listForms(u.id).length, 0, 'deleting all four keeps them deleted after a restart')
   s.close()
   rmSync(d, { recursive: true, force: true })
 })

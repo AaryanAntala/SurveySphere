@@ -11,12 +11,16 @@ type Audio = { audio: Buffer; mime: string }
 // ponytail: in-memory, 300 entries; a disk cache if interviews repeat across restarts.
 const cache = new Map<string, Audio>()
 
-// Two Sarvam voices so a played-back conversation (the demo) sounds like two people.
+// Two Sarvam voices so a played-back conversation (the demo) sounds like two people; any other
+// bulbul:v3 speaker can be asked for by name (the interviewer voice picked in Settings).
 const VOICES: Record<string, string> = { interviewer: 'ritu', respondent: 'pooja' }
+const SPEAKERS = new Set(
+  'aditya ritu ashutosh priya neha rahul pooja rohan simran kavya amit dev ishita shreya ratan varun manan sumit roopa kabir aayan shubh advait anand tanya tarun sunny mani gokul vijay shruti suhani mohit kavitha rehan soham rupali'.split(' '),
+)
 
 export async function speak(text: string, language: string, voice?: string): Promise<Audio | null> {
   const lang = language.split('-')[0].toLowerCase()
-  const speaker = voice ? VOICES[voice] : undefined
+  const speaker = voice ? (VOICES[voice] ?? (SPEAKERS.has(voice) ? voice : undefined)) : undefined
   const key = `${lang}\u0000${speaker ?? ''}\u0000${text}`
   const hit = cache.get(key)
   if (hit) return hit

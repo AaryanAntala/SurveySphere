@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { signOut, useAuth } from '../lib/auth'
 import { back, Link, navigate, usePath } from '../lib/router'
 import { Icon } from './Icon'
 import { Menu } from './Menu'
+import { SettingsSheet } from './Sheets'
 
 export function Logo({ size = 26 }: { size?: number }) {
   return (
@@ -28,11 +30,14 @@ const SECTIONS = [
 function Account() {
   const auth = useAuth()
   const user = auth.status === 'in' && auth.user.id !== 'guest' ? auth.user : null
+  const [settings, setSettings] = useState(false) // opens over the page you're on
   return (
     <>
-      <Link to="/settings" className="icon-btn" aria-label="Settings">
+      <button className="icon-btn" onClick={() => setSettings(true)} aria-label="Settings" aria-haspopup="dialog">
         <Icon name="gear" />
-      </Link>
+      </button>
+      {/* Rendered on <body>: the frosted app bar would otherwise trap a fixed-position sheet inside it. */}
+      {settings && createPortal(<SettingsSheet onClose={() => setSettings(false)} />, document.body)}
       {user && (
         <Menu
           label="Account"

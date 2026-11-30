@@ -2939,3 +2939,16 @@ textarea.ed-title {
     max-width: none;
   }
 }
+.set-row > .set-pair {
+  flex-direction: row;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.set-pair select {
+  max-width: none;
+}
+.settings > .set-status {
+  margin-top: 4px;
+}

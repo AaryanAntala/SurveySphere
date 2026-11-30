@@ -3,8 +3,8 @@ import { normalizeForm } from './forms.js'
 import type { Form, Question } from './types.js'
 
 // Ready-made forms every account starts with (next to the sample health survey), so a new user can
-// try an interview in their own field straight away. `seed` marks them: an account that already has
-// any of them isn't given them again, so a deleted one stays deleted.
+// try an interview in their own field straight away. `seed` marks them. Each account gets them once
+// (users.defaults_added), so deleted ones stay deleted, even all four.
 
 type Q = Partial<Question> & { id: string; type: Question['type'] }
 const q = (id: string, type: Question['type'], en: string, hi: string, extra: Partial<Q> = {}): Q => ({
@@ -14,6 +14,9 @@ const q = (id: string, type: Question['type'], en: string, hi: string, extra: Pa
   label: { en, hi },
   ...extra,
 })
+// English-only questions (forms built in the app have one language).
+const en = (id: string, type: Question['type'], label: string, extra: Partial<Q> = {}): Q => ({ id, type, required: true, label: { en: label }, ...extra })
+const enOpts = (...c: [code: string, label: string][]) => c.map(([code, label]) => ({ code, label: { en: label }, aliases: [] as string[] }))
 const opts = (...c: [code: string, en: string, hi: string, aliases?: string[]][]) =>
   c.map(([code, en, hi, aliases = []]) => ({ code, label: { en, hi }, aliases }))
 
@@ -59,32 +62,45 @@ const DEFAULTS: { seed: string; title: { en: string; hi: string }; questions: Q[
     ],
   },
   {
+    // mikal's form, as built in the app.
     seed: 'hostel_grievance',
-    title: { en: 'Hostel and academic building grievance', hi: 'छात्रावास और शैक्षणिक भवन शिकायत' },
+    title: { en: 'Hostel and Academic Building Grievance Form', hi: 'छात्रावास और शैक्षणिक भवन शिकायत फ़ॉर्म' },
     questions: [
-      q('complainant_name', 'text', 'Full name of the complainant', 'शिकायतकर्ता का पूरा नाम'),
-      q('student_or_staff_id', 'text', 'Student or staff ID number', 'छात्र या स्टाफ़ आईडी नंबर'),
-      q('location', 'choice', 'Where is the problem?', 'समस्या कहाँ है?', {
-        choices: opts(
-          ['hostel', 'Hostel', 'छात्रावास', ['hostel', 'room']],
-          ['academic_building', 'Academic building', 'शैक्षणिक भवन', ['class', 'classroom', 'lab', 'department']],
-          ['mess', 'Mess or dining hall', 'मेस', ['mess', 'canteen', 'khana']],
-          ['library', 'Library', 'पुस्तकालय', ['library']],
-          ['other', 'Other campus area', 'कैंपस में और कहीं', ['other', 'campus']],
+      en('full_name_of_the_complainant', 'text', 'Full name of the complainant'),
+      en('student_or_staff_id_number', 'text', 'Student or staff ID number'),
+      en('contact_phone_number', 'text', 'Contact phone number'),
+      en('which_location_does_the_grievanc', 'choice', 'Which location does the grievance relate to?', {
+        choices: enOpts(['hostel', 'Hostel'], ['academic_building', 'Academic building'], ['mess_or_dining_hall', 'Mess or dining hall'], ['library', 'Library'], ['other_campus_area', 'Other campus area']),
+      }),
+      en('specific_hostel_block_building_n', 'text', 'Specific hostel block, building name, or room number'),
+      en('which_department_should_handle_t', 'choice', 'Which department should handle this grievance?', {
+        choices: enOpts(
+          ['hostel_warden_office', 'Hostel warden office'],
+          ['estate_or_maintenance_department', 'Estate or maintenance department'],
+          ['academic_administration', 'Academic administration'],
+          ['mess_committee', 'Mess committee'],
+          ['security_office', 'Security office'],
+          ['medical_or_health_centre', 'Medical or health centre'],
+          ['other', 'Other'],
         ),
       }),
-      q('category', 'multi_choice', 'What kind of problem is it?', 'समस्या किस तरह की है?', {
-        choices: opts(
-          ['electrical', 'Electrical', 'बिजली', ['light', 'fan', 'bijli', 'switch']],
-          ['water', 'Plumbing or water', 'पानी या प्लंबिंग', ['pani', 'tap', 'leak', 'nal']],
-          ['cleanliness', 'Cleanliness', 'सफ़ाई', ['safai', 'dirty', 'ganda', 'washroom']],
-          ['wifi', 'Internet or Wi-Fi', 'इंटरनेट या वाई-फ़ाई', ['wifi', 'internet', 'network']],
-          ['food', 'Food quality', 'खाने की गुणवत्ता', ['food', 'khana']],
-          ['safety', 'Safety or security', 'सुरक्षा', ['security', 'safety', 'suraksha']],
+      en('category_of_the_problem', 'multi_choice', 'Category of the problem', {
+        choices: enOpts(
+          ['electrical', 'Electrical'],
+          ['plumbing_or_water', 'Plumbing or water'],
+          ['cleanliness_and_sanitation', 'Cleanliness and sanitation'],
+          ['furniture_or_fixtures', 'Furniture or fixtures'],
+          ['internet_or_wi_fi', 'Internet or Wi-Fi'],
+          ['food_quality', 'Food quality'],
+          ['safety_or_security', 'Safety or security'],
+          ['harassment_or_misconduct', 'Harassment or misconduct'],
+          ['other', 'Other'],
         ),
       }),
-      q('details', 'long_text', 'Describe the problem', 'समस्या बताइए'),
-      q('reported_before', 'yes_no', 'Has it been reported before?', 'क्या पहले भी शिकायत की गई है?'),
+      en('describe_the_problem_in_detail', 'long_text', 'Describe the problem in detail'),
+      en('date_the_problem_first_occurred', 'date', 'Date the problem first occurred'),
+      en('has_this_problem_been_reported_b', 'yes_no', 'Has this problem been reported before?'),
+      en('do_you_have_a_voice_note_describ', 'audio', 'Do you have a voice note describing the problem?', { required: false }),
     ],
   },
   {
@@ -126,10 +142,14 @@ const DEFAULTS: { seed: string; title: { en: string; hi: string }; questions: Q[
   },
 ]
 
-/** Gives an account the default forms, unless it already has any of them. */
-export function addDefaultForms(store: { listForms(ownerId: string): Form[]; createForm(f: Form): void }, ownerId: string) {
-  if (store.listForms(ownerId).some((f) => f.seed)) return
+/** Gives an account the default forms, once. */
+export function addDefaultForms(
+  store: { hasDefaults(id: string): boolean; markDefaultsAdded(id: string): void; createForm(f: Form): void },
+  ownerId: string,
+) {
+  if (store.hasDefaults(ownerId)) return
   const now = new Date().toISOString()
   for (const d of DEFAULTS)
     store.createForm(normalizeForm({ ...structuredClone(d), id: randomUUID(), language: 'en', version: 1, consistency: [], ownerId, createdAt: now, updatedAt: now }))
+  store.markDefaultsAdded(ownerId)
 }

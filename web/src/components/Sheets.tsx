@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { LANGUAGES } from '../lib/languages'
-import type { Health } from '../lib/types'
+import { speak } from '../lib/speak'
 import { Icon } from './Icon'
 
 export function Sheet({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
@@ -75,27 +75,64 @@ function Seg<T extends string>({ value, onChange, options }: { value: T; onChang
   )
 }
 
-export function SettingsSheet({ health, onClose }: { health: Health | null; onClose: () => void }) {
+// Sarvam voices the app can ask questions in (Indian languages; others use the default voice).
+const VOICE_CHOICES: [string, string][] = [
+  ['', 'Default'],
+  ['ritu', 'Ritu'],
+  ['priya', 'Priya'],
+  ['kavya', 'Kavya'],
+  ['aditya', 'Aditya'],
+  ['rahul', 'Rahul'],
+  ['rohan', 'Rohan'],
+]
+const VOICE_SAMPLE: Record<string, string> = {
+  hi: 'नमस्ते, यह सर्वे बस कुछ ही मिनट का है।',
+  en: 'Hello, this survey takes only a few minutes.',
+}
+
+export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [lang, setLang] = usePref<string>('sb.lang', 'hi')
   const [ask, setAsk] = usePref<'me' | 'app'>('sb.ask', 'me')
   const [fill, setFill] = usePref<'live' | 'after'>('sb.fill', 'live')
   const [formLang, setFormLang] = usePref<string>('sb.formLang', 'en')
-  // Keys are the server's business: say only whether the AI services are on.
-  const cloud = health && (['stt', 'llm', 'tts'] as const).some((k) => health.providers[k].some((p) => p.ready && p.name !== 'rules'))
+  const [voice, setVoice] = usePref<string>('sb.voice', '')
+  const [previewing, setPreviewing] = useState(false)
   const sorted = useMemo(() => [...LANGUAGES].sort((x, y) => x.name.localeCompare(y.name)), [])
+  const preview = async () => {
+    setPreviewing(true)
+    const l = VOICE_SAMPLE[lang] ? lang : 'hi'
+    await speak(VOICE_SAMPLE[l], l)
+    setPreviewing(false)
+  }
   return (
     <Sheet title="Settings" onClose={onClose}>
       <div className="settings">
+        <p className="set-status">
+          <Icon name="info" size={16} />
+          For demo purposes, this site is configured with the required API keys for speech-to-text and text-to-speech.
+        </p>
+
         <section>
-          <h3>AI services</h3>
-          <p className="set-status" data-on={!!cloud}>
-            <Icon name={cloud ? 'check' : 'info'} size={16} />
-            {!health
-              ? 'Can’t reach the server.'
-              : cloud
-                ? 'Configured for this demo: speech, understanding answers and spoken questions are ready.'
-                : 'Not configured: the app uses its built-in rules and the browser’s speech.'}
-          </p>
+          <h3>Voice</h3>
+          <div className="set-row">
+            <span>
+              <b>Interviewer voice</b>
+              <small>The voice that reads questions aloud in Indian languages</small>
+            </span>
+            <span className="set-pair">
+              <select value={voice} onChange={(e) => setVoice(e.target.value)} aria-label="Interviewer voice">
+                {VOICE_CHOICES.map(([v, name]) => (
+                  <option key={v} value={v}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="btn btn-quiet btn-sm" onClick={preview} disabled={previewing}>
+                <Icon name="speaker" size={16} />
+                {previewing ? 'Playing…' : 'Preview'}
+              </button>
+            </span>
+          </div>
         </section>
 
         <section>

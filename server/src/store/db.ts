@@ -53,6 +53,23 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
     UPDATE sessions SET form_id = json_extract(data, '$.surveyId') WHERE form_id IS NULL`)
   }
   db.exec('CREATE INDEX IF NOT EXISTS sessions_by_form ON sessions (form_id, created_at)')
+  // Whether an account has been given the default forms, so deleting them all doesn't bring them back
+  // at the next restart. Accounts that already have one count as done.
+  const userCols = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name)
+  if (!userCols.includes('defaults_added')) {
+    db.exec(`ALTER TABLE users ADD COLUMN defaults_added INTEGER NOT NULL DEFAULT 0;
+    UPDATE users SET defaults_added = 1 WHERE id IN (SELECT owner_id FROM forms WHERE json_extract(data, '$.seed') IS NOT NULL)`)
+  }
+
+  // v1 of the data: sample copies made at signup before forms carried `starter` get it now
+  // (the copy is made in the same request as the account, so within a minute of it).
+  if ((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version < 1) {
+    db.exec(`UPDATE forms SET data = json_set(data, '$.starter', json('true'))
+      WHERE json_extract(data, '$.seed') IS NULL AND json_extract(data, '$.starter') IS NULL
+        AND EXISTS (SELECT 1 FROM users u WHERE u.id = forms.owner_id
+          AND abs(julianday(json_extract(forms.data, '$.createdAt')) - julianday(u.created_at)) * 86400 < 60);
+    PRAGMA user_version = 1`)
+  }
 
   // v1 of the data: sample copies made at signup before forms carried `starter` get it now
   // (the copy is made in the same request as the account, so within a minute of it).
@@ -157,8 +174,15 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
       const r = userByName.get(username) as (UserRow & { password_hash: string }) | undefined
       return r ? { user: toUser(r), passwordHash: r.password_hash } : null
     },
-    userIds(): string[] {
-      return (db.prepare('SELECT id FROM users').all() as { id: string }[]).map((r) => r.id)
+    /** Accounts that haven't been given the default forms yet. */
+    usersWithoutDefaults(): string[] {
+      return (db.prepare('SELECT id FROM users WHERE defaults_added = 0').all() as { id: string }[]).map((r) => r.id)
+    },
+    hasDefaults(id: string): boolean {
+      return (db.prepare('SELECT defaults_added FROM users WHERE id = ?').get(id) as { defaults_added: number } | undefined)?.defaults_added === 1
+    },
+    markDefaultsAdded(id: string) {
+      db.prepare('UPDATE users SET defaults_added = 1 WHERE id = ?').run(id)
     },
     getUser(id: string): User | null {
       const r = userById.get(id) as UserRow | undefined
