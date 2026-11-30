@@ -50,7 +50,7 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
         </div>
         <h1>{signup ? 'Create your account' : 'Welcome'}</h1>
         <p>
-          A voice-first survey app. Talk with the respondent in any Indian language, and the form fills itself, with their own words and audio kept as proof.
+          SurveySphere is a voice-first survey app. Talk with the respondent in any Indian language, and the form fills itself, with their own words and audio kept as proof.
         </p>
       </div>
       <form className="auth-card" onSubmit={submit}>
