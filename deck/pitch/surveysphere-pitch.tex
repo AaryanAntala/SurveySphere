@@ -1,6 +1,6 @@
 % SurveySphere pitch deck. Build: xelatex surveysphere-pitch.tex (run twice: positions use the page).
-% Every slide is laid out on one grid: a 960 x 540 pt page, 64 pt margins, content 832 pt wide.
-% All words are real text in Figtree (embedded with Unicode maps), so they can be read and extracted.
+% Theme: white slides, a small section label, a statement heading, warm-grey cards on one grid
+% (960 x 540 pt page, 64 pt margins). Every word is real text in Figtree, so it can be read and extracted.
 \documentclass{article}
 \usepackage[paperwidth=960pt,paperheight=540pt,margin=0pt]{geometry}
 \usepackage{fontspec}
@@ -10,400 +10,389 @@
   FontFace={m}{n}{*-Medium}, FontFace={sb}{n}{*-SemiBold}, FontFace={eb}{n}{*-ExtraBold},
   Ligatures=NoCommon % plain letters, so extracted text reads "fi", not a ligature glyph
 ]
+\newfontfamily\deva{Kohinoor Devanagari}
+\newfontfamily\kann{Kannada Sangam MN}
+\newfontfamily\tamil{Tamil Sangam MN}
 \usepackage{tikz}
 \usetikzlibrary{positioning,calc}
+\usepackage{graphicx}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{
   pdftitle={SurveySphere: voice-first surveys for India},
   pdfauthor={Aaryan Antala, Nirbhay Sharma, Kanav Bhardwaj (IIIT-Bangalore)},
-  pdfsubject={Pitch deck: problem and solution, users, dependencies and costs, launch plan},
+  pdfsubject={Pitch deck: problem, users, solution, product, proof, dependencies, launch plan},
   pdfkeywords={SurveySphere, voice-first, survey, India, Sarvam AI, ElevenLabs, Claude Haiku, Groq}
 }
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
 \hyphenpenalty=10000 \exhyphenpenalty=10000 % whole words only
 
-% ---------- Palette: the app's ----------
+% ---------- Palette ----------
 \definecolor{ink}{HTML}{111111}
 \definecolor{muted}{HTML}{55554F}
 \definecolor{soft}{HTML}{8F8F87}
-\definecolor{surface}{HTML}{F5F5F0}
+\definecolor{card}{HTML}{F3F2EC}
 \definecolor{line}{HTML}{E2E1DA}
-\definecolor{onink}{HTML}{F5F5F0}
-\definecolor{inkmuted}{HTML}{A3A39B}
-\definecolor{inkline}{HTML}{2C2C2A}
 
 % ---------- Type ----------
-\newcommand{\fs}[2]{\fontsize{#1}{#2}\selectfont\spaceskip=0.27em\relax} % Figtree's spaces are narrow: open them up, most visibly at display sizes
+% Figtree's word spaces are narrow; a fixed 0.27 em reads naturally at every size.
+\newcommand{\fs}[2]{\fontsize{#1}{#2}\selectfont\spaceskip=0.27em\relax}
+\newcommand{\medium}{\fontseries{m}\selectfont}
 \newcommand{\semibold}{\fontseries{sb}\selectfont}
 \newcommand{\extrabold}{\fontseries{eb}\selectfont}
-\newcommand{\tight}{} % Figtree's own spacing reads best: word gaps stay open
+\newcommand{\seclabel}[1]{{\fs{9}{11}\semibold\addfontfeature{LetterSpace=8}\MakeUppercase{#1}}}
 
-% ---------- Slide frame ----------
+% ---------- Slides ----------
 \newcounter{slideno}
-% A slide: a full-page picture with the origin at the bottom-left corner (x right, y up, in pt).
-\newenvironment{slide}[1][white]{%
+\newenvironment{slide}{%
   \newpage\stepcounter{slideno}%
   \begin{tikzpicture}[remember picture,overlay,x=1pt,y=1pt]
   \begin{scope}[shift={(current page.south west)}]
-  \fill[#1] (0,0) rectangle (960,540);
+  \fill[white] (0,0) rectangle (960,540);
 }{%
   \end{scope}\end{tikzpicture}\null}
 \tikzset{
   t/.style={anchor=north west, inner sep=0, align=left, text=ink},
   tc/.style={anchor=north, inner sep=0, align=center, text=ink},
 }
-% Same heading on every content slide: title, one subtitle line, footer.
-\newcommand{\heading}[2]{%
-  \node[t, text width=832pt] at (64,478) {\fs{30}{34}\extrabold #1};
-  \node[t, text width=832pt, text=muted] at (64,436) {\fs{15}{20}#2};
-  \node[anchor=base west, inner sep=0, text=soft] at (64,26) {\fs{9}{11}\semibold SurveySphere\,\,\textperiodcentered\,\,\mdseries IIIT-Bangalore};
-  \node[anchor=base east, inner sep=0, text=soft] at (896,26) {\fs{9}{11}\theslideno};
+% Section label, statement heading, footer. Content starts at y = 392.
+\newcommand{\head}[2]{%
+  \node[t, text=soft] at (64,486) {\seclabel{#1}};
+  \node[t, text width=720pt] at (64,466) {\fs{27}{32}\medium #2};
+  \node[anchor=base west, inner sep=0, text=soft] at (64,24) {\fs{8.5}{10}SurveySphere};
+  \node[anchor=base east, inner sep=0, text=soft] at (896,24) {\fs{8.5}{10}\theslideno};
 }
-% The app's mark: a circle with five sound bars. #1 centre, #2 radius, #3 circle colour, #4 bar colour.
-\newcommand{\brandmark}[4]{%
-  \fill[#3] (#1) circle (#2);
+% A card: x, top y, width, height, title, body. Title and body are one block, so they extract together.
+\newcommand{\card}[6]{%
+  \fill[card, rounded corners=9pt] (#1,#2) rectangle ++(#3,-#4);
+  \node[t, text width=#3pt-28pt] at (#1+14,#2-14) {{\fs{12.5}{16}\semibold #5}\par\vspace{5pt}{\fs{10.5}{14.5}\color{muted}#6}};
+}
+% A number card: x, top y, width, height, number, caption.
+\newcommand{\numcard}[6]{%
+  \fill[card, rounded corners=9pt] (#1,#2) rectangle ++(#3,-#4);
+  \node[t, text width=#3pt-28pt] at (#1+14,#2-14) {{\fs{28}{32}\extrabold #5}\par\vspace{6pt}{\fs{11}{15}\color{muted}#6}};
+}
+% The app's mark: circle with five sound bars. #1 centre, #2 radius.
+\newcommand{\brandmark}[2]{%
+  \fill[ink] (#1) circle (#2);
   \foreach \dx/\h in {-0.52/0.26, -0.26/0.52, 0/0.76, 0.26/0.52, 0.52/0.26}
-    \draw[#4, line width=#2*0.1, line cap=round] ($(#1)+(\dx*#2,-\h*#2)$) -- ($(#1)+(\dx*#2,\h*#2)$);
+    \draw[white, line width=#2*0.1, line cap=round] ($(#1)+(\dx*#2,-\h*#2)$) -- ($(#1)+(\dx*#2,\h*#2)$);
 }
-
-\newlength{\wordmark}
 
 \begin{document}
-\settowidth{\wordmark}{\fs{40}{40}\extrabold\tight SurveySphere}
 
 % =====================================================================================
 % 1. Title
-\begin{slide}[ink]
-  % Logo and name, centred as one group, the mark centred on the letters' cap height.
-  \pgfmathsetmacro{\gx}{480 - (44 + 16 + \wordmark/1pt)/2}
-  \brandmark{\gx+22,404}{22}{onink}{ink}
-  \node[anchor=base west, inner sep=0, text=onink] at (\gx+60,390) {\fs{40}{40}\extrabold\tight SurveySphere};
-
-  \node[tc, text=onink] at (480,338) {\fs{56}{62}\extrabold Talk with the respondent.};
-  \node[tc, text=inkmuted] at (480,276) {\fs{56}{62}\extrabold The form fills itself.};
-  \node[tc, text=inkmuted, text width=640pt] at (480,196) {\fs{17}{24}A voice-first survey app for India. Interview in any Indian language;\\ every answer fills the form, with the respondent's own words and audio as proof.};
-
-  % A soft voice waveform across the slide.
-  \foreach \i in {0,...,104} {
-    \pgfmathsetmacro{\x}{64 + \i*8}
-    \pgfmathsetmacro{\env}{sin(\i/104*180)}
-    \pgfmathsetmacro{\w}{abs(sin(mod(\i*47,360))*cos(mod(\i*23,360)))}
-    \pgfmathsetmacro{\h}{2 + 16*\env*(0.3 + 0.7*\w)}
-    \draw[inkline, line width=3pt, line cap=round] (\x,112-\h) -- (\x,112+\h);
-  }
-
-  \node[tc, text=onink] at (480,72) {\fs{15}{18}\semibold Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj};
-  \node[tc, text=inkmuted] at (480,50) {\fs{13}{16}IIIT-Bangalore \,·\, Scaler × Wispr Flow, India Runs on Voice};
+\begin{slide}
+  \node[t, text=soft] at (64,420) {\seclabel{India Runs on Voice \,·\, Scaler × Wispr Flow \,·\, Public infrastructure and civic services}};
+  \brandmark{82,377}{18}
+  \node[anchor=base west, inner sep=0] at (110,366) {\fs{30}{30}\extrabold SurveySphere};
+  \node[t, text width=760pt] at (64,330) {\fs{40}{46}\bfseries Talk with the respondent.\\ The form fills itself.};
+  \node[t, text width=600pt, text=muted] at (64,226) {\fs{14}{21}A voice-first survey app for India. The interviewer simply talks, in any Indian language, and the questionnaire fills itself live. Every answer keeps the respondent's own words and an audio clip as proof.};
+  \node[t, fill=ink, text=white, rounded corners=11pt, inner xsep=12pt, inner ysep=6pt] at (64,146) {\fs{10.5}{13}\semibold One tap to listen \,·\, {\deva हिंदी} \,·\, English \,·\, Hinglish \,·\, {\kann ಕನ್ನಡ} \,·\, {\tamil தமிழ்}};
+  \node[anchor=base west, inner sep=0] at (64,72) {\fs{13}{16}\semibold Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj};
+  \node[anchor=base west, inner sep=0, text=muted] at (64,52) {\fs{12}{15}IIIT-Bangalore};
 \end{slide}
 
 % =====================================================================================
-% 2. Problem
+% 2. The problem
 \begin{slide}
-  \heading{India runs on surveys. They are still typed.}{Every scheme, health programme, NGO project and research study starts with someone asking questions door to door.}
-  % Three numbers, three equal columns.
-  \foreach \x in {64,352,640} \draw[ink, line width=1.2pt] (\x,392) -- (\x+256,392);
-  \node[t, text width=236pt] at (64,376) {{\fs{40}{44}\extrabold 30 lakh+}\par\vspace{12pt}{\fs{13}{17}\color{muted}Census 2027 field staff, entering household data on mobile apps}};
-  \node[t, text width=236pt] at (352,376) {{\fs{40}{44}\extrabold 6.37 lakh}\par\vspace{12pt}{\fs{13}{17}\color{muted}households in NFHS-5, typed on tablets by 1,061 field teams in 18+ languages}};
-  \node[t, text width=236pt] at (640,376) {{\fs{40}{44}\extrabold 291 million}\par\vspace{12pt}{\fs{13}{17}\color{muted}surveys typed into KoboToolbox in 2025 alone, by 32,000+ organisations}};
-
-  % What goes wrong: four equal columns on a warm band.
-  \fill[surface, rounded corners=14pt] (64,96) rectangle (896,246);
-  \node[t] at (88,224) {\fs{15}{18}\semibold What goes wrong with typed forms};
-  \foreach \x/\a/\b in {
-      88/Translated in the head/{121 languages, one form. The interviewer asks, translates and types while the respondent waits.},
-      290/Eyes on the screen/{Not on the person. Answers get shortened, rounded or paraphrased.},
-      492/No proof/{Nothing records what was actually said, so a typed value can never be checked.},
-      694/Found too late/{Missing or contradictory answers surface after leaving the house.}} {
-    \node[t, text width=180pt] at (\x,186) {\fs{14}{18}\semibold \a};
-    \node[t, text width=180pt, text=muted] at (\x,162) {\fs{12}{16}\b};
-  }
+  \head{The problem}{India runs on surveys. They are still typed.}
+  \numcard{64}{392}{264}{100}{30 lakh+}{people will collect Census 2027 data, typing every answer into a mobile app.}
+  \numcard{348}{392}{264}{100}{6.37 lakh}{households answered one national health survey (NFHS-5), every answer typed on a tablet.}
+  \numcard{632}{392}{264}{100}{291 million}{surveys were typed into just one app, KoboToolbox, in 2025.}
+  \card{64}{272}{193}{112}{Typing breaks the conversation}{The interviewer looks at a screen, not the person. Answers get shortened, rounded or skipped.}
+  \card{277}{272}{193}{112}{Language is the hard part}{India speaks 121 languages. Respondents mix Hindi and English, or answer in Tamil; the form is written in one.}
+  \card{490}{272}{193}{112}{No proof of what was said}{Nothing records the actual words, so a supervisor can rarely check a typed value.}
+  \card{703}{272}{193}{112}{Found too late}{Missing or contradictory answers surface after the team has left the house.}
 \end{slide}
 
 % =====================================================================================
 % 3. The insight
-\begin{slide}[surface]
-  \node[tc] at (480,430) {{\fs{150}{150}\extrabold 3}{\fs{84}{84}\color{soft} ×}};
-  \node[tc, text width=720pt] at (480,262) {\fs{28}{34}\extrabold Speaking is about three times faster than typing.};
-  \node[tc, text width=780pt, text=muted] at (480,206) {\fs{17}{25}The respondent already answers by speaking. The only typed step left is the interviewer's.\\ SurveySphere removes it: surveys get faster, more accurate, and possible in every language.};
-  \node[tc, text=soft] at (480,118) {\fs{11}{14}Ruan et al., Stanford University, 2016: speech vs keyboard entry on smartphones};
-  \node[anchor=base east, inner sep=0, text=soft] at (896,26) {\fs{9}{11}\theslideno};
+\begin{slide}
+  \head{The insight}{Speaking is about three times faster than typing.}
+  \fill[card, rounded corners=9pt] (64,392) rectangle (400,106);
+  \node[tc] at (232,350) {{\fs{150}{150}\extrabold 3}{\fs{80}{80}\color{soft}×}};
+  \node[tc, text width=300pt, text=muted] at (232,160) {\fs{11}{15}faster to speak than to type on a phone};
+  \node[t, text width=456pt] at (440,380) {\fs{20}{28}\medium The respondent already answers by speaking. The only typed step left is the interviewer's.};
+  \node[t, text width=456pt, text=muted] at (440,290) {\fs{14}{21}SurveySphere removes that step. Surveys become faster, more accurate, and possible in every language, because the interviewer's eyes stay on the person and every answer is kept in the respondent's own words.};
+  \node[t, text width=456pt, text=soft] at (440,140) {\fs{10}{14}Ruan et al., Stanford University, 2016: speech vs keyboard text entry on smartphones.};
 \end{slide}
 
 % =====================================================================================
-% 4. Solution: a five-step flow
+% 4. Who it is for
 \begin{slide}
-  \heading{The solution: the conversation fills the form}{SurveySphere listens to a normal interview and turns it into clean, checkable survey data.}
-  \draw[line, line width=2pt] (147.2,364) -- (812.8,364);
-  \foreach \i/\n/\d in {
-      0/Build/{Type questions, describe the form by voice, or pick a ready template.},
-      1/Talk/{Talk in any language, or let the app ask in the respondent's language.},
-      2/Fill/{Each answer lands in its field, in the form's language.},
-      3/Check/{Missing or conflicting answers are flagged before you leave.},
-      4/Export/{CSV or ZIP with every conversation and audio clip.}} {
-    \pgfmathsetmacro{\cx}{147.2 + \i*166.4}
-    \fill[ink] (\cx,364) circle (18);
-    \pgfmathtruncatemacro{\k}{\i+1}
-    \node[text=white, inner sep=0] at (\cx,364) {\fs{15}{15}\extrabold \k};
-    \node[tc, text width=146pt] at (\cx,330) {{\fs{17}{20}\semibold \n}\par\vspace{6pt}{\fs{12}{16}\color{muted}\d}};
+  \head{Who it is for}{Who it is for, and how many of them there are}
+  \foreach \x/\y/\a/\n/\d in {
+      64/392/{Students}/{4.33 crore}/{in higher education, across 45,473 colleges: course projects, campus and market surveys.},
+      348/392/{PhD and research scholars}/{2.12 lakh}/{plus 15.98 lakh faculty; universities, policy labs and their fieldwork teams.},
+      632/392/{Schools}/{14.71 lakh}/{student, parent and community surveys.},
+      64/256/{NGOs and health programmes}/{2.2 lakh+ NGOs}/{baseline and endline surveys, beneficiary follow-ups, community health assessments.},
+      348/256/{Health workers}/{21 lakh}/{ASHA (10.4 lakh) and Anganwadi (10.6 lakh) workers recording household visits.},
+      632/256/{Government surveyors}/{30 lakh+}/{Census 2027 field staff; national surveys such as NFHS, with 1,061 field teams.}} {
+    \fill[card, rounded corners=9pt] (\x,\y) rectangle ++(264,-118);
+    \node[t, text width=236pt] at (\x+14,\y-14) {{\fs{12.5}{16}\semibold \a}\par\vspace{8pt}{\fs{24}{28}\extrabold \n}\par\vspace{6pt}{\fs{10.5}{14.5}\color{muted}\d}};
   }
-  % One real example.
-  \fill[surface, rounded corners=14pt] (64,64) rectangle (896,204);
-  \node[t, text=soft] at (96,180) {\fs{11}{14}\semibold RESPONDENT SAYS, IN HINDI};
-  \node[t, text width=380pt] at (96,158) {\fs{21}{28}\semibold ``Hum chhah log hain, do bachche school jaate hain.''};
-  \node[t, text width=380pt, text=muted] at (96,98) {\fs{12}{16}We are six; two children go to school.};
-  \draw[ink, line width=1.6pt, -stealth] (512,134) -- (560,134);
-  \node[t, text=soft] at (592,180) {\fs{11}{14}\semibold THE FORM FILLS ITSELF};
-  \node[t, text width=200pt] at (592,156) {\fs{15}{18}People in the household};
-  \node[anchor=north east, inner sep=0] at (864,156) {\fs{15}{18}\extrabold 6};
-  \draw[line] (592,134) -- (864,134);
-  \node[t, text width=200pt] at (592,124) {\fs{15}{18}Children in school};
-  \node[anchor=north east, inner sep=0] at (864,124) {\fs{15}{18}\extrabold 2};
-  \node[t, text width=272pt, text=muted] at (592,96) {\fs{12}{16}Each value keeps the exact quote and its audio clip.};
+  \node[t, text width=832pt] at (64,112) {\fs{14}{18}\semibold Over 50 lakh people in India collect survey data, and almost all of them type it.};
 \end{slide}
 
 % =====================================================================================
-% 5. How it works, and how fast
+% 5. The solution
 \begin{slide}
-  \heading{How it works, and how fast}{AI only listens and extracts. Validation, skip logic and contradiction checks are plain code driven by the form.}
-  % Pipeline: four equal stages, joined by arrows.
+  \head{The solution}{The solution: the conversation fills the form}
   \foreach \i/\n/\d in {
-      0/Voice to text/{Sarvam Saaras for Indian languages; ElevenLabs Scribe for the rest and for who said what},
-      1/Understand/{One AI call (Claude Haiku or Groq) maps the whole conversation onto the form},
-      2/Check/{Plain code: every value must quote words really said; gaps and contradictions flagged},
-      3/Filled form/{Each answer: the value, the exact quote and the audio clip}} {
-    \pgfmathsetmacro{\bx}{64 + \i*218.67}
-    \fill[surface, rounded corners=12pt] (\bx,272) rectangle (\bx+176,392);
+      0/{Build}/{Type questions, describe the form by voice, or pick a ready template.},
+      1/{Consent}/{Read aloud in the respondent's language. Nothing is recorded before they agree.},
+      2/{Talk}/{Talk in any language, or let the app ask each question in the respondent's language.},
+      3/{Fill}/{Each answer lands in its field, in the form's language, with its quote and clip.},
+      4/{Check}/{Missing, out-of-range or conflicting answers are flagged before you leave.},
+      5/{Export}/{Read back, confirm by voice, then CSV or ZIP with every clip.}} {
+    \pgfmathsetmacro{\bx}{64 + \i*140.8}
     \pgfmathtruncatemacro{\k}{\i+1}
-    \node[t, text=soft] at (\bx+16,376) {\fs{11}{14}\semibold STEP \k};
-    \node[t, text width=146pt] at (\bx+16,358) {\fs{16}{19}\semibold \n};
-    \node[t, text width=146pt, text=muted] at (\bx+16,334) {\fs{11.5}{15}\d};
+    \fill[card, rounded corners=9pt] (\bx,392) rectangle ++(128,-150);
+    \fill[ink] (\bx+26,366) circle (11);
+    \node[text=white, inner sep=0] at (\bx+26,366) {\fs{11}{11}\extrabold \k};
+    \node[t, text width=104pt] at (\bx+14,342) {{\fs{13}{16}\semibold \n}\par\vspace{5pt}{\fs{10.5}{14.5}\color{muted}\d}};
+  }
+  \fill[card, rounded corners=9pt] (64,222) rectangle (470,94);
+  \node[t, text width=378pt] at (78,208) {{\fs{12.5}{16}\semibold Example answer}\par\vspace{6pt}{\fs{13}{18}``Hum chhah log hain, do bachche school jaate hain.''}\par\vspace{3pt}{\fs{10.5}{14.5}\color{soft}We are six; two children go to school.}\par\vspace{6pt}{\fs{10.5}{14.5}\color{muted}Fills \textbf{household size = 6} and \textbf{children in school = 2}, each with its quoted words and audio clip.}};
+  \fill[card, rounded corners=9pt] (490,222) rectangle (896,94);
+  \node[t, text width=378pt] at (504,208) {{\fs{12.5}{16}\semibold Prompts and voice commands}\par\vspace{6pt}{\fs{10.5}{14.5}\color{muted}``Vaccination ka sawaal baaki hai'' when a required question is missing. ``Bachche ghar ke logon se zyada hain'' on a contradiction.\par\vspace{5pt}Commands: ``agla sawaal'' (next question), ``income 12 hazaar karo'' (change a value), ``galat ho gaya'' (undo), ``khatam karo'' (finish), ``haan'' (confirm).}};
+\end{slide}
+
+% =====================================================================================
+% 6. How it works, and how fast
+\begin{slide}
+  \head{How it works}{How it works, and how fast}
+  \foreach \i/\n/\d in {
+      0/{1. Voice to text}/{Sarvam AI Saaras for Indian languages; ElevenLabs Scribe tells who said what.},
+      1/{2. Understand}/{One AI call (Claude Haiku) maps the whole conversation onto the form.},
+      2/{3. Check}/{Plain code: every value must quote words really said; gaps and contradictions flagged.},
+      3/{4. Filled form}/{Each answer: the value, the exact quote and the audio clip.}} {
+    \pgfmathsetmacro{\bx}{64 + \i*218.67}
+    \fill[card, rounded corners=9pt] (\bx,392) rectangle ++(176,-104);
+    \node[t, text width=148pt] at (\bx+14,378) {{\fs{13}{16}\semibold \n}\par\vspace{5pt}{\fs{10.5}{14.5}\color{muted}\d}};
   }
   \foreach \i in {0,1,2} {
     \pgfmathsetmacro{\ax}{64 + 176 + \i*218.67}
-    \draw[ink, line width=1.6pt, -stealth] (\ax+8,332) -- (\ax+34.67,332);
+    \draw[ink, line width=1.4pt, -stealth] (\ax+8,340) -- (\ax+34.67,340);
   }
-  \node[t, text width=832pt, text=muted] at (64,254) {\fs{12}{16}It can also ask each question aloud in the respondent's language: Sarvam Bulbul (Indian voices) and ElevenLabs v3 (70+ languages).};
-
-  % Speed: four numbers on a dark band.
-  \fill[ink, rounded corners=14pt] (64,56) rectangle (896,212);
-  \node[t, text=inkmuted] at (88,196) {\fs{11}{14}\semibold MEASURED ON OUR OWN TEST RUNS, NOVEMBER 2026};
-  \foreach \i/\n/\c in {
-      0/0.3 s/{to turn a spoken answer into text},
-      1/2 s/{from the end of an answer to the next question},
-      2/2 s/{to fill the whole form after the interview},
-      3/{24/24}/{answers right in 11 Indian languages and Hinglish}} {
-    \pgfmathsetmacro{\cx}{168 + \i*208}
-    \node[tc, text width=176pt, text=onink] at (\cx,164) {{\fs{40}{44}\extrabold \n}\par\vspace{12pt}{\fs{12}{16}\color{inkmuted}\c}};
-  }
+  \node[t, text width=832pt, text=muted] at (64,272) {\fs{11}{15}The app can also ask each question aloud in the respondent's language, in Sarvam AI Bulbul's native Indian voices.};
+  \node[t, text=soft] at (64,232) {\seclabel{Measured on our own test runs, November 2026}};
+  \numcard{64}{214}{193}{96}{0.3 s}{to turn a spoken answer into text}
+  \numcard{277}{214}{193}{96}{2 s}{from the end of an answer to the next question}
+  \numcard{490}{214}{193}{96}{2 s}{to fill the whole form after the interview}
+  \numcard{703}{214}{193}{96}{24/24}{answers right in 11 Indian languages and Hinglish}
 \end{slide}
 
 % =====================================================================================
-% 6. Who it is for
+% 7. The product
 \begin{slide}
-  \heading{Who it is for, and how many of them there are}{Anyone who asks people questions and writes down the answers, starting with India's education, health and civic sectors.}
-  \foreach \x/\y/\n/\w/\d in {
-      64/392/4.33 crore/Students/{in higher education, across 45,473 colleges},
-      352/392/2.12 lakh/PhD and research scholars/{plus 15.98 lakh faculty running field research},
-      640/392/14.71 lakh/Schools/{student, parent and community surveys},
-      64/246/2.2 lakh+/NGOs/{registered on NITI Aayog's NGO Darpan},
-      352/246/21 lakh/Health workers/{10.4 lakh ASHAs and 10.6 lakh Anganwadi workers},
-      640/246/30 lakh+/Government surveyors/{Census 2027 field staff; NFHS runs 1,061 field teams}} {
-    \draw[ink, line width=1.2pt] (\x,\y) -- (\x+256,\y);
-    \node[t, text width=240pt] at (\x,\y-14) {{\fs{34}{38}\extrabold \n}\par\vspace{14pt}{\fs{15}{18}\semibold \w}\par\vspace{4pt}{\fs{12}{16}\color{muted}\d}};
-  }
-  \fill[ink, rounded corners=14pt] (64,56) rectangle (896,112);
-  \node[text=onink, inner sep=0, text width=800pt, align=center] at (480,84) {\fs{15}{20}\semibold Over 50 lakh people in India collect survey data, and almost all of them type it.};
+  \head{The product}{They talk; the form fills itself, with every answer's own words and audio.}
+  \begin{scope}
+    \clip[rounded corners=9pt] (64,392) rectangle ++(406,-254);
+    \node[anchor=north west, inner sep=0] at (64,392) {\includegraphics[width=406pt]{img/interview.jpg}};
+  \end{scope}
+  \draw[line, rounded corners=9pt] (64,392) rectangle ++(406,-254);
+  \begin{scope}
+    \clip[rounded corners=9pt] (490,392) rectangle ++(406,-254);
+    \node[anchor=north west, inner sep=0] at (490,392) {\includegraphics[width=406pt]{img/builder.jpg}};
+  \end{scope}
+  \draw[line, rounded corners=9pt] (490,392) rectangle ++(406,-254);
+  \node[t, text width=406pt] at (64,124) {{\fs{11}{15}\semibold Live interview.} {\fs{11}{15}\color{muted}Left: who said what, in the original Hindi with an English translation. Right: the form, each value with the respondent's quoted words. Before saving, the app lists anything missing or contradictory.}};
+  \node[t, text width=406pt] at (490,124) {{\fs{11}{15}\semibold Any form, not just ours.} {\fs{11}{15}\color{muted}Type a question and its answer type is guessed, or describe the form by voice and the app writes the questions. The form's language decides how answers are saved, whatever language the respondent speaks.}};
 \end{slide}
 
 % =====================================================================================
-% 7. Why SurveySphere
+% 8. From one survey to a platform
 \begin{slide}
-  \heading{Why SurveySphere, and not what people use today}{In person like typed apps. Voice-first like AI interviewers. With proof for every answer.}
-  % Columns: the criterion (64 to 284), then four columns of 153 pt; SurveySphere's is dark.
-  \fill[ink, rounded corners=12pt] (743,96) rectangle (896,400);
+  \head{From one survey to a platform}{Any organisation can build its own voice-filled forms, run them in the field, and download the evidence.}
+  \card{64}{392}{264}{128}{Build}{Type a question in one bar and the answer type is guessed from the wording: text, numbers, choices, yes/no, dates and voice notes. Or describe the survey in one sentence and edit the AI draft.}
+  \card{348}{392}{264}{128}{Interview}{One tap to listen, with a log of who said what. The interviewer asks, or the app reads each question aloud in the respondent's language and moves on after a 2-second pause. Fill live, or after the interview.}
+  \card{632}{392}{264}{128}{Any language}{The form has its language; the respondent speaks theirs. Values are saved in the form's language, the original words are kept, and any question can be read aloud.}
+  \card{64}{248}{264}{128}{Analytics}{Interviews per day, completion, languages spoken and interviewers at a glance. Each account sees only its own forms, responses and clips.}
+  \card{348}{248}{264}{128}{Export}{A research-ready CSV with the value, the exact words and a clip link per question, or a ZIP with every conversation and every audio file.}
+  \card{632}{248}{264}{128}{Starts working in a minute}{Every account starts with ready forms (household health, NGO follow-up, PhD field interview, hostel grievance). A Hindi demo runs with no login and no API keys.}
+\end{slide}
+
+% =====================================================================================
+% 9. Proof
+\begin{slide}
+  \head{Proof: our evaluation}{98\% of fields filled correctly at every noise level, with zero wrong fills.}
+  % Columns: method 64 to 404, then five columns of 98.4 pt.
+  \foreach \cx/\h in {453.2/{Clean}, 551.6/{Street noise (10 dB)}, 650/{Heavy noise (3 dB)}, 748.4/{Wrong fills}, 846.8/{Speech-to-text time}}
+    \node[tc, text width=92pt, text=muted] at (\cx,388) {\fs{10.5}{13}\semibold \h};
+  \node[t, text=muted] at (64,388) {\fs{10.5}{13}\semibold Speech to text → form filling};
+  \foreach \r/\m/\a/\b/\c/\d/\e in {
+      0/{ElevenLabs Scribe → built-in rules}/{98\%}/{98\%}/{98\%}/{0}/{0.7 s median},
+      1/{Groq Whisper → built-in rules}/{83\%}/{80\%}/{76\%}/{7}/{0.3 s median},
+      2/{Exact transcript → Gemini}/{100\%}/{100\%}/{100\%}/{0}/{—},
+      3/{Exact transcript → built-in rules (no API key at all)}/{94\%}/{94\%}/{94\%}/{0}/{—}} {
+    \pgfmathsetmacro{\ry}{340 - \r*36}
+    \draw[line] (64,\ry+18) -- (896,\ry+18);
+    \node[anchor=west, inner sep=0, text width=330pt] at (64,\ry) {\fs{12}{15}\m};
+    \node[inner sep=0] at (453.2,\ry) {\fs{12}{15}\a};
+    \node[inner sep=0] at (551.6,\ry) {\fs{12}{15}\b};
+    \node[inner sep=0] at (650,\ry) {\fs{12}{15}\c};
+    \node[inner sep=0] at (748.4,\ry) {\fs{12}{15}\d};
+    \node[inner sep=0] at (846.8,\ry) {\fs{12}{15}\e};
+  }
+  \draw[line] (64,214) -- (896,214);
+  \card{64}{196}{406}{100}{Voice tests in many languages}{Spoken answers in 11 Indian languages and Hinglish: 24/24 filled right. With the app asking the questions itself (Hindi, Tamil, Punjabi, Bengali, Gujarati): 20/20.}
+  \card{490}{196}{406}{100}{How we test}{40 answers in Hindi, Hinglish, Kannada and Tamil, each at three noise levels, scored field by field. Wrong fills matter most: a missed field is re-asked, a wrong one may go unnoticed. Test voices are synthetic, so field numbers will be lower.}
+\end{slide}
+
+% =====================================================================================
+% 10. Why the data can be trusted
+\begin{slide}
+  \head{Why the data can be trusted}{The AI only listens and extracts. Plain code decides what is valid.}
+  \card{64}{392}{264}{112}{Evidence is verified}{Every value must quote words that really appear in the transcript. The server checks this and drops anything that fails, whatever the model says.}
+  \card{348}{392}{264}{112}{No silent guessing}{Unclear answers get low confidence, are shown in amber and are asked again. The model is told never to guess.}
+  \card{632}{392}{264}{112}{Rules in code, not prompts}{Ranges, required questions, skip logic and consistency checks come from the form and run in a small, tested evaluator.}
+  \card{64}{264}{264}{112}{Respondent, not interviewer}{Both voices are recorded, but fields are filled only from what the respondent states.}
+  \card{348}{264}{264}{112}{Humans have the last word}{Any field can be tapped and edited; manual edits are marked as such in the export. Undo works by voice.}
+  \card{632}{264}{264}{112}{Auditable}{The CSV carries the evidence, confidence and a clip link per answer, so a supervisor can back-check any value in seconds.}
+\end{slide}
+
+% =====================================================================================
+% 11. Why SurveySphere
+\begin{slide}
+  \head{Why SurveySphere}{Why SurveySphere, and not what people use today}
+  \fill[card, rounded corners=9pt] (743,400) rectangle (896,96);
   \foreach \cx/\h/\e in {
-      361.5/Typed survey apps/{KoboToolbox, ODK, Google Forms},
-      514.5/AI interview bots/{Outset, Listen Labs},
-      667.5/Transcription apps/{any speech-to-text}} {
-    \node[tc, text width=140pt] at (\cx,388) {\fs{13}{16}\semibold \h};
-    \node[tc, text width=140pt, text=soft] at (\cx,370) {\fs{10.5}{13}\e};
+      361.5/{Typed survey apps}/{KoboToolbox, ODK, Google Forms},
+      514.5/{AI interview bots}/{Outset, Listen Labs},
+      667.5/{Transcription apps}/{any speech-to-text},
+      819.5/{SurveySphere}/{voice-first, in person}} {
+    \node[tc, text width=140pt] at (\cx,388) {\fs{12}{15}\semibold \h};
+    \node[tc, text width=140pt, text=soft] at (\cx,371) {\fs{10}{13}\e};
   }
-  \node[tc, text width=140pt, text=onink] at (819.5,388) {\fs{13}{16}\extrabold SurveySphere};
-  \node[tc, text width=140pt, text=inkmuted] at (819.5,370) {\fs{10.5}{13}voice-first, in person};
   \foreach \r/\q/\a/\b/\c/\d in {
-      0/{In person, at the doorstep}/Yes/{No, online}/Yes/Yes,
-      1/No typing during the interview/No/Yes/Yes/Yes,
-      2/Fills a structured form/By hand/Summaries/No/Automatically,
-      3/{Any Indian language, mixed}/Form language/Mostly English/Text only/11+ tested,
-      4/Proof for each value/No/Partly/Audio only/Quote and clip,
-      5/Flags gaps before leaving/By hand/No/No/{Yes, spoken}} {
+      0/{In person, at the doorstep}/{Yes}/{No, online}/{Yes}/{Yes},
+      1/{No typing during the interview}/{No}/{Yes}/{Yes}/{Yes},
+      2/{Fills a structured form}/{By hand}/{Summaries}/{No}/{Automatically},
+      3/{Any Indian language, mixed}/{Form language}/{Mostly English}/{Text only}/{11+ tested},
+      4/{Proof for each value}/{No}/{Partly}/{Audio only}/{Quote and clip},
+      5/{Flags gaps before leaving}/{By hand}/{No}/{No}/{Yes, spoken}} {
     \pgfmathsetmacro{\ry}{326 - \r*38}
     \draw[line] (64,\ry+19) -- (743,\ry+19);
-    \node[anchor=west, inner sep=0, text width=210pt] at (64,\ry) {\fs{13.5}{17}\semibold \q};
-    \node[inner sep=0, text=muted] at (361.5,\ry) {\fs{13}{16}\a};
-    \node[inner sep=0, text=muted] at (514.5,\ry) {\fs{13}{16}\b};
-    \node[inner sep=0, text=muted] at (667.5,\ry) {\fs{13}{16}\c};
-    \node[inner sep=0, text=onink] at (819.5,\ry) {\fs{13}{16}\semibold \d};
+    \node[anchor=west, inner sep=0, text width=220pt] at (64,\ry) {\fs{12.5}{16}\semibold \q};
+    \node[inner sep=0, text=muted] at (361.5,\ry) {\fs{12}{15}\a};
+    \node[inner sep=0, text=muted] at (514.5,\ry) {\fs{12}{15}\b};
+    \node[inner sep=0, text=muted] at (667.5,\ry) {\fs{12}{15}\c};
+    \node[inner sep=0] at (819.5,\ry) {\fs{12}{15}\semibold \d};
   }
-  \node[tc, text width=832pt, text=muted] at (480,74) {\fs{14}{18}The interviewer stays in charge, the respondent speaks any language, and every answer becomes data with proof.};
+  \node[t, text width=832pt, text=muted] at (64,78) {\fs{12.5}{17}In person like typed apps, voice-first like AI interviewers. The interviewer stays in charge, the respondent speaks any language, and every answer becomes data with proof.};
 \end{slide}
 
 % =====================================================================================
-% 8. What it depends on
+% 12. What it depends on
 \begin{slide}
-  \heading{What it depends on}{Indian voice AI first: Sarvam AI and ElevenLabs listen and speak. Every step has backups, tried in order.}
-  \tikzset{main/.style={fill=ink, text=onink, rounded corners=13pt, inner xsep=12pt, inner ysep=7pt, font=\fs{12.5}{15}\semibold},
-           alt/.style={fill=surface, text=ink, rounded corners=13pt, inner xsep=12pt, inner ysep=7pt, font=\fs{12.5}{15}},
-           go/.style={draw=soft, line width=1.2pt, -stealth}}
-  \foreach \y/\l in {378/Answers to text, 326/Who said what, 274/Filling the form, 222/Speaking questions}
-    \node[anchor=west, inner sep=0, text width=150pt] at (64,\y) {\fs{14}{17}\semibold \l};
-  \node[main, anchor=west] (a0) at (232,378) {Sarvam AI Saaras v4};
-  \node[alt, right=22pt of a0] (a1) {ElevenLabs Scribe v3}; \draw[go] (a0) -- (a1);
-  \node[alt, right=22pt of a1] (a2) {Groq Whisper}; \draw[go] (a1) -- (a2);
-  \node[alt, right=22pt of a2] (a3) {Gemini}; \draw[go] (a2) -- (a3);
-  \node[alt, right=22pt of a3] (a4) {Browser speech}; \draw[go] (a3) -- (a4);
-  \node[main, anchor=west] (b0) at (232,326) {ElevenLabs Scribe v3, speaker roles};
-  \node[alt, right=22pt of b0] (b1) {AI labelling of the transcript}; \draw[go] (b0) -- (b1);
-  \node[main, anchor=west] (c0) at (232,274) {Claude Haiku 5.5};
-  \node[alt, right=22pt of c0] (c1) {Groq (fastest open models)}; \draw[go] (c0) -- (c1);
-  \node[alt, right=22pt of c1] (c2) {Gemini}; \draw[go] (c1) -- (c2);
-  \node[alt, right=22pt of c2] (c3) {Built-in rules, no AI}; \draw[go] (c2) -- (c3);
-  \node[main, anchor=west] (d0) at (232,222) {Sarvam AI Bulbul v3};
-  \node[alt, right=22pt of d0] (d1) {ElevenLabs v3}; \draw[go] (d0) -- (d1);
-  \node[alt, right=22pt of d1] (d2) {Browser voice}; \draw[go] (d1) -- (d2);
-
-  \draw[ink, line width=1.2pt] (64,176) -- (896,176);
-  \node[t] at (64,164) {\fs{15}{18}\semibold If a service gets costly or stops working};
-  \foreach \x/\a/\b in {
-      64/Switches by itself/{Each step moves to the next provider when one is slow (over 4 to 8 s) or fails. No interview stops.},
-      352/Runs with no paid API/{Built-in rules filled 94\% of fields right on our test set, using the browser's speech.},
-      640/Self-hostable/{Open models (Whisper large-v3, Qwen) run on our own GPU: no cost per use, only hardware.}} {
-    \node[t, text width=240pt] at (\x,136) {\fs{13.5}{17}\semibold \a};
-    \node[t, text width=240pt, text=muted] at (\x,114) {\fs{12}{16}\b};
-  }
+  \head{Dependencies}{What it depends on}
+  \tikzset{main/.style={fill=ink, text=white, rounded corners=12pt, inner xsep=11pt, inner ysep=6pt, font=\fs{11.5}{14}\semibold},
+           alt/.style={fill=card, text=ink, rounded corners=12pt, inner xsep=11pt, inner ysep=6pt, font=\fs{11.5}{14}},
+           go/.style={draw=soft, line width=1.1pt, -stealth}}
+  \foreach \y/\l in {380/{Answers to text}, 340/{Who said what}, 300/{Filling the form}, 260/{Speaking questions}}
+    \node[anchor=west, inner sep=0, text width=150pt] at (64,\y) {\fs{12.5}{16}\semibold \l};
+  \node[main, anchor=west] (a0) at (224,380) {Sarvam AI Saaras};
+  \node[alt, right=20pt of a0] (a1) {Groq Whisper}; \draw[go] (a0) -- (a1);
+  \node[alt, right=20pt of a1] (a2) {Gemini}; \draw[go] (a1) -- (a2);
+  \node[alt, right=20pt of a2] (a3) {Browser speech}; \draw[go] (a2) -- (a3);
+  \node[main, anchor=west] (b0) at (224,340) {ElevenLabs Scribe v3};
+  \node[alt, right=20pt of b0] (b1) {Groq (free open models)}; \draw[go] (b0) -- (b1);
+  \node[main, anchor=west] (c0) at (224,300) {Claude Haiku 5.5};
+  \node[alt, right=20pt of c0] (c1) {Groq}; \draw[go] (c0) -- (c1);
+  \node[alt, right=20pt of c1] (c2) {Gemini}; \draw[go] (c1) -- (c2);
+  \node[alt, right=20pt of c2] (c3) {Built-in rules, no AI}; \draw[go] (c2) -- (c3);
+  \node[main, anchor=west] (d0) at (224,260) {Sarvam AI Bulbul};
+  \node[anchor=west, inner sep=0, text=muted, right=14pt of d0] {\fs{11}{14}natural, native voices for each Indian language};
+  \node[t, text=soft] at (64,214) {\seclabel{Built to run at very low cost, even if prices rise or a service stops}};
+  \card{64}{196}{264}{96}{Self-hosting on our GPU}{We already run our own GPU. Open speech and language models (Whisper, Qwen) can take over any step, with no cost per use.}
+  \card{348}{196}{264}{96}{Paid AI used sparingly}{One AI call fills a whole interview, only the respondent's answers are transcribed, and spoken questions are cached and reused.}
+  \card{632}{196}{264}{96}{Swap to cheaper models}{Any step can move to a cheaper provider or a free tier without changing the app. With no paid API at all, built-in rules still fill 94\% of fields.}
 \end{slide}
 
 % =====================================================================================
-% 9. Cost per interview
+% 13. Launch plan
 \begin{slide}
-  \heading{What one interview costs}{A 10-minute, 12-question interview at today's list prices (US\$1 = ₹88).}
-  % Hero number.
-  \node[t] at (64,384) {\fs{76}{80}\extrabold\tight ₹7–11};
-  \node[t, text width=320pt] at (64,290) {\fs{17}{22}\semibold per interview, about US\$0.10, with everything on};
-  \draw[line] (64,236) -- (384,236);
-  \node[t, text width=320pt] at (64,222) {\fs{22}{26}\extrabold ₹2};
-  \node[t, text width=320pt, text=muted] at (64,192) {\fs{12.5}{16}for the core: answers to text and the AI form fill};
-  \node[t, text width=320pt] at (64,152) {\fs{22}{26}\extrabold under 10 paise};
-  \node[t, text width=320pt, text=muted] at (64,122) {\fs{12.5}{16}for the AI call that fills the whole form};
-  % Receipt.
-  \fill[surface, rounded corners=14pt] (448,64) rectangle (896,398);
-  \foreach \r/\a/\b/\c in {
-      0/Answers to text/{Sarvam Saaras, ₹30 per hour, about 4 min}/₹2.00,
-      1/Questions spoken aloud/{Sarvam Bulbul v3, ₹30 per 10,000 characters; cached after first use}/{₹3.60 once},
-      2/AI form fill/{Claude Haiku 5.5, \$0.10 / \$0.50 per million tokens (Groq: ₹0.12)}/₹0.09,
-      3/Transcript with speakers/{ElevenLabs Scribe v3 with keyterms, \$0.25 per hour}/₹3.70,
-      4/Live words on screen/{ElevenLabs Scribe v3 Live, \$0.22 per hour, about 5 min}/₹1.60} {
-    \pgfmathsetmacro{\ry}{374 - \r*52}
-    \node[t, text width=280pt] at (476,\ry) {\fs{14}{17}\semibold \a};
-    \node[t, text width=300pt, text=muted] at (476,\ry-20) {\fs{11}{14}\b};
-    \node[anchor=north east, inner sep=0] at (868,\ry) {\fs{14}{17}\semibold \c};
-    \draw[line] (476,\ry-40) -- (868,\ry-40);
-  }
-  \node[t] at (476,104) {\fs{16}{19}\extrabold Total per interview};
-  \node[anchor=north east, inner sep=0] at (868,104) {\fs{16}{19}\extrabold ₹7–11};
-\end{slide}
-
-% =====================================================================================
-% 10. Launch plan
-\begin{slide}
-  \heading{Launch plan: our first users}{Start where we are, with people who run surveys every week, then go to institutions.}
-  \draw[line, line width=2pt] (64,352) -- (896,352);
+  \head{Launch plan}{Launch plan: our first users}
   \foreach \i/\m/\n/\d in {
-      0/Month 0 to 1/Our campus/{Free for every IIIT-Bangalore student: course projects, clubs and campus surveys.},
-      1/Month 1 to 3/Researchers/{We personally reach PhD scholars and professors who run field surveys.},
-      2/Month 3 to 6/Schools and colleges/{Pilots nearby, then other campuses through ambassadors and faculty.},
-      3/Month 6 to 12/NGOs and government/{Pilots for baselines and health visits, then district programmes.}} {
-    \pgfmathsetmacro{\cx}{168 + \i*208}
-    \node[tc, text=soft] at (\cx,388) {\fs{12}{15}\semibold \m};
-    \fill[ink] (\cx,352) circle (8);
-    \fill[white] (\cx,352) circle (3);
-    \node[tc, text width=184pt] at (\cx,328) {{\fs{17}{20}\semibold \n}\par\vspace{6pt}{\fs{12}{16}\color{muted}\d}};
+      0/{Month 0 to 1}/{Our campus}/{Free for every IIIT-Bangalore student: course projects, clubs and campus surveys. Fast feedback from real use.},
+      1/{Month 1 to 3}/{Researchers}/{We personally reach PhD scholars and professors who run field surveys, and record real field audio to improve our tests.},
+      2/{Month 3 to 6}/{Schools and colleges}/{Pilots nearby, then other campuses through student ambassadors and faculty who already use it.},
+      3/{Month 6 to 12}/{NGOs and government}/{Pilots for baselines and health visits, then survey agencies and district programmes.}} {
+    \pgfmathsetmacro{\bx}{64 + \i*213}
+    \fill[card, rounded corners=9pt] (\bx,392) rectangle ++(193,-140);
+    \node[t, text width=165pt] at (\bx+14,378) {{\fs{10}{12}\semibold\color{soft}\MakeUppercase{\m}}\par\vspace{6pt}{\fs{13}{16}\semibold \n}\par\vspace{5pt}{\fs{10.5}{14.5}\color{muted}\d}};
   }
-  \fill[surface, rounded corners=14pt] (64,64) rectangle (896,196);
-  \node[t, text=soft] at (88,180) {\fs{11}{14}\semibold TARGETS FOR THE FIRST 6 MONTHS};
-  \foreach \i/\n/\c in {0/500/student users, 1/25/research projects, 2/5/partner schools or colleges, 3/3/NGO pilots} {
-    \pgfmathsetmacro{\cx}{168 + \i*208}
-    \node[tc, text width=180pt] at (\cx,156) {{\fs{40}{44}\extrabold \n}\par\vspace{10pt}{\fs{13}{16}\color{muted}\c}};
-  }
+  \foreach \i in {0,1,2}
+    \draw[ink, line width=1.2pt, -stealth] (64+193+3+\i*213,322) -- (64+193+17+\i*213,322);
+  \node[t, text=soft] at (64,230) {\seclabel{Targets for the first 6 months}};
+  \numcard{64}{212}{193}{86}{500}{student users}
+  \numcard{277}{212}{193}{86}{25}{research projects}
+  \numcard{490}{212}{193}{86}{5}{partner schools or colleges}
+  \numcard{703}{212}{193}{86}{3}{NGO pilots}
+  \node[t, text width=832pt, text=muted] at (64,104) {\fs{11}{15}Every pilot measures minutes per interview, missing answers and back-check time against the team's typed baseline.};
 \end{slide}
 
 % =====================================================================================
-% 11. How we grow
+% 14. How we grow
 \begin{slide}
-  \heading{How we grow}{Reach people where they already are, and let every survey bring the next user.}
-  \node[t, text=soft] at (64,392) {\fs{11}{14}\semibold CHANNELS};
+  \head{Growth}{How we grow}
+  \node[t, text=soft] at (64,392) {\seclabel{Channels}};
   \foreach \r/\a/\b in {
-      0/LinkedIn/{Short demo clips and pilot results for researchers, NGO leaders and administrators.},
-      1/Instagram reels/{``A whole survey in Tamil in 60 seconds'' for students.},
-      2/Ready templates/{Household survey, health visit, ration check, research consent: each a shareable page.},
-      3/Methods courses and workshops/{Show it where students first learn to run surveys.},
-      4/Ambassadors and team invites/{Students at other colleges; one researcher brings a whole field team.}} {
-    \pgfmathsetmacro{\ry}{366 - \r*58}
-    \node[t, text width=376pt] at (64,\ry) {\fs{15}{18}\semibold \a};
-    \node[t, text width=376pt, text=muted] at (64,\ry-21) {\fs{12}{16}\b};
+      0/{LinkedIn}/{Short demo clips and pilot results for researchers, NGO leaders and administrators.},
+      1/{Instagram reels}/{``A whole survey in Tamil in 60 seconds'' for students.},
+      2/{Ready templates}/{Household survey, health visit, ration check, research consent: each a shareable page.},
+      3/{Methods courses and workshops}/{Show it where students first learn to run surveys.},
+      4/{Ambassadors and team invites}/{Students at other colleges; one researcher brings a whole field team.}} {
+    \pgfmathsetmacro{\ry}{370 - \r*58}
+    \draw[line] (64,\ry+8) -- (440,\ry+8);
+    \node[t, text width=376pt] at (64,\ry) {{\fs{12.5}{16}\semibold \a}\par\vspace{4pt}{\fs{10.5}{14.5}\color{muted}\b}};
   }
-  \draw[line] (480,92) -- (480,396);
-  \node[t, text=soft] at (520,392) {\fs{11}{14}\semibold MODEL};
-  \foreach \r/\a/\b in {
-      0/Free/{Students and individual researchers. Monthly interview credits.},
-      1/Pay per interview/{NGOs and institutions. Priced above our cost of about ₹10.},
-      2/Annual plans/{Government programmes and large teams. Can self-host, so data stays on their servers.}} {
-    \pgfmathsetmacro{\ry}{366 - \r*70}
-    \fill[surface, rounded corners=12pt] (520,\ry+8) rectangle (896,\ry-54);
-    \node[t, text width=340pt] at (540,\ry-4) {\fs{15}{18}\semibold \a};
-    \node[t, text width=340pt, text=muted] at (540,\ry-24) {\fs{12}{16}\b};
-  }
-  \node[t, text=soft] at (520,148) {\fs{11}{14}\semibold NEXT ON THE ROADMAP};
-  \node[t, text width=376pt, text=muted] at (520,128) {\fs{12.5}{17}Import ODK and KoboToolbox forms, so teams switch in minutes. Offline recording on phones, processed when the network returns.};
+  \node[t, text=soft] at (490,392) {\seclabel{Model}};
+  \card{490}{378}{406}{66}{Free}{Students and individual researchers, with monthly interview credits.}
+  \card{490}{300}{406}{66}{Pay per interview}{NGOs and institutions, priced well above our running cost.}
+  \card{490}{222}{406}{66}{Annual plans}{Government programmes and large teams, with self-hosting so data stays on their servers.}
+  \node[t, text=soft] at (490,138) {\seclabel{Next on the roadmap}};
+  \node[t, text width=406pt, text=muted] at (490,120) {\fs{11}{15}Import ODK and KoboToolbox forms, so teams switch in minutes. Offline recording on phones, processed when the network returns.};
 \end{slide}
 
 % =====================================================================================
-% 12. At a glance
+% 15. At a glance
 \begin{slide}
-  \heading{SurveySphere at a glance}{Everything above, in one place.}
+  \head{At a glance}{SurveySphere at a glance}
   \foreach \r/\a/\b in {
-      0/Product/{A voice-first survey app: the interviewer talks in any Indian language and the form fills itself, with quote and audio proof for every answer.},
-      1/Problem/{Field surveys in India are typed by hand while translating, across 121 languages, with no record of what was said.},
-      2/Users/{Students, PhD scholars, schools, NGOs, health workers and government surveyors: over 50 lakh people in India.},
-      3/Depends on/{Sarvam AI and ElevenLabs for speech; Claude Haiku or Groq to fill the form. Backups at every step, a no-AI mode, self-hostable models.},
-      4/Cost/{About ₹7–11 per 10-minute interview with everything on; about ₹2 for the core.},
-      5/Speed/{0.3 s per answer to text; the next question 2 s after an answer; the whole form in about 2 s.},
-      6/Launch/{IIIT-Bangalore students, then researchers and professors, schools and colleges, then NGOs and government.},
-      7/Team/{Aaryan Antala, Nirbhay Sharma, Kanav Bhardwaj, IIIT-Bangalore.}} {
-    \pgfmathsetmacro{\ry}{394 - \r*42}
+      0/{Product}/{A voice-first survey app: the interviewer talks in any Indian language and the form fills itself, with quote and audio proof for every answer.},
+      1/{Problem}/{Field surveys in India are typed by hand while translating, across 121 languages, with no record of what was said.},
+      2/{Users}/{Students, PhD scholars, schools, NGOs, health workers and government surveyors: over 50 lakh people in India.},
+      3/{Depends on}/{Sarvam AI for Indian-language speech and voices, ElevenLabs Scribe for who said what, Claude Haiku 5.5 to fill the form, with Groq, Gemini and no-AI rules as backups.},
+      4/{Low cost}/{One AI call per interview, cached voices, and open models self-hosted on our own GPU.},
+      5/{Speed}/{0.3 s per answer to text; the next question 2 s after an answer; the whole form in about 2 s.},
+      6/{Launch}/{IIIT-Bangalore students, then researchers and professors, schools and colleges, then NGOs and government.},
+      7/{Team}/{Aaryan Antala, Nirbhay Sharma, Kanav Bhardwaj, IIIT-Bangalore.}} {
+    \pgfmathsetmacro{\ry}{388 - \r*40}
     \draw[line] (64,\ry+8) -- (896,\ry+8);
-    \node[t, text width=150pt] at (64,\ry) {\fs{14}{17}\semibold \a};
-    \node[t, text width=668pt, text=muted] at (228,\ry) {\fs{13}{17}\b};
+    \node[t, text width=140pt] at (64,\ry) {\fs{12.5}{16}\semibold \a};
+    \node[t, text width=678pt, text=muted] at (218,\ry) {\fs{11.5}{15.5}\b};
   }
 \end{slide}
 
 % =====================================================================================
-% 13. Sources
+% 16. Sources
 \begin{slide}
-  \heading{Sources}{Public data and list prices, checked in November 2026. Speed and accuracy are our own measurements.}
-  \node[t, text width=400pt, text=muted] at (64,392) {\fs{12}{17}%
+  \head{Sources}{Where the numbers come from}
+  \node[t, text width=400pt, text=muted] at (64,392) {\fs{11}{15}%
     Census 2027 digital census and field staff: Business Standard (1 April 2026); PIB.\\[7pt]
     NFHS-5 households, field teams, languages, tablets: IIPS (rchiips.org); World Bank Microdata Library; PMC 10657051.\\[7pt]
     ASHA and Anganwadi workers: Government factsheet, as reported in September 2026.\\[7pt]
     Higher education (students, PhD scholars, colleges, faculty): AISHE 2021–22, Ministry of Education.\\[7pt]
     Schools: UDISE+ 2024–25, Ministry of Education.\\[7pt]
     NGOs: NITI Aayog NGO Darpan registrations (2024).};
-  \node[t, text width=400pt, text=muted] at (496,392) {\fs{12}{17}%
+  \node[t, text width=400pt, text=muted] at (496,392) {\fs{11}{15}%
     KoboToolbox users, organisations and 2025 surveys: KoboToolbox 2025 highlights; UNDP; ITU WSIS.\\[7pt]
     Languages: Census of India 2011, language data.\\[7pt]
     Speech vs typing: Ruan et al., ``Comparing Speech and Keyboard Text Entry for Short Messages in Two Languages on Touchscreen Phones'', Stanford University, 2016.\\[7pt]
-    Prices: Sarvam AI, ElevenLabs, Anthropic (Claude) and Groq API pricing pages.\\[7pt]
     Speed and accuracy: SurveySphere's own test runs and evaluation set (eval/ in the project repository).};
 \end{slide}
 
