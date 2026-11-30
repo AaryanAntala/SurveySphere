@@ -4,7 +4,8 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { currentUser, loadUser, mountAuth, requireUser } from './auth.js'
 import { mountForms, ownedForm } from './forms-api.js'
-import { sampleCopy, SAMPLE_FORM_ID } from './forms.js'
+import { analytics } from './analytics.js'
+import { normalizeForm, sampleCopy, SAMPLE_FORM_ID } from './forms.js'
 import { providerStatus, refreshGpuStatus } from './providers.js'
 import { createSessions, type TurnInput } from './sessions.js'
 import { createStore, type Store } from './store/db.js'
@@ -156,6 +157,14 @@ export function createApp(opts: AppOptions = {}) {
     turnLimit,
     wrap(async (req, res) => res.json(await sessions.turn(req.params.id as string, await readTurn(req), viewer(res)))),
   )
+  // Analytics across the user's forms, or one form with ?formId= (adds question quality and answers).
+  app.get('/api/analytics', requireUser, (req, res) => {
+    const forms = store.listForms(currentUser(res)!.id).map(normalizeForm)
+    const formId = typeof req.query.formId === 'string' ? req.query.formId : undefined
+    if (formId && !forms.some((f) => f.id === formId)) throw new ApiError(404, 'not_found', 'Unknown form')
+    res.json(analytics(forms, (id) => store.sessionsOfForm(id), formId))
+  })
+
   // The whole interview's audio, uploaded at Finish. 202: the transcript is made in the background.
   app.post(
     '/api/sessions/:id/recording',
