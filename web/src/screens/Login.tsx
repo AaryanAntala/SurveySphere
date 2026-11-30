@@ -90,6 +90,9 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
       <Link to="/demo" className="link auth-demo">
         Or watch a demo interview, no account needed
       </Link>
+      <Link to="/about" className="link auth-demo">
+        What is SurveySphere?
+      </Link>
     </main>
   )
 }

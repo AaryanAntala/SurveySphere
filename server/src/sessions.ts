@@ -237,6 +237,32 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       return session
     },
 
+    // Something the app itself said aloud ("The app asks" mode). Its voice is removed from the recording by
+    // echo cancellation, so it's logged here to keep the conversation whole: question, then answer.
+    sayByApp(id: string, input: { text?: unknown; language?: unknown; translation?: unknown; questionId?: unknown }, viewerId?: string): Promise<Session> {
+      return enqueue(id, async () => {
+        const { session, history } = load(id, viewerId)
+        const text = typeof input.text === 'string' ? input.text.trim().slice(0, 2000) : ''
+        if (!text) throw new ApiError(400, 'bad_text', 'text is required')
+        const str = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined)
+        const entry: LogEntry = {
+          id: randomUUID(),
+          turn: session.turns,
+          at: new Date().toISOString(),
+          speaker: 'interviewer',
+          text,
+          filled: [],
+          byApp: true,
+          ...(str(input.language, 8) ? { language: str(input.language, 8) } : {}),
+          ...(str(input.translation, 2000) ? { translation: str(input.translation, 2000) } : {}),
+          ...(str(input.questionId, 64) ? { questionId: str(input.questionId, 64) } : {}),
+        }
+        session.log = [...(session.log ?? []), entry]
+        store.save(session, history)
+        return session
+      })
+    },
+
     // The session plus the form it was taken on (for exports and the responses pages).
     withForm(id: string, viewerId?: string): { session: Session; form: Form } {
       const { session, survey } = load(id, viewerId)

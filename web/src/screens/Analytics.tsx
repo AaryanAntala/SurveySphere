@@ -56,7 +56,7 @@ export function Analytics() {
 
   return (
     <>
-      <Header backTo="/" title="Analytics" />
+      <Header />
       <main className="page an">
         <div className="an-head">
           <div>

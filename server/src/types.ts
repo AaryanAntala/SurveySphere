@@ -64,6 +64,8 @@ export type LogEntry = {
   language?: string // detected spoken language
   clipId?: string
   filled: string[] // questionIds this entry filled or changed
+  byApp?: boolean // the app said this aloud (its own question, intro or thank-you), not a person
+  questionId?: string // the question the app asked
 }
 
 export type Prompt = {

@@ -182,6 +182,7 @@ export function createApp(opts: AppOptions = {}) {
   app.patch('/api/sessions/:id/log/:entryId', (req, res) =>
     res.json(sessions.setSpeaker(req.params.id as string, req.params.entryId as string, req.body?.speaker, viewer(res))),
   )
+  app.post('/api/sessions/:id/said', wrap(async (req, res) => res.json(await sessions.sayByApp(req.params.id as string, req.body ?? {}, viewer(res)))))
   app.post('/api/sessions/:id/confirm', (req, res) => res.json(sessions.confirm(req.params.id, viewer(res))))
   // Withdraw consent: removes the interview, its answers and every audio clip. 204, or 404 if unknown.
   app.delete(

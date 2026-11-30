@@ -1,6 +1,8 @@
-import { useEffect, type ReactNode } from 'react'
-import { back, Link } from '../lib/router'
+import { useEffect, useState, type ReactNode } from 'react'
+import { signOut, useAuth } from '../lib/auth'
+import { back, Link, navigate, usePath } from '../lib/router'
 import { Icon } from './Icon'
+import { Menu } from './Menu'
 
 export function Logo({ size = 26 }: { size?: number }) {
   return (
@@ -17,32 +19,109 @@ export function useTitle(title: string) {
   }, [title])
 }
 
+const SECTIONS = [
+  { to: '/', label: 'Forms', icon: 'list' as const },
+  { to: '/analytics', label: 'Analytics', icon: 'chart' as const },
+  { to: '/about', label: 'About', icon: 'info' as const },
+]
+
+function Account() {
+  const auth = useAuth()
+  const user = auth.status === 'in' && auth.user.id !== 'guest' ? auth.user : null
+  return (
+    <>
+      <Link to="/settings" className="icon-btn" aria-label="Settings">
+        <Icon name="gear" />
+      </Link>
+      {user && (
+        <Menu
+          label="Account"
+          trigger={({ open, toggle, id }) => (
+            <button className="avatar" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-controls={id} aria-label={`Account: ${user.username}`}>
+              {user.username.slice(0, 1).toUpperCase()}
+            </button>
+          )}
+        >
+          <p className="menu-who">
+            Signed in as <b>{user.username}</b>
+          </p>
+          <button role="menuitem" onClick={() => signOut().then(() => navigate('/login', { replace: true }))}>
+            <Icon name="logout" size={18} /> Log out
+          </button>
+        </Menu>
+      )}
+    </>
+  )
+}
+
 /**
- * Top bar. Top-level pages show the logo; nested pages show a back arrow (browser history first,
- * else `backTo`) and the page title.
+ * The app bar: a soft rounded capsule that floats at the top and lifts as the page scrolls. Main pages
+ * (no `backTo`) show the logo, then on the right the sections, settings and account; inner pages show a
+ * back arrow (history first, else `backTo`) and their title.
  */
 export function Header({ title, backTo, actions }: { title?: string; backTo?: string; actions?: ReactNode }) {
+  const path = usePath()
+  const auth = useAuth()
+  const signedIn = auth.status === 'in' && auth.user.id !== 'guest'
+  // Once the page scrolls, the capsule lifts: frosted, a soft shadow, a little shorter.
+  const [lifted, setLifted] = useState(() => window.scrollY > 8)
+  useEffect(() => {
+    const onScroll = () => setLifted(window.scrollY > 8)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
   return (
-    <header className="topbar">
-      <div className="topbar-left">
-        {backTo !== undefined ? (
-          <>
-            <button className="icon-btn" onClick={() => back(backTo)} aria-label="Back">
-              <Icon name="arrowLeft" />
-            </button>
-            <Link to="/" className="brand brand-compact" aria-label="SurveySphere home">
-              <Logo size={22} />
+    <header className="appbar" data-lifted={lifted}>
+      <div className="topbar">
+        <div className="topbar-left">
+          {backTo !== undefined ? (
+            <>
+              <button className="icon-btn" onClick={() => back(backTo)} aria-label="Back">
+                <Icon name="arrowLeft" />
+              </button>
+              <Link to="/" className="brand brand-compact" aria-label="SurveySphere home">
+                <Logo size={22} />
+              </Link>
+              {title && <span className="topbar-title">{title}</span>}
+            </>
+          ) : (
+            <Link to="/" className="brand" aria-label="SurveySphere home">
+              <Logo />
+              <span className="brand-name">SurveySphere</span>
             </Link>
-            {title && <span className="topbar-title">{title}</span>}
-          </>
-        ) : (
-          <Link to="/" className="brand" aria-label="SurveySphere home">
-            <Logo />
-            SurveySphere
-          </Link>
-        )}
+          )}
+        </div>
+        <div className="topbar-actions">
+          {actions}
+          {backTo === undefined && !signedIn && (
+            // Visitors (e.g. on About) see what they can open without an account, and a way in.
+            <>
+              <nav className="appnav" aria-label="Sections">
+                <Link to="/about" className="appnav-link" aria-current={path === '/about' ? 'page' : undefined}>
+                  <Icon name="info" size={16} />
+                  About
+                </Link>
+              </nav>
+              <Link to="/login" className="btn btn-primary btn-sm">
+                Log in
+              </Link>
+            </>
+          )}
+          {backTo === undefined && signedIn && (
+            <>
+              <nav className="appnav" aria-label="Sections">
+                {SECTIONS.map((s) => (
+                  <Link key={s.to} to={s.to} className="appnav-link" aria-current={path === s.to ? 'page' : undefined}>
+                    <Icon name={s.icon} size={16} />
+                    {s.label}
+                  </Link>
+                ))}
+              </nav>
+              <Account />
+            </>
+          )}
+        </div>
       </div>
-      {actions && <div className="topbar-actions">{actions}</div>}
     </header>
   )
 }

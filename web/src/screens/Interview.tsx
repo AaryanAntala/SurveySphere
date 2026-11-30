@@ -4,7 +4,7 @@ import { Header, useTitle } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { ListenBar } from '../components/ListenBar'
 import { api, applyLocal, PipelineUnavailable } from '../lib/api'
-import { conflicts, missingRequired, statusOf, visibleQuestions } from '../lib/form'
+import { conflicts, displayValue, missingRequired, statusOf, visibleQuestions } from '../lib/form'
 import { langName } from '../lib/languages'
 import { Listener } from '../lib/listener'
 import { RealtimeListener } from '../lib/realtime'
@@ -106,7 +106,7 @@ export function Interview({
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [recorded, setRecorded] = useState(0)
   const [filling, setFilling] = useState<{ done: number; total: number } | null>(null)
-  const [asking, setAsking] = useState<{ id: string; phase: 'speaking' | 'listening' } | null>(null)
+  const [asking, setAsking] = useState<{ id: string; phase: 'speaking' | 'listening' | 'moving'; got?: string } | null>(null)
   const askingRef = useRef<string | null>(null)
   const listeningFor = useRef<string | null>(null) // the asked question, once the app has finished saying it
   const skipped = useRef(new Set<string>())
@@ -225,7 +225,10 @@ export function Interview({
         }
         queue.current.push({ ...seg, askedQuestionId })
         setRecorded(queue.current.length)
-        if (fromApp) h.filled = true // fill-after: an answer was given, the form fills at the end
+        if (fromApp) {
+          h.filled = true // fill-after: an answer was given, the form fills at the end
+          h.filledAt = Date.now()
+        }
         return
       }
       setBusy((b) => b + 1)
@@ -247,7 +250,13 @@ export function Interview({
         const entries = r.log?.length ? r.log : [{ ...shown, id: shown.id.replace('draft-', ''), text: r.transcript || shown.text, filled: r.updates.map((u) => u.questionId), clipId: r.updates[0]?.clipId }]
         setLog((l) => l.flatMap((e) => (e.id === shown.id ? entries : [e])))
         onCommand.current(r.command)
-        if (fromApp && r.session.answers[askedQuestionId!]) h.filled = true
+        const caught = fromApp ? r.session.answers[askedQuestionId!] : undefined
+        if (caught) {
+          h.filled = true
+          h.filledAt = Date.now()
+          const cq = form.questions.find((x) => x.id === askedQuestionId)
+          if (cq) setAsking((a) => (a && a.id === askedQuestionId ? { ...a, got: displayValue(cq, caught, formLang) } : a))
+        }
       } catch (e) {
         patch({})
         if (e instanceof PipelineUnavailable) {
@@ -276,9 +285,17 @@ export function Interview({
     `Namaste. ${name ? `I am ${name}. ` : ''}This app will ask you the questions on my behalf, in ${langName(respLang)}, so that it is easy for you to answer. Please answer after each question.`
   const THANKS = 'That was the last question. Thank you very much for your time!'
   // Spoken lines of the app's own (intro, thank-you) in the respondent's language, translated once.
+  // Everything the app says aloud is also written to the conversation (its voice isn't in the recording).
+  const logSaid = (line: { text: string; language: string; translation?: string; questionId?: string }) => {
+    if (!sessionRef.current.id.startsWith('local-')) api.saidByApp(sessionRef.current.id, line).catch(() => {})
+  }
   const say = async (en: string) => {
-    if (respLang === 'en') return speak(en, 'en')
+    if (respLang === 'en') {
+      logSaid({ text: en, language: 'en' })
+      return speak(en, 'en')
+    }
     const t = await api.translateText(en, respLang).catch(() => null)
+    logSaid({ text: t?.text ?? en, language: t ? respLang : 'en', translation: t ? en : undefined })
     return speak(t?.text ?? en, t ? respLang : 'en')
   }
   const introduced = useRef(false)
@@ -305,35 +322,48 @@ export function Interview({
     }
     const sp = spoken(q)
     setLog((l) => [...l, localEntry('interviewer', sp.text, { language: sp.lang, translation: sp.lang !== formLang ? L(q.label) : undefined })])
+    logSaid({ text: sp.text, language: sp.lang, translation: sp.lang !== formLang ? L(q.label) : undefined, questionId: q.id })
     await speak(sp.text, sp.lang)
     if (askingRef.current !== q.id) return // skipped, switched off or finished meanwhile
     await sleep(400) // let the room go quiet: the end of our own voice isn't an answer
     if (askingRef.current !== q.id) return
     setAsking({ id: q.id, phase: 'listening' })
     listeningFor.current = q.id
-    heard.current = { start: Date.now(), lastVoice: 0, spoke: false, filled: false, pending: 0 }
+    heard.current = { start: Date.now(), lastVoice: 0, spoke: false, filled: false, filledAt: 0, pending: 0 }
     listener.current?.resume()
     watchAnswer(q.id)
   }
 
-  // Is the asked question answered? Decided by what happened, not by one fragment:
-  //  filled + 1.2 s quiet → next · spoke but not filled → wait while they talk, move on after 5 s quiet
-  //  · nothing said for 15 s → move on. Never re-asks by itself (Repeat is one tap).
-  const heard = useRef({ start: 0, lastVoice: 0, spoke: false, filled: false, pending: 0 })
+  // Moving on. A captured answer moves on by itself 1.5 s later (they may still be finishing the sentence).
+  // Nothing else does: silence can't be trusted in a real room (a fan or a TV never goes quiet), so the
+  // interviewer taps Next question when the answer wasn't caught. Never re-asks by itself.
+  const heard = useRef({ start: 0, lastVoice: 0, spoke: false, filled: false, filledAt: 0, pending: 0 })
   const watchAnswer = (id: string) => {
     const tick = () => {
       if (askingRef.current !== id || listeningFor.current !== id) return
       const h = heard.current
-      const now = Date.now()
-      const quiet = now - Math.max(h.lastVoice, h.start)
-      const next = h.pending > 0 ? false : h.filled ? quiet > 1200 : h.spoke ? quiet > 5000 : now - h.start > 15000
-      if (next) {
-        if (!h.filled) skipped.current.add(id)
-        return void askQuestion(nextToAsk())
-      }
+      if (h.filled && h.pending === 0 && Date.now() - h.filledAt > 1500) return void askQuestion(nextToAsk())
       retry.current = setTimeout(tick, 250)
     }
     retry.current = setTimeout(tick, 250)
+  }
+  // Next question (the interviewer's tap): hand over what was just said, give it a moment to be
+  // understood, then move on. If it still isn't captured, the question goes to the missed list.
+  const goNext = async (id: string) => {
+    if (askingRef.current !== id || asking?.phase === 'moving') return
+    clearTimeout(retry.current)
+    setAsking((a) => a && { ...a, phase: 'moving' })
+    const h = heard.current
+    listener.current?.pause() // commits the sentence in progress, still counted as this question's answer
+    const t0 = Date.now()
+    while (Date.now() - t0 < 4500 && askingRef.current === id) {
+      if (h.filled && h.pending === 0) break
+      if (h.pending === 0 && Date.now() - t0 > 1500) break // nothing more on its way
+      await sleep(150)
+    }
+    if (askingRef.current !== id) return
+    if (!h.filled) skipped.current.add(id)
+    askQuestion(nextToAsk())
   }
   const stopAsking = () => {
     clearTimeout(retry.current)
@@ -383,17 +413,6 @@ export function Interview({
     [form.id, addTurn, toast],
   )
 
-  // Speech while the app waits for an answer keeps it waiting (they're still talking).
-  const noteVoice = () => {
-    if (listeningFor.current) {
-      heard.current.lastVoice = Date.now()
-      heard.current.spoke = true
-    }
-  }
-  const levelAndVoice = (v: number) => {
-    setLevel(v)
-    if (v > 0.12) noteVoice()
-  }
   // ElevenLabs realtime first (words appear as they're spoken); else clips per pause; else Chrome speech.
   const startListening = useCallback(async () => {
     const onError = (k: string) => toast(k === 'denied' ? 'Microphone blocked. Allow it in the browser’s site settings, then press resume.' : 'Couldn’t start the microphone.')
@@ -401,7 +420,7 @@ export function Interview({
     const h = health ?? (await api.health().catch(() => null))
     if (h?.providers.stt.some((p) => p.name === 'elevenlabs' && p.ready)) {
       // No live transcript on screen (it distracted); the full one is made from the recording afterwards.
-      const rt = new RealtimeListener({ onPartial: (t) => t && noteVoice(), onCommit: (c) => onSegment({ draft: c.text, language: c.language, audio: c.audio, ms: c.ms }), onLevel: levelAndVoice, onError })
+      const rt = new RealtimeListener({ onPartial: () => {}, onCommit: (c) => onSegment({ draft: c.text, language: c.language, audio: c.audio, ms: c.ms }), onLevel: setLevel, onError })
       listener.current = rt
       // When this listening stretch ends (Finish, Continue later, leaving), upload its recording.
       rt.recording().then((b) => b && api.uploadRecording(sessionRef.current.id, b).catch(() => {}))
@@ -807,7 +826,7 @@ export function Interview({
                 <div className="asking-top">
                   <span className="asking-state">
                     <span className="asking-dot" aria-hidden />
-                    {asking.phase === 'speaking' ? 'Asking' : 'Listening for the answer'}
+                    {asking.phase === 'speaking' ? 'Asking' : asking.phase === 'moving' ? 'Moving on…' : asking.got ? 'Got it' : 'Listening for the answer'}
                   </span>
                   <span className="muted num">
                     {form.questions.indexOf(q) + 1} / {form.questions.length}
@@ -817,19 +836,20 @@ export function Interview({
                   {sp.translatedLabel ?? L(q.label)}
                 </p>
                 {sp.translatedLabel && sp.translatedLabel !== L(q.label) && <p className="asking-alt">{L(q.label)}</p>}
+                {asking.got && (
+                  <p className="asking-got">
+                    <Icon name="check" size={16} />
+                    {asking.got}
+                  </p>
+                )}
                 <div className="asking-actions">
-                  <button className="btn btn-quiet btn-sm" onClick={() => askQuestion(q)}>
+                  <button className="btn btn-quiet btn-sm" onClick={() => askQuestion(q)} disabled={asking.phase === 'moving'}>
                     <Icon name="speaker" size={16} />
                     Repeat
                   </button>
-                  <button
-                    className="btn btn-quiet btn-sm"
-                    onClick={() => {
-                      skipped.current.add(q.id)
-                      askQuestion(nextToAsk())
-                    }}
-                  >
-                    Skip
+                  <button className="btn btn-sm asking-next" onClick={() => goNext(q.id)} disabled={asking.phase !== 'listening'}>
+                    Next question
+                    <Icon name="chevron" size={16} />
                   </button>
                 </div>
               </div>

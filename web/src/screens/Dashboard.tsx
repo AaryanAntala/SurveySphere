@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { Header, useTitle } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { Menu } from '../components/Menu'
+import { Sheet } from '../components/Sheets'
 import { Templates } from '../components/Templates'
 import { api } from '../lib/api'
-import { signOut, useAuth } from '../lib/auth'
+import { useAuth } from '../lib/auth'
 import { langName } from '../lib/languages'
 import { Link, navigate } from '../lib/router'
 import { tr, type FormSummary, type ResponseSummary } from '../lib/types'
@@ -76,11 +77,12 @@ function useStats(rs: Row[]) {
   }, [rs])
 }
 
-export function Dashboard({ onSettings }: { onSettings: () => void }) {
+export function Dashboard() {
   useTitle('Home')
   const auth = useAuth()
   const [data, setData] = useState<Data | null>(null)
   const [error, setError] = useState('')
+  const [picking, setPicking] = useState(false)
   const reload = () => loadAll().then(setData, (e) => setError(e.message || 'Could not load your forms.'))
   useEffect(() => {
     reload()
@@ -103,36 +105,7 @@ export function Dashboard({ onSettings }: { onSettings: () => void }) {
 
   return (
     <>
-      <Header
-        actions={
-          <>
-            <Link to="/analytics" className="btn btn-quiet btn-sm nav-btn">
-              <Icon name="chart" size={16} />
-              Analytics
-            </Link>
-            <button className="icon-btn" onClick={onSettings} aria-label="Settings">
-              <Icon name="gear" />
-            </button>
-            {user && (
-              <Menu
-                label="Account"
-                trigger={({ open, toggle, id }) => (
-                  <button className="avatar" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-controls={id} aria-label={`Account: ${user.username}`}>
-                    {user.username.slice(0, 1).toUpperCase()}
-                  </button>
-                )}
-              >
-                <p className="menu-who">
-                  Signed in as <b>{user.username}</b>
-                </p>
-                <button role="menuitem" onClick={() => signOut().then(() => navigate('/login', { replace: true }))}>
-                  <Icon name="logout" size={18} /> Log out
-                </button>
-              </Menu>
-            )}
-          </>
-        }
-      />
+      <Header />
       <main className="page dash">
         <section className="dash-hero">
           <div>
@@ -147,10 +120,10 @@ export function Dashboard({ onSettings }: { onSettings: () => void }) {
             </p>
           </div>
           <div className="dash-hero-actions">
-            <Link to="/demo" className="btn btn-quiet">
-              <Icon name="play" size={14} />
-              Watch demo
-            </Link>
+            <button className="btn btn-quiet" onClick={() => setPicking(true)}>
+              <Icon name="copy" size={16} />
+              Start from a template
+            </button>
             <Link to="/forms/new" className="btn btn-primary">
               <Icon name="plus" size={18} />
               New form
@@ -168,7 +141,6 @@ export function Dashboard({ onSettings }: { onSettings: () => void }) {
 
         {data && (
           <>
-            <Templates />
             <div className="dash-layout dash-layout-full">
             <section className="dash-section dash-forms" aria-labelledby="forms-h">
               <div className="section-head">
@@ -249,6 +221,11 @@ export function Dashboard({ onSettings }: { onSettings: () => void }) {
           </>
         )}
       </main>
+      {picking && (
+        <Sheet title="Start from a template" onClose={() => setPicking(false)} wide>
+          <Templates bare />
+        </Sheet>
+      )}
     </>
   )
 }

@@ -155,3 +155,14 @@ test("the respondent's name comes from the conversation when none was typed", as
     app.close()
   }
 })
+
+test("what the app says aloud is kept in the conversation, in order", async () => {
+  const { body: s } = await json('POST', '/sessions', { surveyId: 'health_household_v1', language: 'gu', consent: true })
+  const q = await json('POST', `/sessions/${s.id}/said`, { text: 'તમારી ઉંમર કેટલી છે?', language: 'gu', translation: 'How old are you?', questionId: 'respondent_age' })
+  assert.equal(q.status, 200)
+  const e = q.body.log.at(-1)
+  assert.deepEqual([e.speaker, e.byApp, e.language, e.questionId, e.translation], ['interviewer', true, 'gu', 'respondent_age', 'How old are you?'])
+  const a = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'meri umar 34 hai', speaker: 'respondent', askedQuestionId: 'respondent_age' })
+  assert.deepEqual(a.body.session.log.map((x: any) => x.speaker), ['interviewer', 'respondent'])
+  assert.equal((await json('POST', `/sessions/${s.id}/said`, { text: ' ' })).status, 400)
+})

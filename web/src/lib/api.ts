@@ -100,6 +100,9 @@ export const api = {
   },
 
   clipUrl: (clipId: string) => `/api/clips/${clipId}`,
+  /** Log a line the app said aloud (its question, intro or thank-you) so the conversation stays whole. */
+  saidByApp: (sessionId: string, line: { text: string; language: string; translation?: string; questionId?: string }) =>
+    send('POST', `/api/sessions/${sessionId}/said`, line).then((r) => json<Session>(r)),
   analytics: (formId?: string) => fetch(`/api/analytics${formId ? `?formId=${encodeURIComponent(formId)}` : ''}`).then((r) => json<any>(r)),
   /** The whole interview's audio; the server makes the speaker-separated transcript from it. */
   async uploadRecording(sessionId: string, audio: Blob): Promise<Session> {
