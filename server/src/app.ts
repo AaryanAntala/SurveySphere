@@ -223,7 +223,8 @@ export function createApp(opts: AppOptions = {}) {
     wrap(async (req, res) => {
       const text = typeof req.body?.text === 'string' ? req.body.text.trim() : ''
       if (!text) throw new ApiError(400, 'bad_text', 'text is required')
-      const out = await speak(text, typeof req.body?.language === 'string' ? req.body.language : 'hi')
+      const voice = typeof req.body?.voice === 'string' ? req.body.voice : undefined // 'interviewer' | 'respondent'
+      const out = await speak(text, typeof req.body?.language === 'string' ? req.body.language : 'hi', voice)
       if (!out) throw new ApiError(404, 'tts_unavailable', 'TTS key not set')
       res.type(out.mime).send(out.audio)
     }),
