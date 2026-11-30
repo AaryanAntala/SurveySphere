@@ -89,7 +89,7 @@ export function createApp(opts: AppOptions = {}) {
     addDefaultForms(store, user.id)
   })
   // Accounts made before the default forms existed get them too (once).
-  for (const id of store.userIds()) addDefaultForms(store, id)
+  for (const id of store.usersWithoutDefaults()) addDefaultForms(store, id)
 
   mountForms(app, store, wrap, requireUser)
 

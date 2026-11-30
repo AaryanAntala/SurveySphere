@@ -53,6 +53,13 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
     UPDATE sessions SET form_id = json_extract(data, '$.surveyId') WHERE form_id IS NULL`)
   }
   db.exec('CREATE INDEX IF NOT EXISTS sessions_by_form ON sessions (form_id, created_at)')
+  // Whether an account has been given the default forms, so deleting them all doesn't bring them back
+  // at the next restart. Accounts that already have one count as done.
+  const userCols = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name)
+  if (!userCols.includes('defaults_added')) {
+    db.exec(`ALTER TABLE users ADD COLUMN defaults_added INTEGER NOT NULL DEFAULT 0;
+    UPDATE users SET defaults_added = 1 WHERE id IN (SELECT owner_id FROM forms WHERE json_extract(data, '$.seed') IS NOT NULL)`)
+  }
 
   const insert = db.prepare('INSERT INTO sessions (id, created_at, data, form_id) VALUES (?, ?, ?, ?)')
   const sessionsOf = db.prepare('SELECT data FROM sessions WHERE form_id = ? ORDER BY created_at DESC')
@@ -147,8 +154,15 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
       const r = userByName.get(username) as (UserRow & { password_hash: string }) | undefined
       return r ? { user: toUser(r), passwordHash: r.password_hash } : null
     },
-    userIds(): string[] {
-      return (db.prepare('SELECT id FROM users').all() as { id: string }[]).map((r) => r.id)
+    /** Accounts that haven't been given the default forms yet. */
+    usersWithoutDefaults(): string[] {
+      return (db.prepare('SELECT id FROM users WHERE defaults_added = 0').all() as { id: string }[]).map((r) => r.id)
+    },
+    hasDefaults(id: string): boolean {
+      return (db.prepare('SELECT defaults_added FROM users WHERE id = ?').get(id) as { defaults_added: number } | undefined)?.defaults_added === 1
+    },
+    markDefaultsAdded(id: string) {
+      db.prepare('UPDATE users SET defaults_added = 1 WHERE id = ?').run(id)
     },
     getUser(id: string): User | null {
       const r = userById.get(id) as UserRow | undefined
