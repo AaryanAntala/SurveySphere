@@ -165,6 +165,9 @@ test("what the app says aloud is kept in the conversation, in order", async () =
   const a = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'meri umar 34 hai', speaker: 'respondent', askedQuestionId: 'respondent_age' })
   assert.deepEqual(a.body.session.log.map((x: any) => x.speaker), ['interviewer', 'respondent'])
   assert.equal((await json('POST', `/sessions/${s.id}/said`, { text: ' ' })).status, 400)
+  await json('POST', `/sessions/${s.id}/confirm`)
+  assert.equal((await json('POST', `/sessions/${s.id}/said`, { text: 'thank you' })).status, 409)
+})
 
 test('a recording uploaded while the last turn is still saving is not lost', async () => {
   const slow: Extractor = async (input) => {

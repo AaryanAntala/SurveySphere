@@ -242,6 +242,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
     sayByApp(id: string, input: { text?: unknown; language?: unknown; translation?: unknown; questionId?: unknown }, viewerId?: string): Promise<Session> {
       return enqueue(id, async () => {
         const { session, history } = load(id, viewerId)
+        assertEditable(session)
         const text = typeof input.text === 'string' ? input.text.trim().slice(0, 2000) : ''
         if (!text) throw new ApiError(400, 'bad_text', 'text is required')
         const str = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined)
