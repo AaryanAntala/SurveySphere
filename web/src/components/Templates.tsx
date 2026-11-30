@@ -6,7 +6,7 @@ import { TYPES } from '../screens/FormEditor'
 import { Icon } from './Icon'
 
 /** Ready-made forms for the people we build for. One tap makes an editable copy in your account. */
-export function Templates() {
+export function Templates({ bare }: { bare?: boolean }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
   const use = async (t: Template) => {
@@ -21,11 +21,15 @@ export function Templates() {
     }
   }
   return (
-    <section className="tpl-section" aria-labelledby="tpl-h">
-      <div className="section-head">
-        <h2 id="tpl-h">Start from a template</h2>
-        <span className="muted small">Ready to use in English and Hindi. Edit anything after.</span>
-      </div>
+    <section className="tpl-section" aria-label="Templates">
+      {bare ? (
+        <p className="muted small tpl-lead">Ready-made forms based on real survey instruments, in English and Hindi. Pick one and edit anything after.</p>
+      ) : (
+        <div className="section-head">
+          <h2>Start from a template</h2>
+          <span className="muted small">Ready to use in English and Hindi. Edit anything after.</span>
+        </div>
+      )}
       {error && (
         <p className="form-error" role="alert">
           {error}
