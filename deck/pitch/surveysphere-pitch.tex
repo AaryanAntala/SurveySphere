@@ -83,16 +83,17 @@
 \begin{document}
 
 % =====================================================================================
-% 1. Title
+% 1. Title: the earlier deck's opening layout (white page, theme line, statement heading,
+%    description, language pill, team in the footer), with the SurveySphere mark and name.
 \begin{slide}
-  \node[t, text=soft] at (64,420) {\seclabel{India Runs on Voice \,·\, Scaler × Wispr Flow \,·\, Public infrastructure and civic services}};
-  \brandmark{82,377}{18}
-  \node[anchor=base west, inner sep=0] at (110,366) {\fs{30}{30}\extrabold SurveySphere};
-  \node[t, text width=760pt] at (64,330) {\fs{40}{46}\bfseries Talk with the respondent.\\ The form fills itself.};
-  \node[t, text width=600pt, text=muted] at (64,226) {\fs{14}{21}A voice-first survey app for India. The interviewer simply talks, in any Indian language, and the questionnaire fills itself live. Every answer keeps the respondent's own words and an audio clip as proof.};
-  \node[t, fill=ink, text=white, rounded corners=11pt, inner xsep=12pt, inner ysep=6pt] at (64,146) {\fs{10.5}{13}\semibold One tap to listen \,·\, {\deva हिंदी} \,·\, English \,·\, Hinglish \,·\, {\kann ಕನ್ನಡ} \,·\, {\tamil தமிழ்}};
-  \node[anchor=base west, inner sep=0] at (64,72) {\fs{13}{16}\semibold Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj};
-  \node[anchor=base west, inner sep=0, text=muted] at (64,52) {\fs{12}{15}IIIT-Bangalore};
+  \node[t, text=soft] at (64,432) {\seclabel{India Runs on Voice \,·\, Scaler × Wispr Flow \,·\, Public infrastructure and civic services}};
+  \brandmark{82,388}{18}
+  \node[anchor=base west, inner sep=0] at (110,377) {\fs{28}{28}\extrabold SurveySphere};
+  \node[t, text width=800pt] at (64,348) {\fs{44}{50}\bfseries Talk with the respondent.\\ The form fills itself.};
+  \node[t, text width=640pt, text=muted] at (64,240) {\fs{17}{26}A voice-first survey app for India. The interviewer simply talks, in any Indian language, and the questionnaire fills itself live. Every answer keeps the respondent's own words and an audio clip as proof.};
+  \node[t, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (64,146) {\fs{12}{15}\semibold One tap to listen \,·\, {\deva हिंदी} \,·\, English \,·\, Hinglish \,·\, {\kann ಕನ್ನಡ} \,·\, {\tamil தமிழ்}};
+  \node[anchor=base west, inner sep=0, text=soft] at (64,24) {\fs{8.5}{10}SurveySphere};
+  \node[anchor=base east, inner sep=0, text=soft] at (896,24) {\fs{8.5}{10}Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj \,·\, IIIT-Bangalore};
 \end{slide}
 
 % =====================================================================================
@@ -258,7 +259,7 @@
 % =====================================================================================
 % 11. Why SurveySphere
 \begin{slide}
-  \head{Why SurveySphere}{Why SurveySphere, and not what people use today}
+  \head{Comparison}{Why SurveySphere}
   \fill[card, rounded corners=9pt] (743,400) rectangle (896,96);
   \foreach \cx/\h/\e in {
       361.5/{Typed survey apps}/{KoboToolbox, ODK, Google Forms},
@@ -380,21 +381,16 @@
 \end{slide}
 
 % =====================================================================================
-% 16. Sources
+% 16. Thank you
 \begin{slide}
-  \head{Sources}{Where the numbers come from}
-  \node[t, text width=400pt, text=muted] at (64,392) {\fs{11}{15}%
-    Census 2027 digital census and field staff: Business Standard (1 April 2026); PIB.\\[7pt]
-    NFHS-5 households, field teams, languages, tablets: IIPS (rchiips.org); World Bank Microdata Library; PMC 10657051.\\[7pt]
-    ASHA and Anganwadi workers: Government factsheet, as reported in September 2026.\\[7pt]
-    Higher education (students, PhD scholars, colleges, faculty): AISHE 2021–22, Ministry of Education.\\[7pt]
-    Schools: UDISE+ 2024–25, Ministry of Education.\\[7pt]
-    NGOs: NITI Aayog NGO Darpan registrations (2024).};
-  \node[t, text width=400pt, text=muted] at (496,392) {\fs{11}{15}%
-    KoboToolbox users, organisations and 2025 surveys: KoboToolbox 2025 highlights; UNDP; ITU WSIS.\\[7pt]
-    Languages: Census of India 2011, language data.\\[7pt]
-    Speech vs typing: Ruan et al., ``Comparing Speech and Keyboard Text Entry for Short Messages in Two Languages on Touchscreen Phones'', Stanford University, 2016.\\[7pt]
-    Speed and accuracy: SurveySphere's own test runs and evaluation set (eval/ in the project repository).};
+  \node[t, text=soft] at (64,432) {\seclabel{Thank you}};
+  \brandmark{82,388}{18}
+  \node[anchor=base west, inner sep=0] at (110,377) {\fs{28}{28}\extrabold SurveySphere};
+  \node[t, text width=800pt] at (64,348) {\fs{44}{50}\bfseries Thank you.};
+  \node[t, text width=640pt, text=muted] at (64,288) {\fs{17}{26}Talk with the respondent. The form fills itself, in any Indian language, with proof for every answer.};
+  \node[t, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (64,214) {\fs{12}{15}\semibold Try the demo: log in as Aaryan, password demo123};
+  \node[anchor=base west, inner sep=0, text=soft] at (64,24) {\fs{8.5}{10}SurveySphere};
+  \node[anchor=base east, inner sep=0, text=soft] at (896,24) {\fs{8.5}{10}Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj \,·\, IIIT-Bangalore};
 \end{slide}
 
 \end{document}
