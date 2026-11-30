@@ -7,6 +7,7 @@ import { stopSpeaking } from './lib/speak'
 import { loadUser, useAuth } from './lib/auth'
 import { back, Link, match, navigate, usePath } from './lib/router'
 import type { Form, Health, Session } from './lib/types'
+import { Analytics } from './screens/Analytics'
 import { Dashboard } from './screens/Dashboard'
 import { Done } from './screens/Done'
 import { FormEditor } from './screens/FormEditor'
@@ -70,6 +71,7 @@ function route(path: string, health: Health | null, settings: ReactNode): Page {
   if (match('/demo', path)) return { el: <DemoRoute health={health} /> }
   if (match('/', path)) return { el: <Dashboard onSettings={() => navigate('/settings')} />, auth: true }
   if (match('/settings', path)) return { el: settings, auth: true }
+  if (match('/analytics', path)) return { el: <Analytics />, auth: true }
   if (match('/forms/new', path)) return { el: <FormEditor key="new" />, auth: true }
   if ((m = match('/forms/:id/edit', path))) return { el: <FormEditor key={m.id} formId={m.id} />, auth: true }
   if ((m = match('/forms/:id/responses', path))) return { el: <Responses formId={m.id} />, auth: true }

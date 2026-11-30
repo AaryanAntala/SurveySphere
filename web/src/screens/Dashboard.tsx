@@ -46,7 +46,6 @@ const greeting = () => {
   const h = new Date().getHours()
   return h < 5 ? 'Working late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
-const pct = (n: number) => `${Math.round(n * 100)}%`
 
 function useStats(rs: Row[]) {
   return useMemo(() => {
@@ -101,13 +100,16 @@ export function Dashboard({ onSettings }: { onSettings: () => void }) {
   }
 
   const hasData = (data?.responses.length ?? 0) > 0
-  const trend = stats.week - stats.lastWeek
 
   return (
     <>
       <Header
         actions={
           <>
+            <Link to="/analytics" className="btn btn-quiet btn-sm nav-btn">
+              <Icon name="chart" size={16} />
+              Analytics
+            </Link>
             <button className="icon-btn" onClick={onSettings} aria-label="Settings">
               <Icon name="gear" />
             </button>
@@ -167,7 +169,7 @@ export function Dashboard({ onSettings }: { onSettings: () => void }) {
         {data && (
           <>
             <Templates />
-            <div className="dash-layout">
+            <div className="dash-layout dash-layout-full">
             <section className="dash-section dash-forms" aria-labelledby="forms-h">
               <div className="section-head">
                 <h2 id="forms-h">Forms</h2>
@@ -243,56 +245,6 @@ export function Dashboard({ onSettings }: { onSettings: () => void }) {
               )}
             </section>
 
-            <aside className="dash-side" aria-label="Overview">
-              <section className="side-card">
-                <h2>Overview</h2>
-                <dl className="kpis" aria-label="Summary">
-                  <div>
-                    <dt>Interviews</dt>
-                    <dd className="num">{stats.total}</dd>
-                    <p>all time</p>
-                  </div>
-                  <div>
-                    <dt>This week</dt>
-                    <dd className="num">{stats.week}</dd>
-                    <p data-trend={trend > 0 ? 'up' : trend < 0 ? 'down' : 'flat'}>
-                      {trend === 0 ? 'same as last week' : `${trend > 0 ? '+' : '−'}${Math.abs(trend)} vs last week`}
-                    </p>
-                  </div>
-                  <div>
-                    <dt>Completed</dt>
-                    <dd className="num">{hasData ? pct(stats.completion) : '—'}</dd>
-                    <p>
-                      {stats.done} of {stats.total} confirmed
-                    </p>
-                  </div>
-                  <div>
-                    <dt>Questions answered</dt>
-                    <dd className="num">{hasData ? pct(stats.coverage) : '—'}</dd>
-                    <p>average per interview</p>
-                  </div>
-                </dl>
-
-              </section>
-              <section className="side-card">
-                <h2>Languages spoken</h2>
-                {stats.languages.length ? (
-                  <ul className="hbars">
-                    {stats.languages.slice(0, 5).map(([code, n]) => (
-                      <li key={code}>
-                        <span className="hb-label">{langName(code)}</span>
-                        <span className="hb-track">
-                          <span className="hb-fill" style={{ width: `${(n / stats.languages[0][1]) * 100}%` }} />
-                        </span>
-                        <span className="num hb-n">{n}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="muted small">No interviews yet. Respondents can answer in 100+ languages.</p>
-                )}
-              </section>
-            </aside>
             </div>
           </>
         )}
