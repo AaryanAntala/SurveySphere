@@ -2848,3 +2848,94 @@ textarea.ed-title {
   width: 100%;
   margin-bottom: 12px;
 }
+
+/* Settings */
+.settings {
+  overflow-y: auto;
+  padding: 4px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.settings h3 {
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+  margin-bottom: 8px;
+}
+.set-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+.set-status svg {
+  flex: none;
+  margin-top: 2px;
+}
+.set-status[data-on='true'] svg {
+  color: #1a7f45;
+}
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.set-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.set-row small {
+  color: var(--ink-3);
+  font-size: var(--fs-tiny);
+}
+.set-row select {
+  font: inherit;
+  font-size: var(--fs-small);
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  max-width: 45%;
+}
+.set-seg {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface);
+}
+.set-seg button {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-small);
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.set-seg button[aria-checked='true'] {
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+@media (max-width: 520px) {
+  .set-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .set-row select {
+    max-width: none;
+  }
+}
