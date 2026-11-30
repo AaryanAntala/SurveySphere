@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Logo, useTitle } from '../components/Header'
 import { api, type ApiErr } from '../lib/api'
 import { signedIn } from '../lib/auth'
@@ -10,23 +10,21 @@ const DEMO = { username: 'Aaryan', password: 'demo123' }
 export function Login({ mode }: { mode: 'login' | 'signup' }) {
   const signup = mode === 'signup'
   useTitle(signup ? 'Create account' : 'Log in')
-  const prefill = !signup && new URLSearchParams(location.search).get('demo') === '1'
-  const [username, setUsername] = useState(prefill ? DEMO.username : '')
-  const [password, setPassword] = useState(prefill ? DEMO.password : '')
-  useEffect(() => {
-    // Arriving from sign-up's demo link: the page stays mounted, so fill in here too.
-    if (prefill) (setUsername(DEMO.username), setPassword(DEMO.password))
-  }, [prefill])
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const next = new URLSearchParams(location.search).get('next') || '/'
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault()
+    go(signup ? 'signup' : 'login', username, password)
+  }
+  const go = async (how: 'login' | 'signup', name: string, pass: string) => {
     setError('')
     setBusy(true)
     try {
-      const user = await (signup ? api.signup : api.login)(username.trim().toLowerCase(), password)
+      const user = await (how === 'signup' ? api.signup : api.login)(name.trim().toLowerCase(), pass)
       signedIn(user)
       navigate(next.startsWith('/') ? next : '/', { replace: true })
     } catch (err) {
@@ -55,36 +53,6 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
           A voice-first survey app. Talk with the respondent in any Indian language, and the form fills itself, with their own words and audio kept as proof.
         </p>
       </div>
-      <section className="auth-demo-box" aria-label="Demo account">
-        <b>Trying it out? Use the demo account</b>
-        <dl>
-          <div>
-            <dt>Username</dt>
-            <dd>{DEMO.username}</dd>
-          </div>
-          <div>
-            <dt>Password</dt>
-            <dd>{DEMO.password}</dd>
-          </div>
-        </dl>
-        {signup ? (
-          <Link to="/login?demo=1" className="btn btn-quiet btn-sm btn-block">
-            Log in with the demo account
-          </Link>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-quiet btn-sm btn-block"
-            onClick={() => {
-              setUsername(DEMO.username)
-              setPassword(DEMO.password)
-              setError('')
-            }}
-          >
-            Fill in the demo account
-          </button>
-        )}
-      </section>
       <form className="auth-card" onSubmit={submit}>
         <label className="field-label">
           Username
@@ -99,7 +67,7 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
             title="Letters, numbers, dot, dash or underscore"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            autoFocus={!prefill}
+            autoFocus
           />
         </label>
         <label className="field-label">
@@ -123,19 +91,24 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
         <button className="btn btn-primary btn-block" disabled={busy}>
           {busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}
         </button>
+        <button type="button" className="btn btn-quiet btn-block auth-demo-login" disabled={busy} onClick={() => go('login', DEMO.username, DEMO.password)}>
+          Click to login via demo account
+        </button>
         <p className="auth-switch">
           {signup ? 'Already have an account? ' : 'New here? '}
-          <Link to={(signup ? '/login' : '/signup') + location.search.replace(/[?&]demo=1/, '')} replace>
+          <Link to={(signup ? '/login' : '/signup') + location.search} replace>
             {signup ? 'Log in' : 'Create an account'}
           </Link>
         </p>
       </form>
-      <Link to="/demo" className="link auth-demo">
-        Or watch a demo interview, no account needed
-      </Link>
-      <Link to="/about" className="link auth-demo">
-        What is SurveySphere?
-      </Link>
+      <nav className="auth-links" aria-label="Without an account">
+        <Link to="/demo" className="link">
+          Watch a demo interview, no account needed
+        </Link>
+        <Link to="/about" className="link">
+          What is SurveySphere?
+        </Link>
+      </nav>
     </main>
   )
 }
