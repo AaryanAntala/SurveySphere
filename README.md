@@ -1,76 +1,95 @@
 # SurveySphere
 
-**The conversation fills the form.** In India's field surveys (health, welfare, research), the interviewer stops typing. They talk with the respondent in any Indian language, and SurveySphere listens and fills the questionnaire live. Every answer keeps the respondent's exact words and an audio clip as evidence. Missing or contradictory answers are checked before the interviewer leaves the house.
+**Talk with the respondent. The form fills itself.**
 
-Scaler × Wispr Flow *India Runs on Voice* hackathon, Round 2. Theme: **Healthcare access**.
+India runs on surveys: household health checks, welfare and ration audits, NGO baselines, campus studies, PhD fieldwork. Most of them are still read off paper or a phone screen and typed in by hand, in a language the respondent may not speak. SurveySphere lets the interviewer simply have the conversation, in any Indian language, while the questionnaire fills in live. Every answer keeps the respondent's exact words and an audio clip as proof.
 
-## Try it in one minute (no keys needed)
+Built for the Scaler × Wispr Flow *India Runs on Voice* hackathon, theme **Public infrastructure and civic services**: the data that public services are planned on, collected faster, in people's own languages, and with evidence a reviewer can check.
+
+## Who it's for
+
+| | What they survey |
+|---|---|
+| **NGOs and field programmes** | Baselines, beneficiary follow-ups, impact studies |
+| **Government departments** | Household and welfare surveys, ration (PDS) and scheme checks |
+| **Hospitals and health workers** | Patient intake, ASHA home visits, community health surveys |
+| **Colleges and schools** | Student, parent and alumni surveys, campus studies |
+| **Students, PhD and research scholars** | Field interviews and questionnaires with consent and recordings |
+| **Market and social research teams** | Interviews across states and languages |
+
+## Run it (no keys needed)
 
 ```bash
 docker compose up --build
 ```
 
-Open **http://localhost:3000**:
+Open **http://localhost:3000**.
 
-- **Watch a demo** (no login): a scripted Hindi household-health interview plays through the real server pipeline. You'll see one answer fill several fields, a contradiction caught, the interviewer saying "बस, खत्म करो" (that's it, finish) to open the review, "हाँ" (yes) to confirm, and the CSV at the end.
-- **Create an account** to build your own forms. Every new account starts with a copy of the sample health survey.
+- **Watch a demo interview** (no account): a scripted Hindi household survey runs through the real pipeline: one answer fills several fields, a contradiction is caught, and the interviewer finishes and confirms by voice.
+- **Create an account** to build your own forms. Every account starts with a sample health survey.
 
-No API key is needed: without keys the app uses its built-in rule extractor and Chrome's speech recognition. The built-in extractor is tuned to the sample survey; on your own forms it fills choices, multiple choice and yes/no, and an LLM key fills the rest. To use the cloud models, copy `.env.example` to `.env` and add any of the keys. Every key is optional. Settings (the gear icon) shows which providers are live.
+Every API key is optional. Without keys the app uses its built-in rule extractor and the browser's speech recognition, and Settings (gear icon) shows "Key not set" for each cloud provider. To use the cloud models, copy `.env.example` to `.env` and fill in any keys.
 
-## What you can do
+## What it does
 
-1. **Build a form** like Google Forms: type a question in one bar and the answer type is guessed from the wording (how many → number, do you… → yes/no, when → date). Short and long text, whole numbers and decimals, single and multiple choice, yes/no, dates and voice-note questions. Or describe the survey in a sentence and get an AI draft to edit.
-2. **Run an interview:** pick the language (or let it be detected), enter interviewer and respondent, tick consent, and choose **who asks** (you, or **the app reads each question aloud** in the respondent's language and listens) and **when it fills** (live, or **after the interview** from the recording). Then tap the mic once and talk.
-   - A **conversation log** shows who said what (Interviewer / Respondent), in their own words and script, with ▶ to replay each part. A wrongly labelled line flips with one tap.
-   - The form fills in beside it. Each value quotes the words it came from.
-   - **No interruptions while recording.** When the interviewer taps Finish, a "Before you finish" screen reads out what's missing or contradictory: **Continue interview** or **Finish anyway**.
-   - Any question can be read aloud in the respondent's language.
-3. **See the responses:** the dashboard shows interviews per day, completion, languages spoken and interviewers, plus every form with its response count. Each response shows its answers, the conversation and the clips.
-4. **Download everything:** a CSV (one row per interview: the value in the form's language, the exact words, a clip link per question), or a ZIP with the CSV, every conversation and every audio clip.
+**Build a form**
+- Type questions like in Google Forms; the answer type is guessed from the wording (how many → number, do you… → yes/no, when → date).
+- Or describe the survey in a sentence, by typing or speaking, and get a draft to edit.
+- Or start from a template: household amenities (NFHS-style), ASHA newborn home visit, ration (PDS) entitlement check, or a research interview with consent.
 
-## What runs where
+**Run the interview**
+- Pick the respondent's language, record consent, tap the mic once and talk.
+- **Who asks:** the interviewer, or the **app reads each question aloud in the respondent's language**, listens, and moves on once the answer is in.
+- **When it fills:** live while you talk, or after the interview from the full recording.
+- Answers in any language are stored in the form's language; each value quotes the words it came from, with ▶ to replay that clip.
+- Before finishing, the app lists what's missing or contradictory, so it can be asked while you're still with the respondent.
 
-| Step | Providers, in order (each skipped if not configured or slow, then the next) |
+**Review and share**
+- Each response shows the full conversation (who said what, in their own script, with translations), the filled form and every clip.
+- Analytics: interviews per day, completion, languages spoken and interviewer stats.
+- Export a CSV (one row per interview, with the exact words and a clip link per answer) or a ZIP with every conversation and audio clip.
+
+## How it works
+
+| Step | Providers, tried in order (each skipped if not configured or slow) |
 |---|---|
-| Speech to text | **ElevenLabs Scribe** (speaker labels + language detection) → team GPU Whisper large-v3 → Sarvam → Groq Whisper → Gemini → browser speech recognition |
-| Filling the form | Claude → Groq → Gemini → built-in rules (no key) |
-| Reading questions aloud | Sarvam Bulbul (native voices, Indian languages) → ElevenLabs v3 (70+ languages) → browser voice |
+| Speech to text | **Sarvam Saaras** first for Indian languages, **ElevenLabs Scribe** otherwise → Groq Whisper → Gemini → browser speech |
+| Filling the form | **Claude** → Groq → Gemini → built-in rules (no key) |
+| Speaking questions | **Sarvam Bulbul** (native Indian voices) → ElevenLabs v3 (70+ languages) → browser voice |
 
-The AI only listens and extracts. **Validation, contradictions and skip logic are plain code** driven by the form. Each AI value must quote words that really appear in the transcript, or it's dropped. Values are stored in the form's language (choice codes, digits, `YYYY-MM-DD`); free-text answers keep the original words and add a translation.
+The AI only listens and extracts. **Validation, contradictions and skip logic are plain code** driven by the form. Every AI-filled value must quote words that really appear in the transcript, or it is dropped.
 
 ## Accuracy
 
-40 test answers (Hindi, Hinglish, Kannada, Tamil) × 3 noise levels, from [`eval/results.md`](eval/results.md). Field accuracy is the share of expected fields filled with the right value; wrong fills are values the answer didn't contain.
+Spoken answers in 11 Indian languages plus Hinglish: **24/24 filled correctly**, 12/12 transcripts in the right language and script. With the app asking the questions itself (Hindi, Tamil, Punjabi, Bengali, Gujarati): **20/20**. See [`eval/voice`](eval/voice).
 
-| Speech to text → form filling | Clean | Noisy (10 dB) | Very noisy (3 dB) | Wrong fills | Speech-to-text time |
-|---|---:|---:|---:|---:|---:|
-| ElevenLabs Scribe → built-in rules | 98% | 98% | 98% | 0 | 0.7 s median |
-| Team GPU Whisper large-v3 → built-in rules | 83% | 83% | 78% | 4 | 1.4 s median |
-| Groq Whisper → built-in rules | 83% | 80% | 76% | 7 | 0.3 s median |
-| Exact transcript → Gemini | 100% | 100% | 100% | 0 | — |
-| Exact transcript → built-in rules (no key at all) | 94% | 94% | 94% | 0 | — |
+Text test set (40 answers in Hindi, Hinglish, Kannada and Tamil, at three noise levels), from [`eval/results.md`](eval/results.md):
 
-The test voices are synthetic, so real field recordings will score lower. Low-confidence values aren't counted as filled: the app re-asks.
+| Speech to text → form filling | Clean | Noisy (10 dB) | Very noisy (3 dB) | Wrong fills |
+|---|---:|---:|---:|---:|
+| ElevenLabs Scribe → built-in rules | 98% | 98% | 98% | 0 |
+| Groq Whisper → built-in rules | 83% | 80% | 76% | 7 |
+| Exact transcript → Gemini | 100% | 100% | 100% | 0 |
+| Exact transcript → built-in rules (no key at all) | 94% | 94% | 94% | 0 |
+
+The test voices are synthetic, so real field recordings will score lower. Low-confidence values aren't counted as filled; the app asks again.
 
 ## Privacy
 
-- **Accounts:** each user sees only their own forms, responses and audio. Passwords are scrypt-hashed; logins use an httpOnly cookie.
-- **Consent first:** nothing is recorded until the respondent agrees, and an interview can be deleted with all its audio if they withdraw consent.
+- **Consent first:** nothing is recorded until the respondent agrees, and an interview can be deleted with all its audio if they withdraw.
+- **Your data stays yours:** each account sees only its own forms, responses and audio. Passwords are scrypt-hashed; sessions use an httpOnly cookie.
 - **No respondent data in logs:** server logs hold ids, provider names and timings only. Paid AI calls are rate-limited.
-
-## Deploy
-
-Live at **https://16-4-158-202.sslip.io**: the same Docker image on an AWS server in Mumbai, close to field teams and to the speech providers. Every green push to `main` redeploys it (see the `deploy` job in `.github/workflows/ci.yml`). API keys are kept in AWS Parameter Store, never in the repo.
+- **Keys stay out of the code:** read only from the environment, never committed.
 
 ## Repo map
 
 | Path | What |
 |---|---|
-| `web/` | React app: dashboard, form builder, interview, responses |
-| `server/` | Accounts, forms, sessions, speech-to-text and LLM chains, rules engine, exports (`npm --prefix server test`) |
+| `web/` | React app: forms, builder, interview, responses, analytics |
+| `server/` | Accounts, forms, sessions, speech and LLM chains, rules engine, exports (`npm --prefix server test`) |
 | `survey/` | The sample questionnaire and the demo script |
-| `gpu-stt/` | Optional local Whisper service (`docker compose --profile gpu up`) |
-| `eval/` | Test set and accuracy harness |
+| `eval/` | Test sets and accuracy harnesses |
+| `gpu-stt/` | Optional self-hosted Whisper (`docker compose --profile gpu up`) |
 | `deck/` | Pitch deck |
 | `docs/` | Architecture |
 
