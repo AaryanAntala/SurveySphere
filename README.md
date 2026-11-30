@@ -60,7 +60,7 @@ The test voices are synthetic, so real field recordings will score lower. Low-co
 
 ## Deploy
 
-[`render.yaml`](render.yaml) is a Render blueprint (New → Blueprint → this repo). It uses the same Docker image as above. Fill in the secret keys when Render asks.
+Live at **https://16-4-158-202.sslip.io**: the same Docker image on an AWS server in Mumbai, close to field teams and to the speech providers. Every green push to `main` redeploys it (see the `deploy` job in `.github/workflows/ci.yml`). API keys are kept in AWS Parameter Store, never in the repo.
 
 ## Repo map
 
@@ -72,6 +72,6 @@ The test voices are synthetic, so real field recordings will score lower. Low-co
 | `gpu-stt/` | Optional local Whisper service (`docker compose --profile gpu up`) |
 | `eval/` | Test set and accuracy harness |
 | `deck/` | Pitch deck |
-| `docs/` | Plan, architecture, v2 contract (`V2.md`), design |
+| `docs/` | Architecture |
 
 Team Badmosi: Aaryan Antala, Kanav Bhardwaj, Nirbhay Sharma.
