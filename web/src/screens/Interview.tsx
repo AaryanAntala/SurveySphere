@@ -8,7 +8,7 @@ import { conflicts, displayValue, missingRequired, statusOf, visibleQuestions } 
 import { langName } from '../lib/languages'
 import { AnswerRecorder } from '../lib/answer'
 import { Listener } from '../lib/listener'
-import { RealtimeListener } from '../lib/realtime'
+import { RATE, RealtimeListener } from '../lib/realtime'
 import { preferredVoice, speak, stopSpeaking } from '../lib/speak'
 import { tr, type Answer, type Form, type Health, type LogEntry, type Question, type Session, type TurnResult } from '../lib/types'
 
@@ -337,6 +337,8 @@ export function Interview({
     listeningFor.current = null
     setAsking({ id: q.id, phase: 'speaking' })
     listener.current?.pause() // don't record our own voice
+    // The app asks with a speech-to-text server: one recording runs from the first question to the end.
+    if (sttReady.current && !answerRec.current) answerRec.current = await AnswerRecorder.open(setLevel, listener.current?.mic)
     await translation.current
     if (!introduced.current) {
       // Once, before the first question: who is asking and why the app speaks.
@@ -349,9 +351,11 @@ export function Interview({
     logSaid({ text: sp.text, language: sp.lang, translation: sp.lang !== formLang ? L(q.label) : undefined, questionId: q.id })
     await speak(sp.text, sp.lang)
     if (askingRef.current !== q.id) return // skipped, switched off or finished meanwhile
+    // The recording never stopped: the answer starts 0.3 s before the question ended (people come in
+    // on its last syllable), with no wait and no setup in between.
+    if (sttReady.current) return answerByRecording(q, token, Math.max(0, (answerRec.current?.now() ?? 0) - Math.round(RATE * 0.3)))
     await sleep(400) // let the room go quiet: the end of our own voice isn't an answer
     if (askingRef.current !== q.id) return
-    if (sttReady.current) return answerByRecording(q, token)
     setAsking({ id: q.id, phase: 'listening' })
     listeningFor.current = q.id
     heard.current = { start: Date.now(), lastVoice: 0, spoke: false, filled: false, filledAt: 0, pending: 0 }
@@ -364,14 +368,13 @@ export function Interview({
   // A required question that didn't fill is asked once more at the end (see askQuestion).
   const fills = useRef<Promise<unknown>[]>([])
   const reasked = useRef(false)
-  const answerByRecording = async (q: Question, token: number): Promise<void> => {
+  const answerByRecording = async (q: Question, token: number, from: number): Promise<void> => {
     const live = () => askToken.current === token && askingRef.current === q.id
-    if (!answerRec.current) answerRec.current = await AnswerRecorder.open(setLevel, listener.current?.mic)
     if (!answerRec.current) return toast('Couldn’t start the microphone.')
     if (!live()) return
     setAsking({ id: q.id, phase: 'listening' })
     listeningFor.current = q.id
-    const ans = await answerRec.current.listen()
+    const ans = await answerRec.current.listen(from)
     if (!ans || !live()) return // Repeat, switched off or finished
     listeningFor.current = null
     skipped.current.add(q.id) // asked; if it doesn't fill, it comes back once at the end

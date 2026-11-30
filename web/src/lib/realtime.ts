@@ -12,14 +12,14 @@ export type RealtimeEvents = {
   onError: (kind: 'denied' | 'unsupported' | 'failed') => void
 }
 
-const RATE = 16000
+export const RATE = 16000
 const SPEECH_RMS = 0.012 // ~ -38 dBFS: above room noise, below quiet speech
 const HANGOVER_MS = 1500
 const ISO3: Record<string, string> = { hin: 'hi', eng: 'en', tam: 'ta', tel: 'te', kan: 'kn', mal: 'ml', mar: 'mr', guj: 'gu', ben: 'bn', pan: 'pa', urd: 'ur', ori: 'or', asm: 'as', nep: 'ne' }
 const lang2 = (c?: string | null) => (c ? (ISO3[c.toLowerCase()] ?? c.toLowerCase().slice(0, 2)) : undefined)
 
 // Runs on the audio thread: hands raw Float32 frames to the main thread.
-const WORKLET = `class Tap extends AudioWorkletProcessor { process(i) { const c = i[0] && i[0][0]; if (c) this.port.postMessage(c.slice(0)); return true } }
+export const WORKLET = `class Tap extends AudioWorkletProcessor { process(i) { const c = i[0] && i[0][0]; if (c) this.port.postMessage(c.slice(0)); return true } }
 registerProcessor('tap', Tap)`
 
 export class RealtimeListener {
@@ -214,7 +214,7 @@ function b64(pcm: Int16Array): string {
 }
 
 /** 16 kHz mono PCM16 → WAV, for the answer's audio clip. */
-function wav(pcm: Int16Array): Blob {
+export function wav(pcm: Int16Array): Blob {
   const h = new DataView(new ArrayBuffer(44))
   const w = (o: number, s: string) => [...s].forEach((c, i) => h.setUint8(o + i, c.charCodeAt(0)))
   w(0, 'RIFF')
