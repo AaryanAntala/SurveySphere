@@ -5,6 +5,7 @@ import { Readable } from 'node:stream'
 import { currentUser, loadUser, mountAuth, requireUser } from './auth.js'
 import { mountForms, ownedForm } from './forms-api.js'
 import { analytics } from './analytics.js'
+import { addDefaultForms } from './default-forms.js'
 import { normalizeForm, sampleCopy, SAMPLE_FORM_ID } from './forms.js'
 import { providerStatus, refreshGpuStatus } from './providers.js'
 import { createSessions, type TurnInput } from './sessions.js'
@@ -85,7 +86,10 @@ export function createApp(opts: AppOptions = {}) {
   mountAuth(app, store, wrap, (user) => {
     const sample = surveys[SAMPLE_FORM_ID]
     if (sample) store.createForm(sampleCopy(sample, user.id))
+    addDefaultForms(store, user.id)
   })
+  // Accounts made before the default forms existed get them too (once).
+  for (const id of store.userIds()) addDefaultForms(store, id)
 
   mountForms(app, store, wrap, requireUser)
 

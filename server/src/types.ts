@@ -23,6 +23,7 @@ export type Question = {
 }
 
 export type Form = {
+  seed?: string // one of the default forms every account starts with (default-forms.ts)
   id: string
   title: Text
   language: string

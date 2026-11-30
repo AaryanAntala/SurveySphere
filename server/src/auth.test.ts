@@ -46,10 +46,12 @@ test('signup sets an httpOnly cookie, me works, and the account gets the sample 
   assert.deepEqual(await (await me(cookie)).json(), user)
 
   const forms = store.listForms(user.id)
-  assert.equal(forms.length, 1)
-  assert.equal(forms[0].questions.length, 15)
-  assert.notEqual(forms[0].id, 'health_household_v1', 'a copy, not the shared demo survey')
-  assert.equal(forms[0].ownerId, user.id)
+  assert.equal(forms.length, 5, 'the sample plus the four default forms')
+  const sample = forms.find((f) => !f.seed)!
+  assert.equal(sample.questions.length, 15)
+  assert.notEqual(sample.id, 'health_household_v1', 'a copy, not the shared demo survey')
+  assert.ok(forms.every((f) => f.ownerId === user.id))
+  for (const f of forms.filter((f) => f.seed)) assert.ok(f.questions.length >= 5 && f.questions.length <= 6, f.seed)
 })
 
 test('signup validation and duplicate usernames', async () => {
@@ -92,4 +94,16 @@ test('the demo stays public: sessions on the demo survey need no login', async (
   assert.equal(r.status, 201)
   assert.equal((await fetch(`${base}/surveys`)).status, 200)
   assert.equal((await fetch(`${base}/health`)).status, 200)
+})
+
+test('accounts made before the default forms get them once, at startup', () => {
+  const d = mkdtempSync(path.join(tmpdir(), 'survey-bol-'))
+  const s = createStore(d)
+  const u = s.createUser('old.user', 'x')!
+  createApp({ store: s })
+  assert.equal(s.listForms(u.id).length, 4)
+  createApp({ store: s })
+  assert.equal(s.listForms(u.id).length, 4, 'not added twice')
+  s.close()
+  rmSync(d, { recursive: true, force: true })
 })

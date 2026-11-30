@@ -147,6 +147,9 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
       const r = userByName.get(username) as (UserRow & { password_hash: string }) | undefined
       return r ? { user: toUser(r), passwordHash: r.password_hash } : null
     },
+    userIds(): string[] {
+      return (db.prepare('SELECT id FROM users').all() as { id: string }[]).map((r) => r.id)
+    },
     getUser(id: string): User | null {
       const r = userById.get(id) as UserRow | undefined
       return r ? toUser(r) : null

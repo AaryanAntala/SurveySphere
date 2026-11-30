@@ -56,11 +56,11 @@ test('a new account sees its copy of the sample form with counts', async () => {
   const a = await account('forms_a')
   const { status, body } = await a.json('GET', '/forms')
   assert.equal(status, 200)
-  assert.equal(body.length, 1)
-  assert.equal(body[0].questionCount, 15)
-  assert.equal(body[0].responseCount, 0)
-  assert.equal(body[0].lastResponseAt, null)
-  const sample = (await a.json('GET', `/forms/${body[0].id}`)).body
+  assert.equal(body.length, 5, 'the sample plus the four default forms')
+  const own = body.find((f: { questionCount: number }) => f.questionCount === 15)
+  assert.equal(own.responseCount, 0)
+  assert.equal(own.lastResponseAt, null)
+  const sample = (await a.json('GET', `/forms/${own.id}`)).body
   const choice = sample.questions.find((q: Question) => q.id === 'main_income_source').choices[0]
   assert.deepEqual(choice.label, { en: 'Farming', hi: 'खेती' }, "the sample's old choice shape is normalised")
 })
