@@ -2,7 +2,7 @@
 // Handles Hindi (Devanagari and romanized), English and digits; Kannada/Tamil only through digits and a few words.
 // Every update's evidence is an exact substring of the transcript.
 
-// Both label shapes: the v1 sample ({ en, hi } on choices) and v2 forms (label: { <lang>: text }, docs/V2.md §1).
+// Both label shapes: the v1 sample ({ en, hi } on choices) and v2 forms (label: { <lang>: text }).
 export type Choice = { code: string; en?: string; hi?: string; label?: Record<string, string>; aliases?: string[] }
 export type Question = {
   id: string
@@ -204,7 +204,7 @@ const EXTRA_ALIASES: Record<string, string[]> = {
 const TEXT_TYPES = ['text', 'long_text', 'audio']
 const labelParts = (c: Choice) => Object.values(c.label ?? { en: c.en ?? '', hi: c.hi ?? '' }).flatMap((s) => s.split('/').map((x) => x.trim()))
 
-// Speaker guess (docs/V2.md §4): a sentence ending in "?" or reading out a question label is the interviewer,
+// Speaker guess: a sentence ending in "?" or reading out a question label is the interviewer,
 // the rest is the respondent. Only respondent words fill fields; the question asked just before is context.
 function splitSpeakers(survey: Survey, transcript: string): (Utterance & { asks?: string })[] {
   const labels = survey.questions.flatMap((q) => Object.values(q.label ?? {}).map((l) => [q.id, norm(l)] as const)).filter(([, l]) => l.length >= 6)
