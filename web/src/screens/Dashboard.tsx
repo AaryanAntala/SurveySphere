@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Header, useTitle } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { Menu } from '../components/Menu'
+import { Templates } from '../components/Templates'
 import { api } from '../lib/api'
 import { signOut, useAuth } from '../lib/auth'
 import { langName } from '../lib/languages'
@@ -165,6 +166,7 @@ export function Dashboard({ onSettings }: { onSettings: () => void }) {
 
         {data && (
           <>
+            <Templates />
             <div className="dash-layout">
             <section className="dash-section dash-forms" aria-labelledby="forms-h">
               <div className="section-head">
