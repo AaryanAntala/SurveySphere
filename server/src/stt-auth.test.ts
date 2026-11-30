@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { createApp } from './app.js'
 import { createStore } from './store/db.js'
 
-// Both routes spend ElevenLabs credits, so on a public URL they need a login (docs/V2.md §2).
+// Both routes spend ElevenLabs credits, so on a public URL they need a login.
 test('speech-to-text routes need a login', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'stt-auth-'))
   const store = createStore(dir)

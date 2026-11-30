@@ -1,8 +1,8 @@
-// Contract types from docs/ARCHITECTURE.md §3–4 and docs/V2.md (V2 wins). Keep in sync with the docs.
+// Contract types from docs/ARCHITECTURE.md §3–4. Keep in sync with the docs.
 
 export type Bilingual = { en: string; hi: string }
 
-// docs/V2.md §1: labels are maps keyed by language code.
+// Labels are maps keyed by language code.
 export type Text = Record<string, string>
 
 // v2 choices carry `label`. The sample's old `en`/`hi` fields are kept alongside (see normalizeForm).
@@ -37,7 +37,7 @@ export type Survey = Form // the sample/demo survey is just a form
 
 export type User = { id: string; username: string; createdAt: string }
 
-export type AnswerValue = string | number | boolean | string[] // string[]: multi_choice codes (docs/V2.md §1)
+export type AnswerValue = string | number | boolean | string[] // string[]: multi_choice codes
 
 export type Answer = {
   questionId: string
@@ -48,12 +48,12 @@ export type Answer = {
   clipId?: string
   turn: number
   source: 'voice' | 'manual'
-  translation?: string // free text / audio: the value in the form language (docs/V2.md §2)
+  translation?: string // free text / audio: the value in the form language
   language?: string // spoken language of the evidence
   fromTranscript?: boolean // filled after the interview from the whole transcript (the live pass missed it)
 }
 
-// One line of the conversation (docs/V2.md §2).
+// One line of the conversation.
 export type LogEntry = {
   id: string
   turn: number
@@ -102,7 +102,7 @@ export type TurnResult = {
   llmProvider: string | null
   updates: Answer[]
   command?: Command | null
-  log?: LogEntry[] // entries added by this turn (docs/V2.md §2)
+  log?: LogEntry[] // entries added by this turn
   session: Session
 }
 
@@ -116,7 +116,7 @@ export type ExtractUpdate = {
   translation?: string // free text / audio said in another language: the value in the form language
 }
 
-// Who said what in one turn (docs/V2.md §4); translation is into the form language.
+// Who said what in one turn; translation is into the form language.
 export type Utterance = { speaker: 'interviewer' | 'respondent'; text: string; translation?: string; language?: string }
 
 export type ExtractResult = {

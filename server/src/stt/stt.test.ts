@@ -44,7 +44,7 @@ test('the real chain with no keys returns null without calling out', async () =>
   assert.equal(await transcribe(audio, 'audio/webm', 'hi'), null)
 })
 
-test('ElevenLabs is tried first, then the team GPU (docs/V2.md §3)', async () => {
+test('ElevenLabs is tried first, then the team GPU', async () => {
   const { providers } = await import('./index.js')
   assert.deepEqual(providers.map((p) => p.name), ['elevenlabs', 'local-gpu', 'sarvam', 'groq-whisper', 'gemini'])
 })

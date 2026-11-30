@@ -42,7 +42,7 @@ export function toCsv(survey: Survey, sessions: Session[], clipUrl: (clipId: str
   return '﻿' + rows.join('\r\n') + '\r\n'
 }
 
-// --- v2 (docs/V2.md §5): per-form CSV. Values in the form language, the exact words, and a clip link. ---
+// --- v2: per-form CSV. Values in the form language, the exact words, and a clip link. ---
 
 function formValue(q: Question, a: Answer, lang: string): string {
   const label = (code: string) => {

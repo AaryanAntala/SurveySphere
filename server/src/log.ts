@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Utterance } from './stt/index.js'
 import type { Answer, Form, LogEntry, Session } from './types.js'
 
-// Builds the conversation log entries for one turn (docs/V2.md §2, §4).
+// Builds the conversation log entries for one turn.
 // Speaker, best source first:
 //   1. the extractor's labelled utterances (interviewer / respondent, with translations)
 //   2. Scribe's diarized speaker turns, mapped to roles and kept consistent for the whole session

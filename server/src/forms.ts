@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { compile } from './rules/expr.js'
 import { ApiError, type Form, type Question, type QuestionType, type Text } from './types.js'
 
-// Forms (docs/V2.md §1). Every new account starts with its own copy of the sample health form, so the
+// Forms. Every new account starts with its own copy of the sample health form, so the
 // dashboard isn't empty and the sample can be edited without touching the shared demo survey.
 
 export const SAMPLE_FORM_ID = 'health_household_v1'

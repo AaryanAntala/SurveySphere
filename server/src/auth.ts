@@ -5,7 +5,7 @@ import { rateLimit } from './ratelimit.js'
 import type { Store } from './store/db.js'
 import { ApiError, type User } from './types.js'
 
-// Accounts (docs/V2.md §2): username + password, httpOnly cookie session. Node built-ins only.
+// Accounts: username + password, httpOnly cookie session. Node built-ins only.
 // Passwords: scrypt with a random salt. Login tokens: random 32 bytes in the cookie, only their
 // SHA-256 in the database, so a leaked database can't be used to log in.
 

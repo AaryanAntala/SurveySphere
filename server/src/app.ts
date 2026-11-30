@@ -80,7 +80,7 @@ export function createApp(opts: AppOptions = {}) {
   const store = opts.store ?? createStore()
   const sessions = createSessions({ store, surveys, extract: opts.extract, transcribe: opts.transcribe })
 
-  // Accounts (docs/V2.md §2). loadUser never rejects; routes that need a login add requireUser.
+  // Accounts. loadUser never rejects; routes that need a login add requireUser.
   app.use(loadUser(store))
   mountAuth(app, store, wrap, (user) => {
     const sample = surveys[SAMPLE_FORM_ID]
@@ -148,7 +148,7 @@ export function createApp(opts: AppOptions = {}) {
   const ttsLimit = limits.tts()
   const sessionLimit = limits.sessions()
 
-  // docs/V2.md §2: a user's sessions need that user; demo sessions (no owner) stay public.
+  // A user's sessions need that user; demo sessions (no owner) stay public.
   const viewer = (res: Response) => currentUser(res)?.id
   app.post('/api/sessions', sessionLimit, (req, res) => res.status(201).json(sessions.create(req.body, viewer(res))))
   app.get('/api/sessions/:id', (req, res) => res.json(sessions.get(req.params.id, viewer(res))))
@@ -178,7 +178,7 @@ export function createApp(opts: AppOptions = {}) {
   app.patch('/api/sessions/:id/answers/:questionId', (req, res) =>
     res.json(sessions.setAnswer(req.params.id, req.params.questionId, req.body?.value, viewer(res))),
   )
-  // Fix a wrong speaker label on a log line (docs/V2.md §2). Re-runs nothing.
+  // Fix a wrong speaker label on a log line. Re-runs nothing.
   app.patch('/api/sessions/:id/log/:entryId', (req, res) =>
     res.json(sessions.setSpeaker(req.params.id as string, req.params.entryId as string, req.body?.speaker, viewer(res))),
   )
@@ -205,7 +205,7 @@ export function createApp(opts: AppOptions = {}) {
     const { session: s, form } = sessions.withForm(req.params.id, viewer(res))
     res.attachment(`survey-bol-${s.id}.json`).json({ survey: { id: form.id, version: form.version }, sessions: [s] })
   })
-  // All-sessions exports moved to per-form, owner-only routes (docs/V2.md §2): /api/forms/:id/export.{csv,zip}.
+  // All-sessions exports moved to per-form, owner-only routes: /api/forms/:id/export.{csv,zip}.
 
   app.get('/api/clips/:clipId', (req, res) => {
     // A clip of a user's interview needs that user (sessions.get does the owner check).

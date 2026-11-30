@@ -1,7 +1,7 @@
 import { geminiClient, geminiModel, logProvider, okJson, withTimeout } from '../http.js'
 import { has } from '../providers.js'
 
-// Speech-to-text chain (docs/V2.md §3): ElevenLabs Scribe → team GPU Whisper (LOCAL_STT_URL) → Sarvam Saaras
+// Speech-to-text chain: ElevenLabs Scribe → team GPU Whisper (LOCAL_STT_URL) → Sarvam Saaras
 // → Groq Whisper → Gemini (audio). Providers without a key are skipped. Each gets 8 s. Returns null when
 // none could transcribe, and the client then falls back to its own Web Speech transcript.
 //
@@ -35,7 +35,7 @@ export const toLang2 = (code: unknown): string | undefined => {
 
 type ScribeWord = { text: string; type?: string; speaker_id?: string | null }
 
-/** Consecutive words with the same Scribe speaker_id become one utterance (docs/V2.md §3). */
+/** Consecutive words with the same Scribe speaker_id become one utterance. */
 export function groupBySpeaker(words: ScribeWord[] | undefined): Utterance[] | undefined {
   if (!Array.isArray(words) || !words.length) return undefined
   const out: Utterance[] = []

@@ -9,7 +9,7 @@ import { zip, type ZipEntry } from './zip.js'
 import type { Store } from './store/db.js'
 import { ApiError, type Form, type Session } from './types.js'
 
-// Forms API (docs/V2.md §2). Every route needs a login; another user's form is a 404.
+// Forms API. Every route needs a login; another user's form is a 404.
 
 type Wrap = (fn: (req: Request, res: Response) => unknown) => (req: Request, res: Response, next: NextFunction) => void
 
@@ -114,7 +114,7 @@ export function mountForms(app: Express, store: Store, wrap: Wrap, requireUser: 
     res.status(204).end()
   })
 
-  // --- responses and exports (docs/V2.md §2, §5). Nothing is locked: the owner can download everything. ---
+  // --- responses and exports. Nothing is locked: the owner can download everything. ---
 
   app.get('/api/forms/:id/responses', requireUser, (req, res) => {
     const form = ownedForm(store, req.params.id as string, userId(res))

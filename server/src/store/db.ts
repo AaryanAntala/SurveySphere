@@ -132,7 +132,7 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
       const file = path.join(clipDir, `${id}.webm`)
       return existsSync(file) ? readFileSync(file) : null
     },
-    // --- accounts (docs/V2.md §2). Login tokens are stored only as a SHA-256 hash.
+    // --- accounts. Login tokens are stored only as a SHA-256 hash.
     createUser(username: string, passwordHash: string): User | null {
       const user = { id: randomUUID(), username, createdAt: new Date().toISOString() }
       try {
@@ -175,7 +175,7 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
     saveForm(form: Form) {
       updateForm.run(form.updatedAt ?? new Date().toISOString(), JSON.stringify(form), form.id)
     },
-    // Deleting a form deletes its responses and their clips too (docs/V2.md §2).
+    // Deleting a form deletes its responses and their clips too.
     deleteForm(id: string): boolean {
       if (!selectForm.get(id)) return false
       for (const r of sessionIdsOf.all(id) as { id: string }[]) this.deleteSession(r.id)

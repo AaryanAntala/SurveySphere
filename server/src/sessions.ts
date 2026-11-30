@@ -45,7 +45,7 @@ const NO = new Set(['false', 'no', 'n', 'nahi', 'nahin', 'na', 'नहीं', '
 const norm = (s: string) => s.toLowerCase().normalize('NFC').replace(/\s+/g, ' ').trim()
 
 // Turns whatever a provider or a manual edit sent into a value of the question's type, or null.
-// docs/V2.md §4: values are stored in the form language: codes for choices, digits, YYYY-MM-DD, booleans.
+// Values are stored in the form language: codes for choices, digits, YYYY-MM-DD, booleans.
 const choiceMatches = (c: Choice, w: string) =>
   norm(c.code) === w ||
   Object.values(c.label ?? {}).some((l) => norm(l) === w) ||
@@ -142,7 +142,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
     return surveys[formId] ? normalizeForm(surveys[formId]) : null
   }
 
-  // docs/V2.md §2: a session with an owner needs that owner logged in (401 if nobody, 404 for anyone
+  // A session with an owner needs that owner logged in (401 if nobody, 404 for anyone
   // else, so ids can't be probed). Demo sessions have no owner and stay public.
   function canSee(session: Session, viewerId?: string) {
     if (!session.ownerId) return
@@ -196,7 +196,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       if (!survey) throw new ApiError(400, 'bad_survey', 'Unknown formId')
       if (body?.consent !== true) throw new ApiError(400, 'consent_required', 'Consent must be true before recording')
       // Spoken language: the interviewer's pick is a hint for speech-to-text; with no pick it's detected
-      // per turn (docs/V2.md §3, §5). 'hi' is only the starting value until something is heard.
+      // per turn. 'hi' is only the starting value until something is heard.
       const picked = typeof body?.language === 'string' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(body.language)
       const language = picked ? body.language : 'hi'
       const name = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : undefined)
@@ -226,7 +226,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       return respondent ? { ...session, respondent } : session
     },
 
-    // Flip a wrongly labelled log line (docs/V2.md §2). Re-runs nothing: answers stay as they are.
+    // Flip a wrongly labelled log line. Re-runs nothing: answers stay as they are.
     setSpeaker(id: string, entryId: string, speaker: unknown, viewerId?: string): Session {
       if (speaker !== 'interviewer' && speaker !== 'respondent') throw new ApiError(400, 'bad_speaker', 'speaker must be interviewer or respondent')
       const { session, history } = load(id, viewerId)
@@ -397,7 +397,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       const quick = detectCommand(transcript, session.status)
       // The interviewer reading a question out fills nothing: skip the LLM (saves ~1 s and rate limit).
       const readOut = !quick && readsQuestion(transcript, survey)
-      // v2 extraction input (docs/V2.md §4): form language, Scribe's speaker turns, and the last 2 log lines
+      // v2 extraction input: form language, Scribe's speaker turns, and the last 2 log lines
       // for context. Extra fields are ignored by extractors that don't use them yet.
       const extractInput = {
         survey,
@@ -429,7 +429,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       if (command === 'finish' && session.status === 'active') session.status = 'review'
       if (command === 'confirm' && session.status === 'review') session.status = 'confirmed'
 
-      // Conversation log (docs/V2.md §2): who said what, in their words, and which fields it filled.
+      // Conversation log: who said what, in their words, and which fields it filled.
       const applied = updates.filter((u) => session.answers[u.questionId] === u)
       // No respondent name typed at the start: take it from the answer to the form's name question.
       if (!session.respondent?.trim()) {
