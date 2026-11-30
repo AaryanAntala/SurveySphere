@@ -172,7 +172,7 @@ export function createApp(opts: AppOptions = {}) {
     wrap(async (req, res) => {
       const { audio } = await readTurn(req)
       if (!audio) throw new ApiError(400, 'no_audio', 'audio is required')
-      res.status(202).json(sessions.addRecording(req.params.id as string, audio, viewer(res)))
+      res.status(202).json(await sessions.addRecording(req.params.id as string, audio, viewer(res)))
     }),
   )
   app.patch('/api/sessions/:id/answers/:questionId', (req, res) =>
