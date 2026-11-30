@@ -1,0 +1,356 @@
+% SurveySphere pitch deck. Build: xelatex surveysphere-pitch.tex (twice, for page totals).
+% Text-first by design: organisers and review agents read the words, so every point is real text
+% (Figtree, embedded with Unicode maps), and there are no images.
+\documentclass[t,aspectratio=169,11pt]{beamer} % t: content starts under the title
+\geometry{papersize={254mm,142.875mm}} % 10 x 5.625 in, the standard 16:9 slide: room for readable text
+
+% ---------- Type: Figtree, the app's own typeface ----------
+\usepackage{fontspec}
+\setsansfont{Figtree}[
+  Path=fonts/, Extension=.ttf,
+  UprightFont=*-Regular, BoldFont=*-Bold,
+  FontFace={m}{n}{*-Medium}, FontFace={sb}{n}{*-SemiBold}, FontFace={eb}{n}{*-ExtraBold},
+  Ligatures=NoCommon % plain letters, so copied or extracted text reads "fi" not a ligature glyph
+]
+\renewcommand{\familydefault}{\sfdefault}
+\usefonttheme{professionalfonts}
+\newcommand{\medium}{\fontseries{m}\selectfont}
+\newcommand{\semibold}{\fontseries{sb}\selectfont}
+\newcommand{\extrabold}{\fontseries{eb}\selectfont}
+
+\usepackage{tikz}
+\hyphenpenalty=10000 \exhyphenpenalty=10000 % whole words only
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\hypersetup{
+  pdftitle={SurveySphere: voice-first surveys for India},
+  pdfauthor={Aaryan Antala, Nirbhay Sharma, Kanav Bhardwaj (IIIT-Bangalore)},
+  pdfsubject={Pitch deck: problem, users, dependencies and costs, launch plan},
+  pdfkeywords={SurveySphere, voice-first, survey, India, Sarvam, ElevenLabs, Claude, Groq}
+}
+
+% ---------- Colour: the app's palette (warm surface, near-black ink) ----------
+\definecolor{ink}{HTML}{111111}
+\definecolor{muted}{HTML}{55554F}
+\definecolor{soft}{HTML}{8F8F87}
+\definecolor{surface}{HTML}{F5F5F0}
+\definecolor{line}{HTML}{E4E3DC}
+\definecolor{good}{HTML}{1A7F45}
+
+\setbeamercolor{background canvas}{bg=white}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{structure}{fg=ink}
+\setbeamercolor{alerted text}{fg=ink}
+\setbeamersize{text margin left=40pt, text margin right=40pt}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{itemize subitem}[circle]
+\setbeamerfont{itemize/enumerate body}{size=\normalsize}
+\setbeamerfont{itemize/enumerate subbody}{size=\small}
+\setlength{\leftmargini}{12pt}
+
+\makeatletter
+\setbeamertemplate{frametitle}{%
+  \vspace*{16pt}%
+  {\fontsize{22}{25}\selectfont\extrabold\insertframetitle}\par
+  \ifx\insertframesubtitle\@empty\else
+    \vspace{5pt}{\color{muted}\fontsize{11.5}{14}\selectfont\insertframesubtitle\par}%
+  \fi
+  \vspace*{2pt}%
+}
+\makeatother
+\setbeamertemplate{footline}{%
+  \hspace*{40pt}{\color{soft}\fontsize{7}{9}\selectfont SurveySphere \,\textbullet\, IIIT-Bangalore \,\textbullet\, Scaler $\times$ Wispr Flow: India Runs on Voice\hfill\insertframenumber\,/\,\inserttotalframenumber}\hspace*{40pt}\par\vspace*{11pt}}
+
+% ---------- Building blocks ----------
+% The app's mark: a black circle with five white sound bars.
+\newcommand{\sslogo}[1][1]{%
+  \begin{tikzpicture}[scale=#1, baseline=-0.6ex]
+    \fill[ink] (0,0) circle (0.5);
+    \foreach \x/\h in {-0.26/0.13, -0.13/0.26, 0/0.38, 0.13/0.26, 0.26/0.13}
+      \draw[white, line width=#1*1.5pt, line cap=round] (\x,-\h) -- (\x,\h);
+  \end{tikzpicture}}
+% A soft card: title and body, on the app's warm surface.
+\newcommand{\card}[3][\linewidth]{%
+  \begin{tikzpicture}
+    \node[fill=surface, rounded corners=7pt, inner xsep=10pt, inner ysep=9pt,
+          text width={#1-20pt}, align=left, anchor=north west] at (0,0)
+      {{\semibold #2}\par\vspace{4pt}{\small\color{muted}#3}};
+  \end{tikzpicture}}
+% A big number with a caption.
+\newcommand{\stat}[2]{%
+  {\fontsize{28}{30}\selectfont\extrabold #1}\par\vspace{3pt}{\small\color{muted}#2}}
+\newcommand{\step}[2]{{\semibold #1}\par\vspace{3pt}{\small\color{muted}#2}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.25}
+
+\title{SurveySphere: voice-first surveys for India}
+\author{Aaryan Antala, Nirbhay Sharma, Kanav Bhardwaj (IIIT-Bangalore)}
+
+\begin{document}
+
+% =====================================================================================
+\begin{frame}[plain,c]
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      {\sslogo[0.9]\hspace{8pt}{\fontsize{30}{32}\selectfont\extrabold SurveySphere}}\par
+      \vspace{20pt}
+      {\fontsize{26}{29}\selectfont\extrabold Talk with the respondent.\par The form fills itself.}\par
+      \vspace{12pt}
+      {\color{muted}\small A voice-first survey app for India. The interviewer simply talks, in any Indian language, and the questionnaire fills itself live, keeping the respondent's own words and audio as proof for every answer.}\par
+      \vspace{22pt}
+      {\semibold Aaryan Antala \,\textbullet\, Nirbhay Sharma \,\textbullet\, Kanav Bhardwaj}\par
+      \vspace{3pt}
+      {\small\color{muted} IIIT-Bangalore}\par
+      \vspace{14pt}
+      {\footnotesize\color{soft} Scaler $\times$ Wispr Flow, India Runs on Voice \,\textbullet\, Theme: Public infrastructure and civic services}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \vspace{6pt}
+      \card{Interviewer, in English}{How many people live in your house?}\par\vspace{6pt}
+      \card{Respondent, in Hindi}{``Hum chhah log hain, do bachche school jaate hain.''}\par\vspace{6pt}
+      \card{The form fills itself}{People in the household: \textbf{\color{ink}6}\par Children in school: \textbf{\color{ink}2}\par\vspace{3pt} Each value keeps the quote and its audio clip.}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================================
+\begin{frame}{India runs on surveys. They are still typed.}
+  \framesubtitle{Every government scheme, health programme, NGO project and research study starts with someone asking questions door to door.}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      {\semibold Who collects survey data, at scale}
+      \begin{itemize}
+        \item \textbf{Census 2027}: 30 lakh+ enumerators and supervisors, entering data on mobile apps.
+        \item \textbf{NFHS-5}: 6.37 lakh households, 1,061 field teams, 18+ languages, typed on tablets.
+        \item \textbf{10.4 lakh ASHAs and 10.6 lakh Anganwadi workers} record household visits.
+        \item \textbf{KoboToolbox alone}: 291 million surveys in 2025, used by 32,000+ organisations, all typed.
+        \item NGOs, hospitals, schools, colleges, 4.33 crore students and 2.12 lakh PhD scholars run their own.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      {\semibold What goes wrong with typed forms}
+      \begin{itemize}
+        \item The interviewer asks, listens, translates in their head and types, while the respondent waits.
+        \item India speaks 121 languages (22 scheduled). The form is written in one.
+        \item Eyes stay on the screen, not the person. Answers get shortened, rounded or paraphrased.
+        \item Nothing records what was actually said, so a typed value can never be checked.
+        \item Missing or contradictory answers are found after leaving the house, when it is too late.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{8pt}
+  \card[\textwidth]{Voice is the fastest way in}{Speaking is about 3 times faster than typing on a phone (Stanford study, Ruan et al., 2016). The respondent already answers by speaking; the only typed step left is the interviewer's. Remove it, and surveys become faster, more accurate and possible in every language.}
+\end{frame}
+
+% =====================================================================================
+\begin{frame}{The solution: the conversation fills the form}
+  \framesubtitle{SurveySphere listens to a normal interview and turns it into clean, checkable survey data.}
+  \vspace{2pt}
+  \begin{columns}[T]
+    \begin{column}{0.19\textwidth}\step{1 \,Build}{Type questions, describe the form by voice, or start from a ready template (household survey, ASHA visit, ration check, research consent).}\end{column}
+    \begin{column}{0.19\textwidth}\step{2 \,Talk}{The interviewer talks in any language. Or the app reads each question aloud in the respondent's language and listens.}\end{column}
+    \begin{column}{0.19\textwidth}\step{3 \,Fill}{Each answer lands in the right field, in the form's language, with the exact quote and its audio clip.}\end{column}
+    \begin{column}{0.19\textwidth}\step{4 \,Check}{Before leaving, the app lists what is missing or contradicts, while the respondent is still there.}\end{column}
+    \begin{column}{0.19\textwidth}\step{5 \,Export}{CSV or ZIP with every conversation and clip, plus analytics per form and per interviewer.}\end{column}
+  \end{columns}
+  \vspace{12pt}
+  \begin{columns}[T]
+    \begin{column}{0.31\textwidth}\card{One answer, many fields}{``Five of us, two kids under five, three in school'' fills three fields at once.}\end{column}
+    \begin{column}{0.31\textwidth}\card{Proof for every value}{The respondent's own words and audio stay with each answer. Nothing changes silently.}\end{column}
+    \begin{column}{0.31\textwidth}\card{Never stuck}{Every field can be edited by hand. With no internet AI at all, built-in rules and browser speech still work.}\end{column}
+  \end{columns}
+  \vspace{6pt}
+  {\footnotesize\color{muted} Consent is recorded before any audio. Each account sees only its own forms, answers and recordings.}
+\end{frame}
+
+% =====================================================================================
+\begin{frame}{How it works, and how fast}
+  \framesubtitle{AI only listens and extracts. Validation, skip logic and contradiction checks are plain code driven by the form.}
+  \vspace{2pt}
+  \begin{columns}[T]
+    \begin{column}{0.235\textwidth}\card{1. Voice to text}{Sarvam Saaras for Indian languages, ElevenLabs Scribe for the rest and for who-said-what.}\end{column}
+    \begin{column}{0.235\textwidth}\card{2. Understanding}{One AI call (Claude Haiku or Groq) maps the conversation onto the form, quoting the words used.}\end{column}
+    \begin{column}{0.235\textwidth}\card{3. Plain-code checks}{Every value must quote words really said, or it is dropped. Rules flag gaps and contradictions.}\end{column}
+    \begin{column}{0.235\textwidth}\card{4. Spoken questions}{Sarvam Bulbul speaks each question in natural Indian voices; ElevenLabs covers 70+ more languages.}\end{column}
+  \end{columns}
+  \vspace{16pt}
+  {\semibold Measured on our own test runs (November 2026)}\par\vspace{8pt}
+  \begin{columns}[T]
+    \begin{column}{0.19\textwidth}\stat{0.3 s}{to turn a spoken answer into text}\end{column}
+    \begin{column}{0.19\textwidth}\stat{2 s}{after an answer ends, the next question is asked}\end{column}
+    \begin{column}{0.19\textwidth}\stat{2 s}{to fill the whole form from a finished interview}\end{column}
+    \begin{column}{0.19\textwidth}\stat{24/24}{spoken answers filled right, 11 Indian languages and Hinglish}\end{column}
+    \begin{column}{0.19\textwidth}\stat{98\%}{of fields right, even with loud background noise}\end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================================
+\begin{frame}{Who it is for, and how many of them there are}
+  \framesubtitle{Anyone who asks people questions and writes down the answers. Starting with India's education, health and civic sectors.}
+  \normalsize
+  \begin{tabularx}{\textwidth}{@{}P{0.2\textwidth}YP{0.3\textwidth}@{}}
+    \toprule
+    \textbf{Users} & \textbf{What they survey} & \textbf{How many (India)} \\
+    \midrule
+    Students & Course projects, campus and market surveys & 4.33 crore in higher education; 45,473 colleges \\
+    PhD and research scholars, faculty & Field interviews with consent and recordings & 2.12 lakh PhD scholars; 15.98 lakh faculty; 1,168 universities \\
+    Schools & Student, parent and community surveys & 14.71 lakh schools \\
+    NGOs & Baselines, beneficiary follow-ups, impact studies & 2.2 lakh+ registered on NITI Aayog's NGO Darpan \\
+    Health workers, hospitals & Home visits, patient intake, health surveys & 10.4 lakh ASHAs; 10.6 lakh Anganwadi workers \\
+    Government & Census, household and scheme surveys & 30 lakh+ Census 2027 field staff; NFHS: 1,061 teams \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{8pt}
+  \card[\textwidth]{The opportunity}{Over 50 lakh people in India collect survey data as part of their work or study, and almost all of them type it today. Globally, KoboToolbox alone serves 700,000+ users in 32,000+ organisations: the typed-survey users SurveySphere can win over.}
+\end{frame}
+
+% =====================================================================================
+\begin{frame}{Why SurveySphere, and not what people use today}
+  \small
+  \begin{tabularx}{\textwidth}{@{}P{0.17\textwidth}YYYY@{}}
+    \toprule
+     & \textbf{Typed survey apps} {\footnotesize\color{muted}(KoboToolbox, ODK, SurveyCTO, Google Forms)} & \textbf{AI interview bots} {\footnotesize\color{muted}(Outset, Listen Labs)} & \textbf{Transcription apps} & \textbf{SurveySphere} \\
+    \midrule
+    In person, at the doorstep & Yes & No, online only & Yes & \textbf{Yes} \\
+    No typing during the interview & No & Yes & Yes & \textbf{Yes} \\
+    Fills a structured form & Yes, by hand & Summaries & No & \textbf{Yes, automatically} \\
+    Any Indian language, mixed & Form language only & Mostly English & Text only & \textbf{Yes, 11+ tested} \\
+    Proof for each value & No & Partly & Audio only & \textbf{Quote and clip per answer} \\
+    Flags gaps before leaving & Rules, by hand & No & No & \textbf{Yes, spoken and shown} \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{10pt}
+  \card[\textwidth]{Our position}{In person like typed apps, voice-first like AI interviewers. The interviewer stays in charge, the respondent speaks any language, and every answer becomes data with proof.}
+\end{frame}
+
+% =====================================================================================
+\begin{frame}{What it depends on}
+  \framesubtitle{Indian voice AI first: Sarvam AI and ElevenLabs do the listening and speaking. A short chain of backups behind each step.}
+  \normalsize
+  \begin{tabularx}{\textwidth}{@{}P{0.2\textwidth}P{0.32\textwidth}Y@{}}
+    \toprule
+    \textbf{Job} & \textbf{Main provider} & \textbf{Backups, tried in order} \\
+    \midrule
+    Answers to text & Sarvam AI Saaras v4 (Indian languages); ElevenLabs Scribe v3 & ElevenLabs Scribe, Groq Whisper, Gemini, the browser's own speech recognition \\
+    Who said what & ElevenLabs Scribe v3 (speakers and roles) & AI labelling of the transcript \\
+    Live words on screen & ElevenLabs Scribe v3 Live & Recorded clips, transcribed after each pause \\
+    Filling the form & Claude Haiku 5.5, or Groq for the fastest inference & Groq (open models), Gemini, built-in rules with no AI at all \\
+    Speaking questions & Sarvam AI Bulbul v3 (Indian voices) & ElevenLabs v3 (70+ languages), the browser's own voice \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{14pt}
+  {\semibold If a service gets costly or stops working}
+  \begin{itemize}
+    \item Each step switches to the next provider by itself when one is slow (over 4--8 s) or fails. No interview stops.
+    \item With no paid API at all, the app still runs: built-in rules filled 94\% of fields right on our test set, using browser speech.
+    \item Open models can be self-hosted on our own GPU (Whisper large-v3, Qwen), so there is no cost per use, only hardware.
+  \end{itemize}
+\end{frame}
+
+% =====================================================================================
+\begin{frame}{What one interview costs}
+  \framesubtitle{A 10-minute, 12-question interview at today's list prices (US\$1 = ₹88).}
+  \normalsize
+  \begin{tabularx}{\textwidth}{@{}P{0.3\textwidth}YP{0.17\textwidth}@{}}
+    \toprule
+    \textbf{Step} & \textbf{Price used} & \textbf{Cost} \\
+    \midrule
+    Answers to text (about 4 min of speech) & Sarvam Saaras: ₹30 per hour & ₹2.00 \\
+    Questions read aloud (about 1,200 characters) & Sarvam Bulbul v3: ₹30 per 10,000 characters; cached after the first interview & ₹3.60 once, then about ₹0 \\
+    Filling the form (one AI call, about 5,000 tokens in and 1,000 out) & Claude Haiku 5.5: \$0.10 / \$0.50 per million tokens. Groq gpt-oss-120b: \$0.15 / \$0.60 & ₹0.09 (Claude) or ₹0.12 (Groq) \\
+    Full transcript with speakers & ElevenLabs Scribe v3: \$0.20 per hour, plus \$0.05 for keyterms & ₹3.70 \\
+    Live words on screen (about 5 min) & ElevenLabs Scribe v3 Live: \$0.22 per hour & ₹1.60 \\
+    \midrule
+    \textbf{Total per interview} & & \textbf{about ₹7--11} \\
+    \bottomrule
+  \end{tabularx}
+  \vspace{9pt}
+  \card[\textwidth]{Under ₹10 per survey}{About US\$0.10 per form, with everything on. The core (answers to text and the AI form fill) costs about ₹2. The AI that fills the form is the cheapest part: one call per interview, under 10 paise.}
+\end{frame}
+
+% =====================================================================================
+\begin{frame}{Launch plan: our first users}
+  \framesubtitle{Start where we are, with people who survey every week, then go to institutions.}
+  \begin{columns}[T]
+    \begin{column}{0.235\textwidth}\card{Month 0--1: our campus}{Free access for every student at IIIT-Bangalore, for course projects, club and campus surveys. Fast feedback from real use.}\end{column}
+    \begin{column}{0.235\textwidth}\card{Month 1--3: researchers}{We personally reach PhD and research scholars and professors who run field surveys. Consent and audio proof suit research ethics.}\end{column}
+    \begin{column}{0.235\textwidth}\card{Month 3--6: schools, colleges}{Pilots in nearby schools and colleges, then other campuses through student ambassadors and faculty who already use it.}\end{column}
+    \begin{column}{0.235\textwidth}\card{Month 6--12: NGOs, government}{Pilots with NGOs running baselines and health visits, then district teams and programmes such as ASHA home visits.}\end{column}
+  \end{columns}
+  \vspace{16pt}
+  {\semibold Targets for the first 6 months}
+  \begin{itemize}
+    \item 500 student users, 25 research projects, 5 partner schools or colleges, 3 NGO pilots.
+    \item Every pilot measured on time per interview, fields filled automatically and answers corrected by hand.
+  \end{itemize}
+\end{frame}
+
+% =====================================================================================
+\begin{frame}{How we grow}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      {\semibold Channels}
+      \begin{itemize}
+        \item \textbf{LinkedIn}: short demo clips and pilot results for researchers, NGO leaders and administrators.
+        \item \textbf{Instagram reels}: ``a whole survey in Tamil in 60 seconds'' for students.
+        \item \textbf{Ready templates} for common surveys (household, health visit, ration check, research consent), each a shareable landing page.
+        \item \textbf{Research methods courses and workshops}: show it where students first learn to run surveys.
+        \item \textbf{Campus ambassadors} at other colleges, and team invites: one researcher brings their whole field team.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      {\semibold Model}
+      \begin{itemize}
+        \item \textbf{Free} for students and individual researchers, with monthly interview credits.
+        \item \textbf{Pay per interview} for NGOs and institutions, priced above our cost of about ₹10 per interview.
+        \item \textbf{Annual plans} for government programmes and large survey teams, with self-hosting for data that must stay on their servers.
+      \end{itemize}
+      \vspace{6pt}
+      {\semibold Next on the roadmap}
+      \begin{itemize}
+        \item Import ODK and KoboToolbox forms, so teams switch in minutes.
+        \item Offline recording on phones, processed when the network returns.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================================
+\begin{frame}{SurveySphere at a glance}
+  \normalsize
+  \begin{tabularx}{\textwidth}{@{}P{0.16\textwidth}Y@{}}
+    \toprule
+    \textbf{Product} & A voice-first survey app: the interviewer talks in any Indian language and the form fills itself, with quote and audio proof per answer. \\
+    \textbf{Problem} & Field surveys in India are typed by hand while translating, across 121 languages, with no record of what was said. \\
+    \textbf{Users} & Students, PhD scholars, schools, NGOs, health workers and government surveyors: over 50 lakh people in India collect survey data. \\
+    \textbf{Depends on} & Sarvam AI and ElevenLabs for speech; Claude Haiku or Groq to fill the form. Automatic backups at every step, a no-AI mode, and self-hosted open models. \\
+    \textbf{Cost} & About ₹7--11 per 10-minute interview with everything on; about ₹2 for the core. \\
+    \textbf{Speed} & 0.3 s per answer to text; next question 2 s after an answer; whole form in about 2 s. \\
+    \textbf{Launch} & IIIT-Bangalore students, then researchers and professors, then schools and colleges, then NGOs and government; grown through LinkedIn, Instagram, templates and ambassadors. \\
+    \textbf{Team} & Aaryan Antala, Nirbhay Sharma, Kanav Bhardwaj, IIIT-Bangalore. \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% =====================================================================================
+\begin{frame}{Sources}
+  \footnotesize\color{muted}
+  \begin{itemize}
+    \item Census 2027 digital census and field staff: Business Standard (1 April 2026); PIB.
+    \item NFHS-5 households, field teams, languages, CAPI tablets: IIPS (rchiips.org); World Bank Microdata Library; PMC 10657051.
+    \item ASHA and Anganwadi workers: Government factsheet, as reported in September 2026.
+    \item Higher education (students, PhD scholars, colleges, universities, faculty): AISHE 2021--22, Ministry of Education (PIB).
+    \item Schools: UDISE+ 2024--25, Ministry of Education.
+    \item NGOs: NITI Aayog NGO Darpan registrations (2024).
+    \item KoboToolbox users, organisations and surveys in 2025: KoboToolbox 2025 highlights; UNDP; ITU WSIS.
+    \item Languages: Census of India 2011, language data.
+    \item Speech vs typing speed: Ruan et al., ``Comparing Speech and Keyboard Text Entry for Short Messages in Two Languages on Touchscreen Phones'', Stanford, 2016.
+    \item Prices: Sarvam AI API pricing; ElevenLabs API pricing; Anthropic Claude pricing; Groq pricing (all November 2026).
+    \item Speed and accuracy figures: SurveySphere's own test runs and evaluation set (eval/ in the project repository).
+  \end{itemize}
+\end{frame}
+
+\end{document}
