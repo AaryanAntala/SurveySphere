@@ -11,15 +11,19 @@ type Audio = { audio: Buffer; mime: string }
 // ponytail: in-memory, 300 entries; a disk cache if interviews repeat across restarts.
 const cache = new Map<string, Audio>()
 
-export async function speak(text: string, language: string): Promise<Audio | null> {
+// Two Sarvam voices so a played-back conversation (the demo) sounds like two people.
+const VOICES: Record<string, string> = { interviewer: 'ritu', respondent: 'pooja' }
+
+export async function speak(text: string, language: string, voice?: string): Promise<Audio | null> {
   const lang = language.split('-')[0].toLowerCase()
-  const key = `${lang}\u0000${text}`
+  const speaker = voice ? VOICES[voice] : undefined
+  const key = `${lang}\u0000${speaker ?? ''}\u0000${text}`
   const hit = cache.get(key)
   if (hit) return hit
   // Indian languages: Sarvam's voices are native speakers (ElevenLabs' native library voices need a paid
   // plan through the API). Everything else: ElevenLabs v3, which speaks 70+ languages.
   const out = SARVAM.has(lang)
-    ? ((await sarvam(text, lang)) ?? (await elevenlabs(text, lang)))
+    ? ((await sarvam(text, lang, speaker)) ?? (await elevenlabs(text, lang)))
     : ((await elevenlabs(text, lang)) ?? null)
   if (out) {
     cache.set(key, out)
@@ -65,7 +69,7 @@ async function elevenlabs(text: string, lang: string): Promise<Audio | null> {
   }
 }
 
-async function sarvam(text: string, lang: string): Promise<Audio | null> {
+async function sarvam(text: string, lang: string, speaker?: string): Promise<Audio | null> {
   if (!has('SARVAM_API_KEY')) return null
   const start = Date.now()
   try {
@@ -79,7 +83,7 @@ async function sarvam(text: string, lang: string): Promise<Audio | null> {
             text: text.slice(0, 2500),
             language_code: lang === 'or' ? 'od-IN' : `${lang}-IN`,
             model: process.env.SARVAM_TTS_MODEL?.trim() || 'bulbul:v3',
-            ...(process.env.SARVAM_TTS_SPEAKER?.trim() ? { speaker: process.env.SARVAM_TTS_SPEAKER.trim() } : {}),
+            ...((speaker ?? process.env.SARVAM_TTS_SPEAKER?.trim()) ? { speaker: speaker ?? process.env.SARVAM_TTS_SPEAKER!.trim() } : {}),
             output_audio_codec: 'mp3',
           }),
           signal,

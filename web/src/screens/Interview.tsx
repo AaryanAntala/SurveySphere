@@ -393,18 +393,32 @@ export function Interview({
       const turns = script.turns as DemoTurn[]
       let end = turns.length
       while (end > 0 && turns[end - 1].kind === 'command') end--
+      const voiceOf = (t: DemoTurn) => (t.kind === 'answer' ? 'respondent' : 'interviewer') as 'interviewer' | 'respondent'
+      // Make every line's audio now (the server caches it), so lines follow each other without a wait.
+      const warm = (t: DemoTurn) =>
+        fetch('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t.text, language: 'hi', voice: voiceOf(t) }) }).catch(() => {})
+      await warm(turns[0])
+      void (async () => {
+        for (const t of turns.slice(1)) if (!cancelled()) await warm(t)
+      })()
       let asked: string | undefined
       for (let i = 0; i < turns.length; i++) {
         const t = turns[i]
-        const who = t.kind === 'answer' ? 'respondent' : 'interviewer'
+        const who = voiceOf(t)
         const words = t.text.split(/\s+/)
-        const talkMs = Math.min(4200, 900 + t.text.length * 38)
+        // The words appear at about speaking pace; the line ends when its audio does.
+        const talkMs = Math.min(9000, Math.max(1200, t.text.length * 60))
+        let speaking = true
+        speak(t.text, 'hi', who).then(() => (speaking = false))
         const start = performance.now()
         setLive({ who, words, shown: 0 })
-        for (let f = 0; f < 1; f = (performance.now() - start) / talkMs) {
-          if (cancelled()) return setLive(null)
-          setLive((l) => l && { ...l, shown: Math.ceil(f * words.length) })
-          setLevel(0.25 + Math.random() * 0.6)
+        for (let ms = 0; (ms < talkMs || speaking) && ms < talkMs + 15000; ms = performance.now() - start) {
+          if (cancelled()) {
+            stopSpeaking()
+            return setLive(null)
+          }
+          setLive((l) => l && { ...l, shown: Math.min(words.length, Math.ceil((ms / talkMs) * words.length)) })
+          setLevel(speaking ? 0.25 + Math.random() * 0.6 : 0)
           await sleep(90)
         }
         setLevel(0)
@@ -457,13 +471,15 @@ export function Interview({
   }, [health, onSegment, toast])
 
   // The demo plays once and keeps going through review (its last turn is the spoken "haan").
+  // Browsers only play sound after a click: opened straight from a link, it waits for "Play".
+  const [demoStarted, setDemoStarted] = useState(() => navigator.userActivation?.hasBeenActive ?? true)
   useEffect(() => {
-    if (!demo) return
+    if (!demo || !demoStarted) return
     let stop = false
     runDemo(() => stop || demoStopped.current)
     return () => void (stop = true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [demoStarted])
 
   useEffect(() => {
     if (mode !== 'listen' || demo) return
@@ -711,6 +727,12 @@ export function Interview({
               <h2>Conversation</h2>
               <span className="muted small">Hindi, with English below</span>
             </div>
+            {!demoStarted && (
+              <button className="btn btn-primary demo-play" onClick={() => setDemoStarted(true)}>
+                <Icon name="play" size={18} />
+                Play the interview, with sound
+              </button>
+            )}
             <ol className="transcript-list">
               {log.map((e) => (
                 <li key={e.id} className="t-turn" data-speaker={e.speaker}>
