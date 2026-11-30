@@ -165,4 +165,33 @@ test("what the app says aloud is kept in the conversation, in order", async () =
   const a = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'meri umar 34 hai', speaker: 'respondent', askedQuestionId: 'respondent_age' })
   assert.deepEqual(a.body.session.log.map((x: any) => x.speaker), ['interviewer', 'respondent'])
   assert.equal((await json('POST', `/sessions/${s.id}/said`, { text: ' ' })).status, 400)
+  await json('POST', `/sessions/${s.id}/confirm`)
+  assert.equal((await json('POST', `/sessions/${s.id}/said`, { text: 'thank you' })).status, 409)
+})
+
+test('a recording uploaded while the last turn is still saving is not lost', async () => {
+  const slow: Extractor = async (input) => {
+    await new Promise((r) => setTimeout(r, 150))
+    return fakeExtract(input)
+  }
+  const app = createApp({ store, extract: slow }).listen(0)
+  try {
+    const url = `http://localhost:${(app.address() as { port: number }).port}/api`
+    const post = (u: string, init: RequestInit) => fetch(url + u, { method: 'POST', ...init })
+    const s = await (await post('/sessions', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ surveyId: 'health_household_v1', language: 'hi', consent: true }) })).json()
+    const rec = new FormData()
+    rec.set('audio', new Blob([Buffer.from('fake-opus')], { type: 'audio/webm' }), 'interview.webm')
+    const turn = post(`/sessions/${s.id}/turns`, { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transcript: 'meri umar 34 hai' }) })
+    await new Promise((r) => setTimeout(r, 20)) // the turn is now mid-extraction
+    const up = await post(`/sessions/${s.id}/recording`, { body: rec })
+    assert.equal(up.status, 202)
+    await turn
+    const final = await (await fetch(`${url}/sessions/${s.id}`)).json()
+    assert.equal(final.answers.respondent_age?.value, 34)
+    assert.equal(final.recordings?.length, 1, 'the turn save kept the recording')
+    // let the background transcript job finish before the store closes
+    for (let i = 0; i < 100 && (await (await fetch(`${url}/sessions/${s.id}`)).json()).recordings?.[0]?.status === 'processing'; i++) await new Promise((r) => setTimeout(r, 50))
+  } finally {
+    app.close()
+  }
 })

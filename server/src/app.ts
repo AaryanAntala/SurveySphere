@@ -172,7 +172,7 @@ export function createApp(opts: AppOptions = {}) {
     wrap(async (req, res) => {
       const { audio } = await readTurn(req)
       if (!audio) throw new ApiError(400, 'no_audio', 'audio is required')
-      res.status(202).json(sessions.addRecording(req.params.id as string, audio, viewer(res)))
+      res.status(202).json(await sessions.addRecording(req.params.id as string, audio, viewer(res)))
     }),
   )
   app.patch('/api/sessions/:id/answers/:questionId', (req, res) =>
@@ -182,7 +182,7 @@ export function createApp(opts: AppOptions = {}) {
   app.patch('/api/sessions/:id/log/:entryId', (req, res) =>
     res.json(sessions.setSpeaker(req.params.id as string, req.params.entryId as string, req.body?.speaker, viewer(res))),
   )
-  app.post('/api/sessions/:id/said', wrap(async (req, res) => res.json(await sessions.sayByApp(req.params.id as string, req.body ?? {}, viewer(res)))))
+  app.post('/api/sessions/:id/said', turnLimit, wrap(async (req, res) => res.json(await sessions.sayByApp(req.params.id as string, req.body ?? {}, viewer(res)))))
   app.post('/api/sessions/:id/confirm', (req, res) => res.json(sessions.confirm(req.params.id, viewer(res))))
   // Withdraw consent: removes the interview, its answers and every audio clip. 204, or 404 if unknown.
   app.delete(

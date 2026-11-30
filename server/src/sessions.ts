@@ -242,6 +242,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
     sayByApp(id: string, input: { text?: unknown; language?: unknown; translation?: unknown; questionId?: unknown }, viewerId?: string): Promise<Session> {
       return enqueue(id, async () => {
         const { session, history } = load(id, viewerId)
+        assertEditable(session)
         const text = typeof input.text === 'string' ? input.text.trim().slice(0, 2000) : ''
         if (!text) throw new ApiError(400, 'bad_text', 'text is required')
         const str = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : undefined)
@@ -307,14 +308,18 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
 
     // The whole interview's recording (one per listening stretch). Saved now; the transcript is made in
     // the background and the session shows it when ready (status processing → ready / failed).
-    addRecording(id: string, audio: { data: Buffer; mime: string }, viewerId?: string): Session {
-      const { session, history } = load(id, viewerId)
-      const clipId = store.saveClip(audio.data, session.id)
-      const rec: Recording = { clipId, status: 'processing', createdAt: new Date().toISOString() }
-      session.recordings = [...(session.recordings ?? []), rec]
-      store.save(session, history)
-      void api.finishRecording(id, clipId)
-      return session
+    // Queued like a turn: Finish uploads while the last turn may still be saving, and that save
+    // must not drop the new recording.
+    addRecording(id: string, audio: { data: Buffer; mime: string }, viewerId?: string): Promise<Session> {
+      return enqueue(id, async () => {
+        const { session, history } = load(id, viewerId)
+        const clipId = store.saveClip(audio.data, session.id)
+        const rec: Recording = { clipId, status: 'processing', createdAt: new Date().toISOString() }
+        session.recordings = [...(session.recordings ?? []), rec]
+        store.save(session, history)
+        void api.finishRecording(id, clipId)
+        return session
+      })
     },
 
     async finishRecording(id: string, clipId: string) {
