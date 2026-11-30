@@ -5,7 +5,7 @@ import { Icon, type IconName } from '../components/Icon'
 import { Menu } from '../components/Menu'
 import { LanguageSheet } from '../components/Sheets'
 import { api } from '../lib/api'
-import { LANGUAGES, langName } from '../lib/languages'
+import { langName } from '../lib/languages'
 import { Link, navigate } from '../lib/router'
 import { tr, type Form, type Question, type QuestionType } from '../lib/types'
 
@@ -225,12 +225,14 @@ export function FormEditor({ formId }: { formId?: string }) {
           <label className="sr-only" htmlFor="form-title">
             Form title
           </label>
-          <input
+          <textarea
             id="form-title"
             className="ed-title"
+            rows={1}
             placeholder="Untitled form"
             value={form.title}
-            onChange={(e) => change((f) => ({ ...f, title: e.target.value }))}
+            onChange={(e) => change((f) => ({ ...f, title: e.target.value.replace(/\n/g, ' ') }))}
+            onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
             autoFocus={!formId}
           />
           <button className="ed-lang" onClick={() => setPicking('lang')}>
@@ -247,7 +249,7 @@ export function FormEditor({ formId }: { formId?: string }) {
 
         <AiDraft
           language={L}
-          open={form.questions.length === 0}
+          open={false}
           onDraft={(title, qs) =>
             change((f) => ({ ...f, title: f.title || title, questions: [...f.questions.filter((q) => tr(q.label, L).trim()), ...qs] }))
           }
@@ -588,38 +590,46 @@ function QuestionCard({
   )
 }
 
-// Describe the form (typed or dictated) and the AI drafts the questions (POST /api/forms/draft, #62).
-type SR = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; onresult: (e: any) => void; onend: () => void }
+// Describe the form, typed or spoken, and the AI drafts the questions (POST /api/forms/draft).
+// Speech goes through our own speech-to-text (the same Sarvam/Scribe chain as interviews): Chrome's built-in
+// recogniser failed silently whenever it couldn't reach Google, so the words never arrived.
 function AiDraft({ language, open: startOpen, onDraft }: { language: string; open: boolean; onDraft: (title: string, qs: Question[]) => void }) {
   const [open, setOpen] = useState(startOpen)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const [listening, setListening] = useState(false)
-  const rec = useRef<SR | null>(null)
-  // Fold away once questions are being added by hand.
-  useEffect(() => {
-    if (!startOpen && !text) setOpen(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startOpen])
-  const Speech = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition
-  const langTag = LANGUAGES.find((l) => l.code === language) ? `${language}-IN` : 'en-IN'
+  const [mic, setMic] = useState<'idle' | 'recording' | 'transcribing'>('idle')
+  const rec = useRef<MediaRecorder | null>(null)
+  const box = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => () => rec.current?.stream.getTracks().forEach((t) => t.stop()), [])
 
-  const dictate = () => {
-    if (listening) return rec.current?.stop()
-    const r: SR = new Speech()
-    r.lang = langTag
-    r.interimResults = false
-    r.continuous = true
-    const before = text
-    r.onresult = (e) => setText((before ? before + ' ' : '') + Array.from(e.results as ArrayLike<any>).map((x) => x[0].transcript).join(' '))
-    r.onend = () => setListening(false)
-    rec.current = r
+  const dictate = async () => {
+    if (mic === 'recording') return rec.current?.stop()
+    setErr('')
+    let stream: MediaStream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+    } catch {
+      return setErr('Microphone blocked. Allow it in the browser’s site settings, or type instead.')
+    }
+    const chunks: Blob[] = []
+    const r = (rec.current = new MediaRecorder(stream))
+    r.ondataavailable = (e) => e.data.size && chunks.push(e.data)
+    r.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop())
+      setMic('transcribing')
+      const t = chunks.length ? await api.stt(new Blob(chunks, { type: r.mimeType || 'audio/webm' }), language).catch(() => null) : null
+      setMic('idle')
+      if (t?.text) {
+        setText((prev) => (prev.trim() ? `${prev.trim()} ${t.text}` : t.text))
+        requestAnimationFrame(() => box.current?.focus())
+      } else setErr('Couldn’t hear that. Try again a little closer to the mic, or type it.')
+    }
     r.start()
-    setListening(true)
+    setMic('recording')
   }
+
   const draft = async () => {
-    rec.current?.stop()
     setBusy(true)
     setErr('')
     try {
@@ -628,7 +638,7 @@ function AiDraft({ language, open: startOpen, onDraft }: { language: string; ope
       setText('')
       setOpen(false)
     } catch (e) {
-      setErr((e as { status?: number }).status === 404 ? 'Drafting needs the server update (#62). Add questions by hand for now.' : (e as Error).message)
+      setErr((e as Error).message || 'Couldn’t draft the questions. Add them by hand below.')
     } finally {
       setBusy(false)
     }
@@ -636,40 +646,45 @@ function AiDraft({ language, open: startOpen, onDraft }: { language: string; ope
 
   if (!open)
     return (
-      <button className="ai-toggle" onClick={() => setOpen(true)}>
+      <button className="ai-bar" onClick={() => setOpen(true)}>
         <Icon name="sparkle" size={18} />
-        Draft questions from a description
+        <span className="grow">
+          <b>Describe your form</b>
+          <span className="muted"> and the app writes the questions. Speak or type.</span>
+        </span>
+        <Icon name="chevron" size={16} />
       </button>
     )
   return (
-    <section className="ai-draft" aria-label="Draft with AI">
-      <div className="ai-head">
-        <Icon name="sparkle" size={18} />
-        <h2>Describe your form</h2>
-        <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close">
-          <Icon name="close" size={18} />
-        </button>
-      </div>
-      <p className="ed-help">Say or type what you want to ask. The app writes the questions; you edit them.</p>
-      <textarea
-        className="input"
-        rows={3}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="For example: ask the respondent’s name, age, how many children they have, whether they have a ration card, and which of these they own: TV, fridge, bike."
-      />
-      {err && <p className="form-error">{err}</p>}
-      <div className="ai-actions">
-        {Speech && (
-          <button className={`btn btn-quiet btn-sm ${listening ? 'is-live' : ''}`} onClick={dictate}>
-            <Icon name={listening ? 'stop' : 'mic'} size={16} />
-            {listening ? 'Stop' : 'Speak it'}
+    <section className="ai-draft" aria-label="Describe your form">
+      <div className="ai-row">
+        <textarea
+          ref={box}
+          className="ai-input"
+          rows={2}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={mic === 'recording' ? 'Listening… tap Stop when done' : 'e.g. Ask the name, age, how many children, whether they have a ration card, and which of these they own: TV, fridge, bike.'}
+          autoFocus
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim().length >= 8) draft()
+            if (e.key === 'Escape') setOpen(false)
+          }}
+        />
+        <div className="ai-actions">
+          <button className={`btn btn-quiet btn-sm ${mic === 'recording' ? 'is-live' : ''}`} onClick={dictate} disabled={mic === 'transcribing' || busy}>
+            <Icon name={mic === 'recording' ? 'stop' : 'mic'} size={16} />
+            {mic === 'recording' ? 'Stop' : mic === 'transcribing' ? 'Writing…' : 'Speak'}
           </button>
-        )}
-        <button className="btn btn-primary btn-sm" onClick={draft} disabled={busy || text.trim().length < 8}>
-          {busy ? 'Drafting…' : 'Draft questions'}
-        </button>
+          <button className="btn btn-primary btn-sm" onClick={draft} disabled={busy || mic !== 'idle' || text.trim().length < 8}>
+            {busy ? 'Drafting…' : 'Draft questions'}
+          </button>
+          <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close">
+            <Icon name="close" size={18} />
+          </button>
+        </div>
       </div>
+      {err && <p className="form-error">{err}</p>}
     </section>
   )
 }

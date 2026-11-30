@@ -100,6 +100,7 @@ export const api = {
   },
 
   clipUrl: (clipId: string) => `/api/clips/${clipId}`,
+  analytics: (formId?: string) => fetch(`/api/analytics${formId ? `?formId=${encodeURIComponent(formId)}` : ''}`).then((r) => json<any>(r)),
   /** The whole interview's audio; the server makes the speaker-separated transcript from it. */
   async uploadRecording(sessionId: string, audio: Blob): Promise<Session> {
     const form = new FormData()
