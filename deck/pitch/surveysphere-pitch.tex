@@ -394,16 +394,23 @@
 \end{slide}
 
 % =====================================================================================
-% 16. Thank you
+% 16. Thank you: centred, like the opening slide.
 \begin{slide}
-  \node[t, text=soft] at (64,432) {\seclabel{Thank you}};
-  \brandmark{82,388}{18}
-  \node[anchor=base west, inner sep=0] at (110,377) {\fs{28}{28}\extrabold SurveySphere};
-  \node[t, text width=800pt] at (64,348) {\fs{44}{50}\bfseries Thank you.};
-  \node[t, text width=640pt, text=muted] at (64,288) {\fs{17}{26}Talk with the respondent. The form fills itself, in any Indian language, with proof for every answer.};
-  \node[t, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (64,214) {\fs{12}{15}\semibold Try the demo: log in as Aaryan, password demo123};
-  \node[anchor=base west, inner sep=0, text=soft] at (64,24) {\fs{8.5}{10}SurveySphere};
-  \node[anchor=base east, inner sep=0, text=soft] at (896,24) {\fs{8.5}{10}Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj \,·\, IIIT-Bangalore};
+  \pgfmathsetmacro{\gx}{480 - (36 + 12 + \wordmark/1pt)/2}
+  \brandmark{\gx+18,420}{18}
+  \node[anchor=base west, inner sep=0] at (\gx+48,409) {\fs{28}{28}\extrabold SurveySphere};
+  \node[tc] at (480,380) {\fs{56}{62}\bfseries Thank you.};
+  \node[tc, text width=640pt, text=muted] at (480,300) {\fs{16}{24}Talk with the respondent. The form fills itself,\\ in any Indian language, with proof for every answer.};
+  \node[tc, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (480,232) {\fs{12}{15}\semibold Try the demo: log in as Aaryan, password demo123};
+  \foreach \i in {0,...,104} {
+    \pgfmathsetmacro{\x}{64 + \i*8}
+    \pgfmathsetmacro{\env}{sin(\i/104*180)}
+    \pgfmathsetmacro{\w}{abs(sin(mod(\i*47,360))*cos(mod(\i*23,360)))}
+    \pgfmathsetmacro{\h}{2 + 14*\env*(0.3 + 0.7*\w)}
+    \draw[line, line width=3pt, line cap=round] (\x,150-\h) -- (\x,150+\h);
+  }
+  \node[tc] at (480,100) {\fs{15}{18}\semibold Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj};
+  \node[tc, text=muted] at (480,76) {\fs{12.5}{15}IIIT-Bangalore \,·\, Scaler × Wispr Flow, India Runs on Voice};
 \end{slide}
 
 \end{document}
