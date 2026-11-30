@@ -2968,6 +2968,7 @@ textarea.ed-title {
 }
 .auth-brand {
   gap: 10px;
+  margin-bottom: 18px; /* + the page's 20px gap = the 38px between the logo and the heading */
 }
 .auth-brand .auth-mark {
   margin-bottom: 28px;
