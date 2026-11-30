@@ -360,11 +360,10 @@ export function Interview({
   }
 
   // The answer ends at a 2 s pause, then the next question starts straight away. The clip fills its
-  // question in the background (in order, on the server); the card shows what the last answer gave.
+  // question in the background (in order, on the server); the field fills in quietly when it arrives.
   // A required question that didn't fill is asked once more at the end (see askQuestion).
   const fills = useRef<Promise<unknown>[]>([])
   const reasked = useRef(false)
-  const [lastGot, setLastGot] = useState<string | null>(null)
   const answerByRecording = async (q: Question, token: number): Promise<void> => {
     const live = () => askToken.current === token && askingRef.current === q.id
     if (!answerRec.current) answerRec.current = await AnswerRecorder.open(setLevel, listener.current?.mic)
@@ -382,10 +381,7 @@ export function Interview({
       setRecorded(queue.current.length)
       setLog((l) => [...l, localEntry('respondent', `Recorded answer · ${Math.max(1, Math.round(ans.ms / 1000))} s`, { language: 'rec' })])
     } else if (ans.spoke) {
-      const label = L(q.label)
-      fills.current.push(
-        fillFrom(q, ans.audio).then((caught) => caught && setLastGot(`${label} · ${displayValue(q, caught, formLang)}`)),
-      )
+      fills.current.push(fillFrom(q, ans.audio)) // the form fills when it arrives; the next question doesn't wait
     }
     askQuestion(nextToAsk())
   }
@@ -720,18 +716,32 @@ export function Interview({
         }
         setFilling(null)
       } else {
-        // Recorded clips without text (no realtime): process each part in order.
+        // Recorded clips without text: transcribe them all at once, then fill the whole form from one
+        // conversation (each asked question, then its answer) in a single extraction call.
         setLog((l) => l.filter((e) => e.language !== 'rec'))
-        setFilling({ done: 0, total: parts.length })
-        for (let i = 0; i < parts.length; i++) {
+        setFilling({ done: 0, total: 1 })
+        const texts = await Promise.all(
+          parts.map((p) => (p.transcript ? { text: p.transcript } : p.audio ? api.stt(p.audio, sessionRef.current.language).catch(() => null) : null)),
+        )
+        const asked = (id?: string) => {
+          const label = L(form.questions.find((x) => x.id === id)?.label)
+          return label && (/[?？]$/.test(label) ? label : `${label}?`)
+        }
+        const transcript = parts
+          .flatMap((p, i) => {
+            const said = texts[i]?.text?.trim()
+            return said ? [asked(p.askedQuestionId), said].filter(Boolean) : []
+          })
+          .join('\n')
+        if (transcript) {
           try {
-            const r = await api.turn(sessionRef.current, parts[i])
-            r.command = null
-            addTurn(r, parts[i].transcript)
+            const r = await api.turn(sessionRef.current, { transcript })
+            applySession(r.session)
+            if (r.session.log?.length) setLog(r.session.log)
+            markFresh(r.updates.map((u) => u.questionId))
           } catch {
-            /* a failed part is skipped; the rest still fill */
+            toast('Couldn’t fill the form from the conversation. Tap values to fill them by hand.')
           }
-          setFilling({ done: i + 1, total: parts.length })
         }
         setFilling(null)
       }
@@ -1032,12 +1042,7 @@ export function Interview({
                     {asking.got}
                   </p>
                 )}
-                {!asking.got && lastGot && (
-                  <p className="asking-got asking-prev">
-                    <Icon name="check" size={16} />
-                    Got it: {lastGot}
-                  </p>
-                )}
+
                 <div className="asking-actions">
                   <button className="btn btn-quiet btn-sm" onClick={() => askQuestion(q)} disabled={asking.phase === 'moving'}>
                     <Icon name="speaker" size={16} />

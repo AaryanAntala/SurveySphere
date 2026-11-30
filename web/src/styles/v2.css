@@ -2992,7 +2992,3 @@ textarea.ed-title {
 .auth-links .link {
   color: var(--ink-2);
 }
-.asking-prev {
-  opacity: 0.75;
-  font-size: var(--fs-small);
-}
