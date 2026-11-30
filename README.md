@@ -2,8 +2,6 @@
 
 **Talk with the respondent. The form fills itself.**
 
-**Try it live:** https://16-4-158-202.sslip.io (or run it yourself with `docker compose up`, below).
-
 India runs on surveys: household health checks, welfare and ration audits, NGO baselines, campus studies, PhD fieldwork. Most of them are still read off paper or a phone screen and typed in by hand, in a language the respondent may not speak. SurveySphere lets the interviewer simply have the conversation, in any Indian language, while the questionnaire fills in live. Every answer keeps the respondent's exact words and an audio clip as proof.
 
 Built for the Scaler × Wispr Flow *India Runs on Voice* hackathon, theme **Public infrastructure and civic services**: the data that public services are planned on, collected faster, in people's own languages, and with evidence a reviewer can check.
