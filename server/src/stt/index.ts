@@ -14,7 +14,26 @@ export type SttResult = Transcript & { provider: string }
 type Stt = {
   name: string
   ready: () => boolean
-  run: (audio: Buffer, mime: string, lang: string | undefined, signal: AbortSignal) => Promise<string | Transcript>
+  run: (audio: Buffer, mime: string, lang: string | undefined, signal: AbortSignal, hints?: SttHints) => Promise<string | Transcript>
+}
+/** Words the speech is likely to contain (the form's choices and their aliases), for providers that take them. */
+export type SttHints = { keyterms?: string[] }
+
+/**
+ * Keyterms for ElevenLabs Scribe from a form: every choice's labels and aliases, the asked question's first.
+ * Scribe takes up to 1000, each at most 50 characters and 5 words, without < > { } [ ] \. We keep 100: more
+ * adds a 20 s minimum billable length to every clip.
+ */
+export function keytermsFor(form: { questions: { id: string; choices?: { label?: Record<string, string>; aliases?: string[] }[] }[] }, askedId?: string): string[] {
+  const qs = [...form.questions].sort((a, b) => Number(b.id === askedId) - Number(a.id === askedId))
+  const out = new Set<string>()
+  for (const q of qs)
+    for (const c of q.choices ?? [])
+      for (const t of [...Object.values(c.label ?? {}), ...(c.aliases ?? [])]) {
+        const k = String(t).replace(/[<>{}[\]\\]/g, '').trim()
+        if (k.length >= 2 && k.length <= 50 && k.split(/\s+/).length <= 5) out.add(k)
+      }
+  return [...out].slice(0, 100)
 }
 
 const SARVAM_LANGS = new Set(['hi', 'bn', 'kn', 'ml', 'mr', 'pa', 'ta', 'te', 'en', 'gu', 'as', 'ur', 'ne'])
@@ -58,11 +77,16 @@ export const providers: Stt[] = [
     // ElevenLabs Scribe: best on Hindi and code-mixed speech in our eval, with speaker labels.
     name: 'elevenlabs',
     ready: () => has('ELEVENLABS_API_KEY'),
-    async run(audio, mime, lang, signal) {
+    async run(audio, mime, lang, signal, hints) {
       const fd = new FormData()
       fd.append('file', blob(audio, mime), `turn.${ext(mime)}`)
       fd.append('model_id', process.env.ELEVENLABS_STT_MODEL?.trim() || 'scribe_v3')
-      if (lang) fd.append('language_code', base(lang)) // omitted = automatic detection
+      if (lang) {
+        fd.append('language_code', base(lang)) // omitted = automatic detection
+        if (base(lang) !== 'en') fd.append('secondary_language_codes', 'en') // English words mixed in (codemix)
+      }
+      fd.append('numbers_format', 'digits') // "छह" → 6: numbers fill number fields as digits
+      for (const k of hints?.keyterms ?? []) fd.append('keyterms', k) // the form's own words: choices, names of schemes
       fd.append('diarize', 'true')
       fd.append('tag_audio_events', 'false')
       const r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
@@ -181,12 +205,13 @@ export async function transcribe(
   language: string | undefined,
   chain = providers,
   timeoutMs?: number,
+  hints?: SttHints,
 ): Promise<SttResult | null> {
   for (const p of chain) {
     if (!p.ready()) continue
     const start = Date.now()
     try {
-      const raw = await withTimeout((signal) => p.run(audio, mime, language, signal), timeoutMs)
+      const raw = await withTimeout((signal) => p.run(audio, mime, language, signal, hints), timeoutMs)
       const t: Transcript = typeof raw === 'string' ? { text: raw } : raw
       const text = t.text.trim()
       logProvider('stt', p.name, Date.now() - start)

@@ -7,7 +7,7 @@ import { normalizeForm } from './forms.js'
 import { translateText } from './extract/forms-ai.js'
 import { inScriptOf } from './languages.js'
 import { buildLog } from './log.js'
-import { chainFor, transcribe as defaultTranscribe, type SttResult } from './stt/index.js'
+import { chainFor, keytermsFor, transcribe as defaultTranscribe, type SttResult } from './stt/index.js'
 import { asText, transcribeRecording, type Recording, type TranscriptTurn } from './transcript.js'
 import {
   ApiError,
@@ -401,9 +401,11 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       let sttProvider: string | null = null
       let stt: SttResult | null = null
       if (input.audio?.data.length && !transcript) {
-        // Always detect the language: the interviewer and the respondent may speak different ones, and
-        // forcing the respondent's language writes the interviewer's words in the wrong script.
-        stt = await transcribe(input.audio.data, input.audio.mime, undefined, chainFor(session.language)).catch(() => null)
+        // Detect the language when both people may be speaking: forcing the respondent's language writes
+        // the interviewer's words in the wrong script. An answer the app asked for is the respondent alone,
+        // so tell speech-to-text their language (a short Tamil clip left to auto-detect came back as Hindi).
+        const lang = input.speaker === 'respondent' ? session.language : undefined
+        stt = await transcribe(input.audio.data, input.audio.mime, lang, chainFor(session.language), undefined, { keyterms: keytermsFor(survey, input.askedQuestionId ?? undefined) }).catch(() => null)
         if (stt?.text.trim()) {
           transcript = stt.text.trim()
           sttProvider = stt.provider

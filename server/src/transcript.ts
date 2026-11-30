@@ -3,7 +3,7 @@ import { askJson } from './extract/index.js'
 import { ffmpeg } from './ffmpeg.js'
 import { languageName } from './languages.js'
 import { logProvider } from './http.js'
-import { chainFor, toLang2, transcribe } from './stt/index.js'
+import { chainFor, keytermsFor, toLang2, transcribe } from './stt/index.js'
 import type { Answer, Form, Session } from './types.js'
 
 // The transcript made after the interview, from the whole recording (no live transcript on screen).
@@ -45,11 +45,19 @@ async function slice(file: string, start: number, end: number): Promise<Buffer> 
   return run(['-ss', String(Math.max(0, start - 0.15)), '-to', String(end + 0.2), '-i', file, '-ac', '1', '-ar', '16000', '-f', 'wav', 'pipe:1'])
 }
 
-async function diarise(audio: Buffer): Promise<RawTurn[]> {
+async function diarise(audio: Buffer, language: string, keyterms: string[]): Promise<RawTurn[]> {
   const fd = new FormData()
   fd.append('file', new Blob([new Uint8Array(audio)], { type: 'audio/webm' }), 'interview.webm')
   fd.append('model_id', process.env.ELEVENLABS_STT_MODEL?.trim() || 'scribe_v3')
   fd.append('diarize', 'true')
+  // Scribe names the voices by role: "agent" asks (the interviewer), "customer" answers (the respondent).
+  // 10/10 turns right on a noisy two-voice interview in our test, so it decides who's who (see below).
+  fd.append('detect_speaker_roles', 'true')
+  // The respondent's language, with English mixed in, and numbers as digits.
+  fd.append('language_code', language.split('-')[0])
+  if (!language.startsWith('en')) fd.append('secondary_language_codes', 'en')
+  fd.append('numbers_format', 'digits')
+  for (const k of keyterms) fd.append('keyterms', k)
   fd.append('timestamps_granularity', 'word')
   fd.append('tag_audio_events', 'false')
   const t0 = Date.now()
@@ -76,7 +84,7 @@ async function diarise(audio: Buffer): Promise<RawTurn[]> {
 }
 
 // Re-transcribe each turn on its own (right language and script). Keeps Scribe's text if that fails.
-async function retranscribe(file: string, turns: RawTurn[], respondentLanguage: string) {
+async function retranscribe(file: string, turns: RawTurn[], respondentLanguage: string, keyterms: string[]) {
   let i = 0
   const worker = async () => {
     while (i < turns.length) {
@@ -84,7 +92,9 @@ async function retranscribe(file: string, turns: RawTurn[], respondentLanguage: 
       if (t.end - t.start < 0.3) continue
       try {
         const wav = await slice(file, t.start, t.end)
-        const r = await transcribe(wav, 'audio/wav', undefined, chainFor(respondentLanguage))
+        // A respondent turn ("customer" in Scribe's roles) is in the respondent's language; others are detected.
+        const lang = t.speakerId === 'customer' ? respondentLanguage : undefined
+        const r = await transcribe(wav, 'audio/wav', lang, chainFor(respondentLanguage), undefined, { keyterms })
         if (r?.text.trim()) Object.assign(t, { text: r.text.trim(), language: r.language ?? t.language })
       } catch {
         /* no ffmpeg or provider down: Scribe's text stays */
@@ -140,13 +150,15 @@ export type Fill = (form: Form, session: Session, transcript: string) => Promise
 export async function transcribeRecording(file: string, form: Form, session: Session): Promise<Recording['turns']> {
   await makeSeekable(file).catch(() => {}) // no ffmpeg: plays from the start only
   const audio = readFileSync(file)
-  const raw = await diarise(audio)
+  const raw = await diarise(audio, session.language, keytermsFor(form))
   if (!raw.length) return []
-  await retranscribe(file, raw, session.language)
+  await retranscribe(file, raw, session.language, keytermsFor(form))
   const l = (await label(form, raw).catch(() => null))?.out as
     | { speakers?: { id: string; role: TranscriptTurn['speaker'] }[]; turns?: { index: number; translation: string; language: string; questionIds: string[] }[] }
     | undefined
   const roles = new Map((l?.speakers ?? []).map((s) => [s.id, s.role]))
+  // Scribe's own roles win when it gave them; the model's labels cover anything else.
+  for (const t of raw) if (t.speakerId === 'agent' || t.speakerId === 'customer') roles.set(t.speakerId, t.speakerId === 'agent' ? 'interviewer' : 'respondent')
   // No model: the voice that asks more questions is the interviewer.
   if (!roles.size) {
     const asks = new Map<string, number>()

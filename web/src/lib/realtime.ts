@@ -120,6 +120,7 @@ export class RealtimeListener {
       vad_silence_threshold_secs: '0.9',
       include_timestamps: 'true',
       include_language_detection: 'true',
+      filter_background_audio: 'true', // ElevenLabs drops room noise before transcribing
     })
     const ws = (this.ws = new WebSocket(`wss://api.elevenlabs.io/v1/speech-to-text/realtime?${q}`))
     ws.onmessage = (e) => {
