@@ -129,21 +129,22 @@
 \end{slide}
 
 % =====================================================================================
-% 2. The problem: how often (numbers, left) and what goes wrong (numbered 2 x 2 grid, right)
-% Sources: ~20% leakage, Muralidharan, Niehaus, Sukhtankar, India Policy Forum 2021 ("leakage ... around 20 percent";
-%   escholarship.org/content/qt5fh247mn/qt5fh247mn_noSplash_ccb0e5a493c19e389f4039dd97acfc7d.pdf);
-% 1 in 10: South Africa NIDS, "10 percent of the enumerators" (blogs.worldbank.org/en/impactevaluations/when-bad-people-do-good-surveys);
-% back-checks 10-20%: dimewiki.worldbank.org/Back_Checks, data.poverty-action.org/data-quality/backchecks.html;
-% ₹900-1,100 a day: theindiaforum.in (see slide 4).
+% 2. The problem: the urgent, relatable pains (numbers, left; numbered 2 x 2 grid, right). Time saved is a benefit, not the pitch.
+% Sources: 1 in 10: South Africa NIDS, "10 percent of the enumerators" (blogs.worldbank.org/en/impactevaluations/when-bad-people-do-good-surveys);
+% 121 languages: Census 2011 language data (19,569 raw mother tongues, 121 languages, 22 scheduled), e.g.
+%   gulfnews.com/world/asia/india/census-more-than-19500-languages-spoken-in-india-as-mother-tongues-1.2244791 ;
+% ₹250 cr: DPDP Act 2023 Schedule, failure to take reasonable security safeguards, s.8(5)
+%   (static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf);
+% back-checks 10-20%: dimewiki.worldbank.org/Back_Checks, data.poverty-action.org/data-quality/backchecks.html.
 \begin{slide}
-  \head{The problem}{A ration dealer can short a family's grain, and the survey meant to catch it can be faked. Only the typed answer survives, so nobody can check either.}
-  \numcard{64}{384}{300}{100}{\textasciitilde 20\%}{of the ration value Jharkhand families were owed never reached them (India Policy Forum, 2021).}
+  \head{The problem}{India's surveys are still filled in by hand: one home at a time, translated on the spot, typed twice, and impossible to verify.}
+  \numcard{64}{384}{300}{100}{121 languages}{spoken in India (Census 2011). A survey form is written in one.}
   \numcard{64}{274}{300}{100}{1 in 10}{interviewers faked interviews in South Africa's national panel survey (World Bank, 2014).}
-  \numcard{64}{164}{300}{100}{10--20\%}{of interviews are done again as back-checks, to confirm they happened (World Bank DIME, IPA).}
-  \ncard{384}{384}{251}{150}{1}{Slow and tiring}{The interviewer asks, listens, translates and types every answer, while the respondent waits.}
-  \ncard{645}{384}{251}{150}{2}{Double work}{Paper forms are typed into a computer again later, by someone who never heard the answer.}
-  \ncard{384}{224}{251}{160}{3}{Paid twice to check}{Only the final value is kept, so teams send people back to 10--20\% of homes, at ₹900--1,100 per enumerator a day.}
-  \ncard{645}{224}{251}{160}{4}{Fakes look real}{An interviewer can fill the form without asking anyone, and the typed form looks the same.}
+  \numcard{64}{164}{300}{100}{₹250 cr}{the most the DPDP Act can fine for failing to protect personal data like survey answers.}
+  \ncard{384}{384}{251}{150}{1}{Lost in translation}{The form is in English or Hindi; the respondent speaks Tamil or Bhojpuri. Each interviewer translates on the spot, differently.}
+  \ncard{645}{384}{251}{150}{2}{Fake, and no proof}{Only the typed value is kept. A faked interview looks like a real one, so teams re-check 10--20\% of homes by hand.}
+  \ncard{384}{224}{251}{160}{3}{Personal data, unprotected}{Names, incomes and health answers sit on paper sheets and shared spreadsheets, with no consent on record and no way to delete them.}
+  \ncard{645}{224}{251}{160}{4}{One home at a time}{Every answer needs an interviewer to visit, ask, translate and type, then type it again later. Big surveys need armies of field staff.}
 \end{slide}
 
 % =====================================================================================
@@ -154,12 +155,15 @@
   \fill[card, rounded corners=10pt] (64,384) rectangle (370,80);
   \node[tc] at (217,346) {{\fs{150}{150}\extrabold 3}{\fs{80}{80}\color{soft}×}};
   \node[tc, text width=270pt, text=muted] at (217,160) {\fs{13}{17}Speaking is about three times faster than typing on a phone.\par\vspace{6pt}{\fs{10.5}{14}\color{soft}Ruan et al., Stanford University, 2016}};
-  \node[t, text width=500pt] at (396,382) {\fs{18}{24}\medium The respondent already speaks. SurveySphere removes the only typed step left: the interviewer's.};
+  \node[t, text width=500pt] at (396,382) {\fs{18}{24}\medium The respondent already speaks. We turn that speech into a verified form, in any language.};
+  % Facts from the code: app asks in the respondent's language, saves in the form's (Interview.tsx, extract);
+  % quote + clip + interview check (sessions.ts, integrity.ts); consent and withdraw (Start.tsx, withdraw.test.ts);
+  % share link (app.ts /api/share, App.tsx /s/:token).
   \foreach \r/\a/\b in {
-      0/{Saves time}/{No typing during the interview and no data entry after it.},
-      1/{Keeps a record}/{Every answer keeps the respondent's own words and the audio, so it can always be checked.},
-      2/{Consistent data}/{Every answer is saved the same way, in one language, and checked by the same rules.},
-      3/{Simple to use}/{Tap once and talk. No special device: it runs in the phone's browser.}} {
+      0/{Their language}/{The app asks in the respondent's language and saves the answer in the form's. No translating on the spot.},
+      1/{Verified answers}/{Every answer keeps their own words and audio, and every interview gets an OK or Back-check verdict.},
+      2/{Private by design}/{Consent before anything records; withdrawing deletes every clip. Stored on AWS Mumbai.},
+      3/{Many at once}/{Share one link: each person answers on their own phone, by voice. No visit needed for every home.}} {
     \pgfmathsetmacro{\ry}{318 - \r*62}
     \draw[line] (396,\ry+10) -- (896,\ry+10);
     \node[t, text width=500pt] at (396,\ry) {{\fs{14}{18}\semibold \a}\par\vspace{4pt}{\fs{12}{16.5}\color{muted}\b}};
@@ -195,7 +199,7 @@
   \foreach \i/\n/\d in {
       0/{Build}/{Type questions, speak them, or pick a ready template.},
       1/{Consent}/{Read aloud in their language. Nothing records before they agree.},
-      2/{Talk}/{Talk in any language, or let the app ask the questions.},
+      2/{Talk}/{Talk in any language, let the app ask, or share a link.},
       3/{Fill}/{Each answer lands in its field, with its quote and clip.},
       4/{Check}/{Gaps and contradictions are flagged before you leave.},
       5/{Export}/{Confirm by voice, then CSV or ZIP with every clip.}} {
@@ -272,7 +276,7 @@
 % shown in web/src/screens/ResponseDetail.tsx; unsure answers left blank (server/src/extract/rules.ts UNSURE);
 % quote check (server/src/sessions.ts). The verdict on this slide is an example, worded as the code words it.
 \begin{slide}
-  \head{Voice is the evidence}{The recording is the proof behind each answer, and it checks the whole interview.}
+  \head{Voice is the evidence}{About 20\% of the ration value Jharkhand families were owed never reached them (India Policy Forum, 2021). Only a survey with proof can show where.}
   \node[t, text=soft] at (64,384) {\seclabel{One answer, as a supervisor sees it}};
   \fill[card, rounded corners=10pt] (64,362) rectangle (464,200);
   \node[t, text=muted] at (80,346) {\fs{12}{15}Monthly income};
@@ -440,7 +444,7 @@
 % =====================================================================================
 % 13. Launch plan: who first, how we reach them, and why it works
 \begin{slide}
-  \head{Launch plan}{Go straight to the people who run field surveys, prove the time saved, then scale through institutions.}
+  \head{Launch plan}{Go straight to the people who run field surveys, prove verified answers at volume, then scale through institutions.}
   \foreach \cx/\h in {64/{When}, 176/{Who}, 340/{How we reach them}, 676/{Why it works}}
     \node[t, text=soft] at (\cx,384) {\seclabel{\h}};
   \foreach \r/\w/\a/\b/\c in {
@@ -485,7 +489,7 @@
   \head{At a glance}{SurveySphere in eight lines, by Aaryan Antala, Nirbhay Sharma and Kanav Bhardwaj, IIIT-Bangalore.}
   \foreach \r/\a/\b in {
       0/{Product}/{A voice-first survey app: talk in any Indian language and the form fills itself, with quote and audio proof.},
-      1/{Problem}/{Survey answers are typed with no record of what was said, so a faked interview looks the same as a real one.},
+      1/{Problem}/{Surveys are typed by hand, translated on the spot, easy to fake, and reach one home at a time.},
       % Sources: back-checks dimewiki.worldbank.org/Back_Checks; enumerators theindiaforum.in (single estimate)
       2/{Buyer}/{Agencies, NGOs and research teams that re-check 10--20\% of interviews; 1--2 lakh enumerators (one estimate).},
       3/{Cost and price}/{Sarvam AI, ElevenLabs and one Claude Haiku call: about ₹8 per 10-minute interview; we charge ₹11 (₹1.10 a minute).},
