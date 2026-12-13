@@ -130,25 +130,27 @@
 
 % =====================================================================================
 % 2. The problem: how often (numbers, left) and what goes wrong (numbered 2 x 2 grid, right)
-% Sources: 80-minute survey, World Bank CAPI vs paper trial, Tanzania, 1,840 households
-%   (blogs.worldbank.org/en/impactevaluations/paper-v-plastic-part-i-the-survey-revolution-is-in-progress);
+% Sources: ~20% leakage, Muralidharan, Niehaus, Sukhtankar, India Policy Forum 2021 ("leakage ... around 20 percent";
+%   escholarship.org/content/qt5fh247mn/qt5fh247mn_noSplash_ccb0e5a493c19e389f4039dd97acfc7d.pdf);
+% 1 in 10: South Africa NIDS, "10 percent of the enumerators" (blogs.worldbank.org/en/impactevaluations/when-bad-people-do-good-surveys);
 % back-checks 10-20%: dimewiki.worldbank.org/Back_Checks, data.poverty-action.org/data-quality/backchecks.html;
-% ₹900-1,100 a day: theindiaforum.in (see slide 4); 291 million: KoboToolbox 2025 figure (already in the deck).
+% ₹900-1,100 a day: theindiaforum.in (see slide 4).
 \begin{slide}
-  \head{The problem}{Our user is the field interviewer at a survey agency, NGO or research project. In every interview they type every answer by hand, and the team pays again to check it.}
-  \numcard{64}{384}{300}{100}{80 minutes}{one household interview, typed answer by answer (World Bank field trial, 1,840 households).}
-  \numcard{64}{274}{300}{100}{10--20\%}{of interviews are done again as back-checks, just to confirm they happened (World Bank DIME, IPA).}
-  \numcard{64}{164}{300}{100}{291 million}{surveys were typed into just one app, KoboToolbox, in 2025.}
+  \head{The problem}{A ration dealer can short a family's grain, and the survey meant to catch it can be faked. Only the typed answer survives, so nobody can check either.}
+  \numcard{64}{384}{300}{100}{\textasciitilde 20\%}{of the ration value Jharkhand families were owed never reached them (India Policy Forum, 2021).}
+  \numcard{64}{274}{300}{100}{1 in 10}{interviewers faked interviews in South Africa's national panel survey (World Bank, 2014).}
+  \numcard{64}{164}{300}{100}{10--20\%}{of interviews are done again as back-checks, to confirm they happened (World Bank DIME, IPA).}
   \ncard{384}{384}{251}{150}{1}{Slow and tiring}{The interviewer asks, listens, translates and types every answer, while the respondent waits.}
   \ncard{645}{384}{251}{150}{2}{Double work}{Paper forms are typed into a computer again later, by someone who never heard the answer.}
   \ncard{384}{224}{251}{160}{3}{Paid twice to check}{Only the final value is kept, so teams send people back to 10--20\% of homes, at ₹900--1,100 per enumerator a day.}
-  \ncard{645}{224}{251}{160}{4}{Inconsistent data}{Each interviewer shortens, rounds and translates differently, and mistakes are found after leaving.}
+  \ncard{645}{224}{251}{160}{4}{Fakes look real}{An interviewer can fill the form without asking anyone, and the typed form looks the same.}
 \end{slide}
 
 % =====================================================================================
 % 3. Why voice: the bridge from the problem to the solution
 \begin{slide}
-  \head{Why voice}{Just talk with the respondent, and the form fills itself.}
+  % Source: AI4Bharat IndicVoices, ACL Findings 2024 ("IndicASR, the first ASR model to support all the 22 languages"), arxiv.org/abs/2403.01926
+  \head{Why voice}{In 2024 AI4Bharat released the first speech recogniser for all 22 official Indian languages. Now the respondent's own words can be the record.}
   \fill[card, rounded corners=10pt] (64,384) rectangle (370,80);
   \node[tc] at (217,346) {{\fs{150}{150}\extrabold 3}{\fs{80}{80}\color{soft}×}};
   \node[tc, text width=270pt, text=muted] at (217,160) {\fs{13}{17}Speaking is about three times faster than typing on a phone.\par\vspace{6pt}{\fs{10.5}{14}\color{soft}Ruan et al., Stanford University, 2016}};
@@ -167,11 +169,11 @@
 % =====================================================================================
 % 4. Who pays: the buyer, the check they already pay for, and the market in verified numbers
 \begin{slide}
-  \head{Who pays}{Survey agencies, NGOs and research teams already pay to re-check interviews. We let a supervisor check them from a desk.}
+  \head{Who pays}{Our user is the field interviewer. The buyer is the agency or NGO that already pays to re-check interviews; we show which ones need it.}
   % Source: dimewiki.worldbank.org/Back_Checks ; data.poverty-action.org/data-quality/backchecks.html (back-check 10-20%)
   % Cost of the pain: enumerator day rate from the theindiaforum.in source below (₹900--1,100 a day).
   \card{64}{384}{380}{136}{Today: back-checks}{Teams re-visit or re-call 10--20\% of respondents to confirm the interview happened: extra field days, at ₹900--1,100 per enumerator a day.}
-  \card{64}{236}{380}{136}{With SurveySphere}{Every answer carries an audio clip and the respondent's exact words, and every interview gets an OK or Back-check verdict, so a supervisor checks from a desk.}
+  \card{64}{236}{380}{136}{With SurveySphere}{Every answer carries an audio clip and the respondent's exact words, and every interview gets an OK or Back-check verdict, so a supervisor knows which homes to re-visit.}
   % Source: socialsamosa.com/report/india-research-insights-industry-growth-size-in-fy2025-10975339 (MRSI, FY25, +10.9%)
   \numcard{464}{384}{212}{136}{₹29,008 cr}{India's market research industry in FY25, growing 10.9\% a year (MRSI).}
   % Source: theindiaforum.in/public-policy/enumerators-and-new-private-customised-survey-industry-india (one interviewee's estimate)
@@ -238,12 +240,13 @@
     \draw[ink, line width=1.5pt, -stealth] (\ax+8,322) -- (\ax+34.67,322);
   }
   \node[t, text width=832pt, text=muted] at (64,244) {\fs{12.5}{17}It can also ask each question aloud in the respondent's language, in Sarvam AI Bulbul's native Indian voices.};
-  % Hindi, Hinglish, Kannada, Tamil text test set: eval/results.md; 24/24 voice set: README Accuracy, eval/voice.
-  \node[t, text=soft] at (64,212) {\seclabel{Measured on synthetic test voices (Hindi, Hinglish, Kannada, Tamil and more), Nov 2026}};
+  % Hindi, Hinglish, Kannada, Tamil text test set: eval/results.md. Real speech: eval/real/results.md (Google FLEURS read speech,
+  % 120 clips, 8 languages, Gemini 18.8% pooled word error rate on clean audio; Sarvam not run, key refused).
+  \node[t, text=soft] at (64,212) {\seclabel{Measured on synthetic test voices, Nov 2026; last card on real human speech, Dec 2026}};
   \numcard{64}{192}{193}{120}{0.3 s}{to turn a spoken answer into text}
   \numcard{277}{192}{193}{120}{2 s}{to fill the whole form once the interview ends}
   \numcard{490}{192}{193}{120}{98\%}{of fields right, even in heavy background noise}
-  \numcard{703}{192}{193}{120}{24/24}{answers right in 11 Indian languages and Hinglish}
+  \numcard{703}{192}{193}{120}{19\%}{of words transcribed wrong from real human speech in 8 Indian languages (Gemini)}
 \end{slide}
 
 % =====================================================================================
@@ -290,7 +293,8 @@
     \leavevmode\llap{\textbullet\enspace}the respondent said under 8\% of the words\par
     \leavevmode\llap{\textbullet\enspace}2 or more answers came from the interviewer's own words\par
     \leavevmode\llap{\textbullet\enspace}answers took under 4 s each\par
-    \leavevmode\llap{\textbullet\enspace}half or more were typed, with no quote or clip}
+    \leavevmode\llap{\textbullet\enspace}half or more were typed, with no quote or clip\par
+    \leavevmode\llap{\textbullet\enspace}a line was relabelled as the respondent's by hand}
 \end{slide}
 
 % =====================================================================================
@@ -311,7 +315,7 @@
   \crow{134}{SurveySphere}{\semibold Yes. Fills the form as people talk}{\semibold 11 Indian languages and Hinglish}{\semibold A clip and exact quote per answer}{\semibold ₹1.10/min: ₹11 per 10-min interview}
   % Defensibility: distribution = launch plan (slide 12); trust = consent + per-answer proof (slides 5, 8); data = clips stored per answer.
   \fill[card, rounded corners=10pt] (64,82) rectangle (896,40);
-  \node[anchor=west, inner sep=0, text width=800pt] at (80,61) {\fs{12}{16}\semibold Why it sticks. Distribution: \mdseries each research project or NGO brings its whole field team. \semibold Trust: \mdseries consent, quote and clip behind every answer. \semibold Data: \mdseries consented Indian-language interview audio, matched to each answer.};
+  \node[anchor=west, inner sep=0, text width=800pt] at (80,61) {\fs{12}{16}\semibold Why it sticks. Distribution: \mdseries each research project or NGO brings its whole field team. \semibold Trust: \mdseries consent, quote and clip behind every answer. \semibold Proof: \mdseries a verdict on every interview from its own recording.};
 \end{slide}
 
 % =====================================================================================
@@ -417,12 +421,12 @@
   \foreach \cx/\h in {64/{Risk}, 290/{What we do, and the fallback}, 776/{Status}}
     \node[t, text=soft] at (\cx,384) {\seclabel{\h}};
   \foreach \r/\a/\b/\c in {
-      0/{Accuracy on real field audio}/{Hindi, Hinglish, Kannada and Tamil work in our tests, but the test voices are synthetic. Unsure answers are re-asked; a value not quoted in the transcript is dropped.}/{Unknown: real field audio next},
+      0/{Accuracy on real field audio}/{On real human speech in 8 languages, our best tested service got 19\% of words wrong; Sarvam, our first choice, is not scored yet. Unsure answers are re-asked.}/{Read speech only; field audio next},
       1/{API cost}/{About ₹8 per 10-minute interview (est.), under our ₹11 price; every step has backups. Fallback: self-hosted Whisper, built-in rules and browser speech, ₹0 in API fees.}/{Built: ₹0 path, lower accuracy},
-      2/{Consent and DPDP law}/{Consent is recorded before anything is captured; withdrawing deletes the interview and every clip. Storage is on AWS Mumbai; self-hosted Whisper keeps audio in-house.}/{Unknown: no DPDP legal review yet},
+      2/{Consent and DPDP law}/{The consent line, read in her language, names the AI services her audio goes to; withdrawing deletes every clip. Stored on AWS Mumbai.}/{Unknown: no DPDP legal review yet},
       3/{Respondent says no to recording}/{Nothing records without consent. That interview is done on the team's usual typed form.}/{Open: a typed-only mode in the app},
-      4/{Offline and poor network}/{Needs a network today. Recording offline and filling when back online is on the roadmap, before any district pilot.}/{Open},
-      5/{Incumbents add transcription}/{Kobo and SurveyCTO transcribe after the interview. Our edge is the workflow: evidence per field, skip logic, contradiction checks, interview check, live.}/{Next: import ODK and Kobo forms}} {
+      4/{Offline and poor network}/{Needs a network today. Offline recording that syncs later is written and in review; it comes before any district pilot.}/{In review},
+      5/{False Back-check flags}/{Thresholds are loose on purpose and every flag lists its reasons, because a false flag costs an honest interviewer's trust. Tested only on hand-made cases so far.}/{Unknown: false-alarm rate}} {
     \pgfmathsetmacro{\ry}{360 - \r*48}
     \draw[line] (64,\ry+10) -- (896,\ry+10);
     \node[t, text width=200pt] at (64,\ry) {\fs{14}{18}\semibold \a};
@@ -481,12 +485,12 @@
   \head{At a glance}{SurveySphere in eight lines, by Aaryan Antala, Nirbhay Sharma and Kanav Bhardwaj, IIIT-Bangalore.}
   \foreach \r/\a/\b in {
       0/{Product}/{A voice-first survey app: talk in any Indian language and the form fills itself, with quote and audio proof.},
-      1/{Problem}/{Surveys across India are filled in by hand: slow, tiring, and with no record of what was said.},
+      1/{Problem}/{Survey answers are typed with no record of what was said, so a faked interview looks the same as a real one.},
       % Sources: back-checks dimewiki.worldbank.org/Back_Checks; enumerators theindiaforum.in (single estimate)
       2/{Buyer}/{Agencies, NGOs and research teams that re-check 10--20\% of interviews; 1--2 lakh enumerators (one estimate).},
       3/{Cost and price}/{Sarvam AI, ElevenLabs and one Claude Haiku call: about ₹8 per 10-minute interview; we charge ₹11 (₹1.10 a minute).},
       4/{Interview check}/{Each interview gets OK or Back-check from its own recording, in plain code with no AI calls.},
-      5/{Proof}/{0.3 s per answer to text, the whole form in 2 s, 98\% of fields right in heavy noise (synthetic test audio).},
+      5/{Proof}/{19\% of words wrong on real speech in 8 languages (Gemini); 98\% of fields right in heavy noise on synthetic audio.},
       6/{Launch}/{Researchers, field workers and NGOs from day one, via direct outreach and social media; then government.},
       7/{Live demo}/{\href{https://13-235-169-251.sslip.io}{13-235-169-251.sslip.io}: log in as Aaryan, password demo123, or watch the demo interview at /demo.}} {
     \pgfmathsetmacro{\ry}{380 - \r*40}
@@ -503,7 +507,7 @@
   \brandmark{\gx+18,420}{18}
   \node[anchor=base west, inner sep=0] at (\gx+48,409) {\fs{28}{28}\extrabold SurveySphere};
   \node[tc] at (480,380) {\fs{56}{62}\bfseries Thank you.};
-  \node[tc, text width=660pt, text=muted] at (480,300) {\fs{17}{25}Talk with the respondent. The form fills itself,\\ in any Indian language, with proof for every answer.};
+  \node[tc, text width=660pt, text=muted] at (480,300) {\fs{17}{25}Every answer keeps the respondent's own voice,\\ so a faked interview gets flagged.};
   \node[tc, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (480,236) {\fs{12.5}{15}\semibold Try it live: \href{https://13-235-169-251.sslip.io}{\color{white}13-235-169-251.sslip.io} \,·\, log in as Aaryan, password demo123};
   \node[tc, text=muted] at (480,196) {\fs{12.5}{15}Watch a demo interview, no login needed: \href{https://13-235-169-251.sslip.io/demo}{\semibold\color{ink}13-235-169-251.sslip.io/demo}};
   \waveform{146}
