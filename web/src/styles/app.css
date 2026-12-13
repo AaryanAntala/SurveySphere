@@ -247,6 +247,7 @@
 }
 .listen-label {
   font-weight: 600;
+  white-space: nowrap;
 }
 .lb-hint {
   margin: 6px 20px 0;
@@ -280,8 +281,8 @@
 .lb-btn {
   display: inline-grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   color: var(--bg);
   transition:
@@ -297,7 +298,8 @@
   }
 }
 .lb-finish {
-  min-height: 44px;
+  flex: none;
+  min-height: 48px;
   padding: 0 18px;
   border-radius: var(--radius-pill);
   background: var(--bg);
@@ -308,12 +310,130 @@
 .lb-finish:active {
   transform: scale(0.97);
 }
+/* The red dot means sound is being captured; grey when it isn't (paused, or the demo). */
+.listenbar[data-recording='false'] .live-dot {
+  background: var(--ink-3);
+  animation: none;
+}
+.listenbar[data-paused='true'][data-recording='true'] .live-dot {
+  background: var(--live);
+}
+/* "via Groq · backup": a fallback provider answered the last turn */
+.lb-backup {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+  opacity: 0.85;
+}
+/* Keyboard shortcuts: only where there is a keyboard and a mouse */
+.lb-keys {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lb-keys {
+    display: inline;
+  }
+}
+/* Live captions: what the app is saying, or the words heard so far */
+.caption p {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 10px 16px;
+  border-radius: var(--radius-row);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-body);
+  line-height: 1.45;
+}
+.caption p[data-kind='heard'] {
+  color: var(--ink-2);
+}
+.caption-who {
+  flex: none;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.progress-missing {
+  color: var(--warn);
+}
+/* Interview controls: 48 px targets. Small round buttons keep their look and grow an invisible hit area. */
+.interview .btn-sm,
+.interview .icon-btn {
+  min-height: 48px;
+}
+.interview .icon-btn {
+  min-width: 48px;
+}
+.interview .play,
+.interview .f-speak {
+  position: relative;
+}
+.interview .play::after,
+.interview .f-speak::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.interview .f-edit {
+  min-height: 48px;
+}
+@media (max-width: 640px) {
+  /* Long sentences (a read-back) scroll inside the caption instead of filling the screen */
+  .caption p {
+    max-height: 6.6em;
+    overflow-y: auto;
+    font-size: var(--fs-small);
+  }
+  /* Phones: the mic is a 64 px button at the bottom centre, under the thumb */
+  .listenbar .lb-btn {
+    position: fixed;
+    z-index: 21;
+    left: 0;
+    right: 0;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    margin: 0 auto;
+    width: 64px;
+    height: 64px;
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow: var(--shadow-lift);
+  }
+  .listenbar .lb-btn:focus-visible {
+    outline-color: var(--ink);
+    outline-offset: 3px;
+  }
+  .interview .iv-form {
+    padding-bottom: 88px;
+  }
+  .interview .toasts {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 76px);
+  }
+  .listenbar:has(.lb-backup) :is(.wave, .timer) {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .listenbar .wave {
+    display: none;
+  }
+}
 
 .progress {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 18px 4px 0;
+  margin: 10px 4px 0;
   font-size: var(--fs-small);
   color: var(--ink-2);
 }

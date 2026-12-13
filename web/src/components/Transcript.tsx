@@ -46,13 +46,17 @@ export function Transcript({ form, session }: { form: Form; session: Session }) 
                       <PlayButton id={`rec-${rec.clipId}-${i}`} url={api.clipUrl(rec.clipId)} start={t.start} end={t.end} label="Play this moment" />
                     </div>
                     <p lang={t.language}>{t.text}</p>
-                    {t.translation && <p className="t-tr">{t.translation}</p>}
+                    {t.translation && (
+                      <p className="t-tr" lang={lang}>
+                        {t.translation}
+                      </p>
+                    )}
                     {t.questionIds.length > 0 && (
                       <div className="t-chips">
                         {t.questionIds.map((id) => (
                           <span key={id} className="chip">
                             <Icon name="check" size={12} />
-                            {label(id)}
+                            <span lang={lang}>{label(id)}</span>
                           </span>
                         ))}
                       </div>
@@ -100,13 +104,17 @@ function AskedTranscript({ form, session }: { form: Form; session: Session }) {
                 {e.clipId && <PlayButton id={`clip-${e.clipId}`} url={api.clipUrl(e.clipId)} label="Play this answer" />}
               </div>
               <p lang={e.language}>{e.text}</p>
-              {e.translation && e.translation !== e.text && <p className="t-tr">{e.translation}</p>}
+              {e.translation && e.translation !== e.text && (
+                <p className="t-tr" lang={lang}>
+                  {e.translation}
+                </p>
+              )}
               {e.filled.length > 0 && (
                 <div className="t-chips">
                   {e.filled.map((id) => (
                     <span key={id} className="chip">
                       <Icon name="check" size={12} />
-                      {label(id)}
+                      <span lang={lang}>{label(id)}</span>
                     </span>
                   ))}
                 </div>

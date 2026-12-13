@@ -94,6 +94,7 @@ type Session = {
 };
 type TurnResult = {
   transcript: string; sttProvider: string | null; llmProvider: string | null;
+  backup: string[];                  // providers that answered because a ready one before them failed
   updates: Answer[];                 // fields filled/changed this turn
   command?: "next" | "finish" | "confirm" | "undo" | null;
   session: Session;                  // full state after applying updates + rules

@@ -1,4 +1,23 @@
+import { useSyncExternalStore } from 'react'
 import { speechTag } from './languages'
+
+// The words heard so far, for live captions: browser speech (interim and final), realtime partials and
+// commits, and answer transcripts. Cleared 5 s after the last words, or by setHeard('').
+type Heard = { text: string; lang?: string; final: boolean }
+let heard: Heard | null = null
+let clearHeard: ReturnType<typeof setTimeout> | undefined
+const heardSubs = new Set<() => void>()
+export function setHeard(text: string, final = true, lang?: string) {
+  heard = text.trim() ? { text: text.trim(), lang, final } : null
+  heardSubs.forEach((f) => f())
+  clearTimeout(clearHeard)
+  if (heard) clearHeard = setTimeout(() => setHeard(''), 5000)
+}
+export const useHeard = () =>
+  useSyncExternalStore(
+    (f) => (heardSubs.add(f), () => heardSubs.delete(f)),
+    () => heard,
+  )
 
 // Continuous listening (ARCHITECTURE §4b). The mic stays open after Start; audio is cut at
 // natural pauses into segments. A MediaRecorder always runs and is restarted at each cut, so
@@ -146,12 +165,18 @@ export class Listener {
     const r = new SR()
     r.lang = speechTag(this.lang)
     r.continuous = true
-    r.interimResults = false
+    r.interimResults = true // for live captions; only final results become segments
     r.onresult = (e: any) => {
+      let interim = ''
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const text = e.results[i][0].transcript.trim()
-        if (e.results[i].isFinal && text) this.ev.onSegment({ transcript: text, ms: 0 })
+        if (!e.results[i].isFinal) interim += `${text} `
+        else if (text) {
+          setHeard(text, true, this.lang)
+          this.ev.onSegment({ transcript: text, ms: 0 })
+        }
       }
+      if (interim.trim()) setHeard(interim, false, this.lang)
     }
     r.onerror = (e: any) => e.error === 'not-allowed' && this.ev.onError('denied')
     r.onend = () => !this.paused && r.start() // Chrome ends sessions periodically; keep listening.

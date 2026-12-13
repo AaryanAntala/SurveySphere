@@ -18,7 +18,7 @@ const fakeExtract: Extractor = async ({ transcript }) => {
   if (transcript.includes('kheti')) updates.push({ questionId: 'main_income_source', value: 'kheti', evidence: 'kheti', confidence: 0.8 })
   if (transcript.includes('made up')) updates.push({ questionId: 'household_size', value: 5, evidence: 'paanch log', confidence: 0.9 })
   const command = transcript.includes('wapas') ? 'undo' : transcript.includes('khatam') ? 'finish' : transcript === 'haan' ? 'confirm' : null
-  return { updates, command, unrelated: false, provider: 'fake' }
+  return { updates, command, unrelated: false, provider: 'fake', backup: transcript.includes('backup') }
 }
 
 const server = createApp({ store, extract: fakeExtract }).listen(0)
@@ -53,6 +53,7 @@ test('voice turn fills fields, drops unverified evidence, undo and finish work',
   const r1 = await (await fetch(`${base}/sessions/${s.id}/turns`, { method: 'POST', body: form })).json()
   assert.equal(r1.sttProvider, 'browser')
   assert.equal(r1.llmProvider, 'fake')
+  assert.deepEqual(r1.backup, [])
   assert.deepEqual(r1.updates.map((u: any) => u.questionId).sort(), ['main_income_source', 'respondent_age'])
   assert.equal(r1.session.answers.respondent_age.value, 34)
   assert.equal(r1.session.answers.main_income_source.code, 'farming')
@@ -65,8 +66,9 @@ test('voice turn fills fields, drops unverified evidence, undo and finish work',
   assert.equal((await fetch(`${base}/clips/..%2F..%2Fsurvey-bol.db`)).status, 404)
   assert.equal((await fetch(`${base}/clips/not-a-uuid`)).status, 404)
 
-  const r2 = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'meri umar 35 hai' })
+  const r2 = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'meri umar 35 hai (backup)' })
   assert.equal(r2.body.session.answers.respondent_age.value, 35)
+  assert.deepEqual(r2.body.backup, ['fake'], 'a fallback provider that answered is named')
   const r3 = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'wapas karo' })
   assert.equal(r3.body.command, 'undo')
   assert.equal(r3.body.session.answers.respondent_age.value, 34)

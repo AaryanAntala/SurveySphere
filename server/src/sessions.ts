@@ -463,7 +463,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         utterances: stt?.utterances,
         context: (session.log ?? []).slice(-2),
       }
-      const result: (ExtractResult & { provider: string | null }) | null = quick
+      const result: (ExtractResult & { provider: string | null; backup?: boolean }) | null = quick
         ? { updates: [], command: quick, unrelated: false, provider: 'commands' }
         : readOut
           ? { updates: [], command: null, unrelated: false, provider: 'question' }
@@ -511,6 +511,8 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         transcript,
         sttProvider,
         llmProvider: result?.provider ?? null,
+        // Who answered because the provider before it failed: the app shows a "backup" chip.
+        backup: [stt?.backup && stt.provider, result?.backup && result.provider].filter((p): p is string => !!p),
         updates: applied,
         command,
         log: entries,
