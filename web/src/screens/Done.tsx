@@ -6,7 +6,8 @@ import { missingRequired, toCSV, visibleQuestions } from '../lib/form'
 import { Link } from '../lib/router'
 import type { Form, Session } from '../lib/types'
 
-export function Done({ form, session: initial }: { form: Form; session: Session }) {
+/** `linkToken`: the interview came through a share link; the respondent gets a thank-you, not the owner's tools. */
+export function Done({ form, session: initial, linkToken }: { form: Form; session: Session; linkToken?: string | null }) {
   useTitle('Interview saved')
   const [session, setSession] = useState(initial)
   useTranscriptPolling(session, setSession)
@@ -27,12 +28,12 @@ export function Done({ form, session: initial }: { form: Form; session: Session 
 
   return (
     <>
-      <Header backTo="/" title="Interview saved" />
+      <Header backTo={linkToken ? undefined : '/'} title="Interview saved" />
       <main className="done">
         <div className="done-mark">
           <Icon name="check" size={40} />
         </div>
-        <h1>Interview saved</h1>
+        <h1>{linkToken ? 'Thank you! Your answers are saved' : 'Interview saved'}</h1>
         <p>
           {name ? `${name} · ` : ''}
           <span className="num">
@@ -46,7 +47,11 @@ export function Done({ form, session: initial }: { form: Form; session: Session 
             <Icon name="download" size={18} />
             Download CSV
           </button>
-          {demo ? (
+          {linkToken ? (
+            <Link to={`/s/${linkToken}`} className="btn btn-quiet" replace>
+              Give another interview
+            </Link>
+          ) : demo ? (
             <Link to="/" className="btn btn-quiet">
               Go to your forms
             </Link>

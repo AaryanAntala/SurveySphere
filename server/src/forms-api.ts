@@ -162,7 +162,7 @@ export function mountForms(app: Express, store: Store, wrap: Wrap, requireUser: 
     const old = ownedForm(store, req.params.id as string, userId(res))
     const now = new Date().toISOString()
     const title = Object.fromEntries(Object.entries(old.title).map(([lang, t]) => [lang, `${t} (copy)`]))
-    const { seed: _seed, starter: _starter, ...rest } = structuredClone(old) // a copy is the user's own, not a default form
+    const { seed: _seed, starter: _starter, shareToken: _share, ...rest } = structuredClone(old) // a copy is the user's own, not a default form, and not shared
     const copy: Form = { ...rest, id: randomUUID(), title, version: 1, createdAt: now, updatedAt: now }
     store.createForm(copy)
     res.status(201).json(copy)

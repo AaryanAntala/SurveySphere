@@ -15,7 +15,8 @@ const CONSENT = {
 
 export type StartInput = { language: string; interviewer?: string; respondent?: string; ask: 'me' | 'app'; fill: 'live' | 'after' }
 
-export function Start({ form, health, onStart }: { form: Form; health: Health | null; onStart: (i: StartInput) => Promise<void> }) {
+/** `selfServe`: the share link, where the respondent answers alone and the app asks the questions. */
+export function Start({ form, health, onStart, selfServe = false }: { form: Form; health: Health | null; onStart: (i: StartInput) => Promise<void>; selfServe?: boolean }) {
   const title = tr(form.title, form.language)
   useTitle(title)
   const [language, setLanguage] = useState(() => localStorage.getItem('sb.lang') ?? form.language ?? 'hi')
@@ -58,32 +59,32 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
 
   return (
     <>
-    <Header backTo="/" title="New interview" />
+    <Header backTo={selfServe ? undefined : '/'} title={selfServe ? title : 'New interview'} />
     <main className="start start-v2">
         <div className="start-title start-head">
           <h1>{title}</h1>
-          <p className="start-meta">{visible} questions · answers fill in as you talk</p>
+          <p className="start-meta">{visible} questions · {selfServe ? 'the app reads each question aloud; just answer by speaking' : 'answers fill in as you talk'}</p>
         </div>
       <section className="start-left side-panel" aria-label="Interview details">
         <h2 className="side-title">Interview</h2>
 
         <div className="panel">
-          <label className="panel-row">
+          {!selfServe && <label className="panel-row">
             <span className="grow">
               <span className="k">Interviewer</span>
               <input className="input input-bare" placeholder="Your name" value={interviewer} onChange={(e) => setInterviewer(e.target.value)} autoComplete="name" />
             </span>
             <Icon name="pencil" size={16} />
-          </label>
+          </label>}
           <label className="panel-row">
             <span className="grow">
-              <span className="k">Respondent’s name</span>
+              <span className="k">{selfServe ? 'Your name' : 'Respondent’s name'}</span>
               <input className="input input-bare" placeholder="Type it, or it’s taken from the interview" value={respondent} onChange={(e) => setRespondent(e.target.value)} autoComplete="off" />
             </span>
           </label>
           <button className="panel-row" onClick={() => setPicking(true)}>
             <span className="grow">
-              <span className="k">Respondent speaks</span>
+              <span className="k">{selfServe ? 'You speak' : 'Respondent speaks'}</span>
               <br />
               <span className="v">
                 {lang?.name} {lang && lang.native !== lang.name && <span style={{ color: 'var(--ink-3)', fontWeight: 400 }}>· {lang.native}</span>}
@@ -95,7 +96,7 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
         <label className="consent">
           <input type="checkbox" className="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           <span>
-            Respondent agrees to be recorded
+            {selfServe ? 'I agree to be recorded' : 'Respondent agrees to be recorded'}
             <button
               type="button"
               className="link"
@@ -125,7 +126,7 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
         </div>
       </section>
 
-      <section className="start-right side-panel" aria-label="How the interview runs">
+      {!selfServe && <section className="start-right side-panel" aria-label="How the interview runs">
         <h2 className="side-title">How it runs</h2>
         <fieldset className="choice-group">
           <legend>Who asks the questions?</legend>
@@ -153,7 +154,7 @@ export function Start({ form, health, onStart }: { form: Form; health: Health | 
             </button>
           </div>
         </fieldset>
-      </section>
+      </section>}
 
       {picking && (
         <LanguageSheet

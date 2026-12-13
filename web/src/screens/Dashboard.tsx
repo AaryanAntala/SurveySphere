@@ -96,6 +96,16 @@ export function Dashboard() {
     await api.deleteForm(f.id).catch((e) => alert(e.message))
     reload()
   }
+  // The share link: anyone who opens it gives their own interview on this form, saved here.
+  const share = async (f: FormSummary) => {
+    const r = await api.shareForm(f.id).catch((e) => (alert(e.message), null))
+    if (!r) return
+    const url = `${location.origin}/s/${r.token}`
+    const title = tr(f.title, f.language)
+    if (navigator.share) return navigator.share({ title, text: `Answer “${title}” by voice:`, url }).catch(() => {})
+    await navigator.clipboard?.writeText(url).catch(() => {})
+    prompt('Link copied. Anyone with it can give an interview on this form:', url)
+  }
   const duplicate = async (f: FormSummary) => {
     const copy = await api.duplicateForm(f.id).catch((e) => (alert(e.message), null))
     if (copy) navigate(`/forms/${copy.id}/edit`)
@@ -197,6 +207,9 @@ export function Dashboard() {
                             <Link to={`/forms/${f.id}/edit`} role="menuitem">
                               <Icon name="pencil" size={18} /> Edit
                             </Link>
+                            <button role="menuitem" onClick={() => share(f)}>
+                              <Icon name="globe" size={18} /> Share interview link
+                            </button>
                             <button role="menuitem" onClick={() => duplicate(f)}>
                               <Icon name="copy" size={18} /> Duplicate
                             </button>

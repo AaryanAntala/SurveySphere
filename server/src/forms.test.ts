@@ -195,3 +195,35 @@ test('readFormInput keeps showIf only when it parses', () => {
   assert.equal(f.questions[1].showIf, 'answers.a == true')
   assert.deepEqual(f.title, { hi: 'सर्वे' })
 })
+
+test('a share link lets anyone give an interview, saved to the owner, and only that interview', async () => {
+  const owner = await account('share_owner')
+  const form = (await owner.json('POST', '/forms', myForm)).body
+  const post = (url: string, body: unknown, cookie = '') =>
+    fetch(base + url, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) })
+
+  assert.equal((await post('/sessions', { formId: form.id, consent: true, language: 'en' })).status, 401, 'no link, no login: refused')
+  const { token } = (await owner.json('POST', `/forms/${form.id}/share`)).body
+  assert.equal((await owner.json('POST', `/forms/${form.id}/share`)).body.token, token, 'same link when asked again')
+
+  const open = await (await fetch(`${base}/share/${token}`)).json()
+  assert.equal(open.id, form.id)
+  assert.equal(open.ownerId, undefined, 'the public form hides its owner')
+
+  const r = await post('/sessions', { formId: form.id, shareToken: token, consent: true, language: 'en' })
+  assert.equal(r.status, 201)
+  const respondent = (r.headers.get('set-cookie') ?? '').split(';')[0]
+  const s = await r.json()
+  assert.equal(s.viaLink, true)
+  assert.equal((await fetch(`${base}/sessions/${s.id}`, { headers: { cookie: respondent } })).status, 200, 'the respondent reaches their interview')
+  assert.equal((await owner.voiceTurn(s.id, 'hello', respondent)).status, 200, 'and can answer by voice')
+  assert.equal((await owner.json('GET', `/forms/${form.id}/responses`)).body.length, 1, "it is in the owner's responses")
+
+  const mine = (await owner.json('POST', '/sessions', { formId: form.id, consent: true, language: 'en' })).body
+  assert.equal((await fetch(`${base}/sessions/${mine.id}`, { headers: { cookie: respondent } })).status, 401, "the respondent can't open other interviews")
+  assert.equal((await fetch(`${base}/share/nope`)).status, 404)
+
+  assert.equal((await owner.json('DELETE', `/forms/${form.id}/share`)).status, 204)
+  assert.equal((await fetch(`${base}/share/${token}`)).status, 404, 'a stopped link stops working')
+  assert.equal((await post('/sessions', { formId: form.id, shareToken: token, consent: true, language: 'en' })).status, 401)
+})

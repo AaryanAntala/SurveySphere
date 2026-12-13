@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { extract as defaultExtract, type Extractor } from './extract/index.js'
 import { detectCommand } from './commands.js'
 import { evaluate, visibleQuestionIds } from './rules/engine.js'
@@ -228,13 +228,16 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       const formId = typeof body?.formId === 'string' ? body.formId : body?.surveyId
       const stored = typeof formId === 'string' ? store.getForm(formId) : null
       let survey: Form | null
-      if (stored) {
+      // The form's share link lets anyone give an interview; it is saved to the form's owner.
+      const viaLink = !!stored?.shareToken && body?.shareToken === stored.shareToken
+      if (stored && !viaLink) {
         if (!viewerId) throw new ApiError(401, 'auth_required', 'Please log in')
         if (stored.ownerId !== viewerId) throw new ApiError(404, 'not_found', 'Unknown form')
         survey = normalizeForm(stored)
       } else {
         survey = typeof formId === 'string' && surveys[formId] ? normalizeForm(surveys[formId]) : null
       }
+      if (viaLink) survey = normalizeForm(stored)
       if (!survey) throw new ApiError(400, 'bad_survey', 'Unknown formId')
       if (body?.consent !== true) throw new ApiError(400, 'consent_required', 'Consent must be true before recording')
       // Spoken language: the interviewer's pick is a hint for speech-to-text; with no pick it's detected
@@ -246,7 +249,8 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         id: randomUUID(),
         surveyId: survey.id,
         formId: survey.id,
-        ...(stored ? { ownerId: viewerId } : {}),
+        ...(stored ? { ownerId: viaLink ? stored.ownerId : viewerId } : {}),
+        ...(viaLink ? { viaLink: true, respondentKey: randomBytes(24).toString('base64url') } : {}),
         ...(name(body?.interviewer) ? { interviewer: name(body.interviewer) } : {}),
         ...(name(body?.respondent) ? { respondent: name(body.respondent) } : {}),
         language,

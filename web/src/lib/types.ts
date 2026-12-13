@@ -22,6 +22,7 @@ export type Form = {
   questions: Question[]
   consistency: { id: string; when: string; message: Text }[]
   ownerId?: string
+  shareToken?: string // set while anyone with /s/<token> can give an interview
   createdAt?: string
   updatedAt?: string
 }
@@ -76,6 +77,7 @@ export type Session = {
   id: string
   surveyId: string
   formId?: string
+  viaLink?: boolean // given through the form's share link
   language: string
   status: 'active' | 'review' | 'confirmed'
   answers: Record<string, Answer>

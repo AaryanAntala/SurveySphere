@@ -32,6 +32,7 @@ export type Form = {
   questions: Question[]
   consistency: { id: string; when: string; message: Text }[]
   ownerId?: string
+  shareToken?: string // set while the form is shared by link: anyone with /s/<token> can give an interview
   createdAt?: string
   updatedAt?: string
 }
@@ -82,6 +83,8 @@ export type Session = {
   surveyId: string // = formId; kept for v1 clients and the demo
   formId?: string
   ownerId?: string
+  viaLink?: boolean // given through the form's share link, by the respondent alone
+  respondentKey?: string // that respondent's access to this one interview (in their cookie, see app.ts)
   interviewer?: string
   respondent?: string
   language: string

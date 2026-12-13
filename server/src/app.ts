@@ -1,8 +1,9 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
-import { currentUser, loadUser, mountAuth, requireUser } from './auth.js'
+import { currentUser, loadUser, mountAuth, readCookie, requireUser } from './auth.js'
 import { mountForms, ownedForm } from './forms-api.js'
 import { analytics } from './analytics.js'
 import { addDefaultForms } from './default-forms.js'
@@ -141,7 +142,8 @@ export function createApp(opts: AppOptions = {}) {
     wrap(async (req, res) => {
       const id = String(req.params.id)
       const user = currentUser(res)
-      const form = surveys[id] ?? (user ? ownedForm(store, id, user.id) : null)
+      const shared = respondentSession(req)?.formId === id ? store.getForm(id) : null // the form a share-link respondent is answering
+      const form = surveys[id] ?? shared ?? (user ? ownedForm(store, id, user.id) : null)
       if (!form) throw new ApiError(401, 'auth_required', 'Log in to use this form')
       res.json(await translateForm(form as unknown as AnyForm, language(req.body?.language)))
     }),
@@ -151,14 +153,55 @@ export function createApp(opts: AppOptions = {}) {
   const ttsLimit = limits.tts()
   const sessionLimit = limits.sessions()
 
-  // A user's sessions need that user; demo sessions (no owner) stay public.
-  const viewer = (res: Response) => currentUser(res)?.id
-  app.post('/api/sessions', sessionLimit, (req, res) => res.status(201).json(sessions.create(req.body, viewer(res))))
-  app.get('/api/sessions/:id', (req, res) => res.json(sessions.get(req.params.id, viewer(res))))
+  // Share links. The owner turns a form's link on (or off); anyone with /s/<token> gives an interview on
+  // that form, saved to the owner. The respondent's cookie names their one interview and its key, so they
+  // can carry on with it (and only it) without an account.
+  const RESPONDENT = 'ss_respondent'
+  const sameKey = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+  const respondentSession = (req: Request) => {
+    const [sid, key] = (readCookie(req, RESPONDENT) ?? '').split('.')
+    const s = sid && key ? store.get(sid)?.session : undefined
+    return s?.respondentKey && sameKey(s.respondentKey, key) ? s : undefined
+  }
+  app.post('/api/forms/:id/share', requireUser, (req, res) => {
+    const form = ownedForm(store, req.params.id as string, currentUser(res)!.id)
+    if (!form.shareToken) store.saveForm({ ...form, shareToken: randomBytes(12).toString('base64url') })
+    res.json({ token: form.shareToken ?? store.getForm(form.id)!.shareToken })
+  })
+  app.delete('/api/forms/:id/share', requireUser, (req, res) => {
+    const { shareToken: _off, ...form } = ownedForm(store, req.params.id as string, currentUser(res)!.id)
+    store.saveForm(form)
+    res.status(204).end()
+  })
+  app.get('/api/share/:token', (req, res) => {
+    const form = store.formByShareToken(req.params.token)
+    if (!form) throw new ApiError(404, 'not_found', 'This link is no longer shared')
+    const { ownerId: _o, shareToken: _t, ...open } = normalizeForm(form)
+    res.json(open)
+  })
+
+  // A user's sessions need that user; demo sessions (no owner) stay public; a share-link respondent
+  // reaches only the interview in their cookie.
+  const viewer = (req: Request, res: Response) => {
+    const r = respondentSession(req)
+    return r && r.id === req.params.id ? r.ownerId : currentUser(res)?.id
+  }
+  // Speech-to-text and translation spend credits: a logged-in user, or a share-link respondent.
+  const userOrRespondent = (req: Request, res: Response, next: NextFunction) =>
+    respondentSession(req) ? next() : requireUser(req, res, next)
+  app.post('/api/sessions', sessionLimit, (req, res) => {
+    const s = sessions.create(req.body, currentUser(res)?.id)
+    if (s.respondentKey) {
+      const secure = req.secure ? '; Secure' : ''
+      res.append('Set-Cookie', `${RESPONDENT}=${s.id}.${s.respondentKey}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${2 * 86400}${secure}`)
+    }
+    res.status(201).json(s)
+  })
+  app.get('/api/sessions/:id', (req, res) => res.json(sessions.get(req.params.id, viewer(req, res))))
   app.post(
     '/api/sessions/:id/turns',
     turnLimit,
-    wrap(async (req, res) => res.json(await sessions.turn(req.params.id as string, await readTurn(req), viewer(res)))),
+    wrap(async (req, res) => res.json(await sessions.turn(req.params.id as string, await readTurn(req), viewer(req, res)))),
   )
   // Analytics across the user's forms, or one form with ?formId= (adds question quality and answers).
   app.get('/api/analytics', requireUser, (req, res) => {
@@ -175,24 +218,24 @@ export function createApp(opts: AppOptions = {}) {
     wrap(async (req, res) => {
       const { audio } = await readTurn(req)
       if (!audio) throw new ApiError(400, 'no_audio', 'audio is required')
-      res.status(202).json(await sessions.addRecording(req.params.id as string, audio, viewer(res)))
+      res.status(202).json(await sessions.addRecording(req.params.id as string, audio, viewer(req, res)))
     }),
   )
   app.patch('/api/sessions/:id/answers/:questionId', (req, res) =>
-    res.json(sessions.setAnswer(req.params.id, req.params.questionId, req.body?.value, viewer(res))),
+    res.json(sessions.setAnswer(req.params.id, req.params.questionId, req.body?.value, viewer(req, res))),
   )
   // Fix a wrong speaker label on a log line. Re-runs nothing.
   app.patch('/api/sessions/:id/log/:entryId', (req, res) =>
-    res.json(sessions.setSpeaker(req.params.id as string, req.params.entryId as string, req.body?.speaker, viewer(res))),
+    res.json(sessions.setSpeaker(req.params.id as string, req.params.entryId as string, req.body?.speaker, viewer(req, res))),
   )
-  app.post('/api/sessions/:id/said', turnLimit, wrap(async (req, res) => res.json(await sessions.sayByApp(req.params.id as string, req.body ?? {}, viewer(res)))))
-  app.post('/api/sessions/:id/confirm', (req, res) => res.json(sessions.confirm(req.params.id, viewer(res))))
+  app.post('/api/sessions/:id/said', turnLimit, wrap(async (req, res) => res.json(await sessions.sayByApp(req.params.id as string, req.body ?? {}, viewer(req, res)))))
+  app.post('/api/sessions/:id/confirm', (req, res) => res.json(sessions.confirm(req.params.id, viewer(req, res))))
   // Withdraw consent: removes the interview, its answers and every audio clip. 204, or 404 if unknown.
   app.delete(
     '/api/sessions/:id',
     wrap(async (req, res) => {
-      assertDemoCanChange(currentUser(res), sessions.withForm(req.params.id as string, viewer(res)).form)
-      await sessions.remove(req.params.id as string, viewer(res))
+      assertDemoCanChange(currentUser(res), sessions.withForm(req.params.id as string, viewer(req, res)).form)
+      await sessions.remove(req.params.id as string, viewer(req, res))
       res.status(204).end()
     }),
   )
@@ -202,11 +245,11 @@ export function createApp(opts: AppOptions = {}) {
   const sendCsv = (res: Response, name: string, csv: string) =>
     res.type('text/csv; charset=utf-8').attachment(`${name}.csv`).send(csv)
   app.get('/api/sessions/:id/export.csv', (req, res) => {
-    const { session: s, form } = sessions.withForm(req.params.id, viewer(res))
+    const { session: s, form } = sessions.withForm(req.params.id, viewer(req, res))
     sendCsv(res, `surveysphere-${s.id}`, toCsv(form, [s], clipUrl(req)))
   })
   app.get('/api/sessions/:id/export.json', (req, res) => {
-    const { session: s, form } = sessions.withForm(req.params.id, viewer(res))
+    const { session: s, form } = sessions.withForm(req.params.id, viewer(req, res))
     res.attachment(`surveysphere-${s.id}.json`).json({ survey: { id: form.id, version: form.version }, sessions: [s] })
   })
   // All-sessions exports moved to per-form, owner-only routes: /api/forms/:id/export.{csv,zip}.
@@ -214,7 +257,7 @@ export function createApp(opts: AppOptions = {}) {
   app.get('/api/clips/:clipId', (req, res) => {
     // A clip of a user's interview needs that user (sessions.get does the owner check).
     const owner = store.clipSessionId(req.params.clipId)
-    if (owner) sessions.get(owner, viewer(res))
+    if (owner) sessions.get(owner, viewer(req, res))
     const clip = store.readClip(req.params.clipId)
     if (!clip) throw new ApiError(404, 'not_found', 'Unknown clip')
     res.type('audio/webm').set('Cache-Control', 'private, max-age=86400').send(clip)
@@ -243,7 +286,7 @@ export function createApp(opts: AppOptions = {}) {
   // Short text into another language (the consent read aloud in the respondent's language).
   app.post(
     '/api/translate',
-    requireUser,
+    userOrRespondent,
     ttsLimit,
     wrap(async (req, res) => {
       const text = typeof req.body?.text === 'string' ? req.body.text.trim() : ''
@@ -259,7 +302,7 @@ export function createApp(opts: AppOptions = {}) {
   // Each clip is detected on its own, so the interviewer's and the respondent's languages never mix up.
   app.post(
     '/api/stt',
-    requireUser,
+    userOrRespondent,
     turnLimit,
     wrap(async (req, res) => {
       const { audio, language } = await readTurn(req)
@@ -275,7 +318,7 @@ export function createApp(opts: AppOptions = {}) {
   // straight to Scribe and words show while people talk. The API key never leaves the server.
   app.post(
     '/api/stt/token',
-    requireUser,
+    userOrRespondent,
     ttsLimit,
     wrap(async (_req, res) => {
       if (!process.env.ELEVENLABS_API_KEY?.trim()) throw new ApiError(404, 'stt_unavailable', 'ElevenLabs key not set')

@@ -70,6 +70,7 @@ function route(path: string, health: Health | null, settings: ReactNode): Page {
   if (match('/login', path)) return { el: <Login mode="login" />, guestOnly: true }
   if (match('/signup', path)) return { el: <Login mode="signup" />, guestOnly: true }
   if (match('/demo', path)) return { el: <DemoRoute health={health} /> }
+  if ((m = match('/s/:token', path))) return { el: <ShareRoute key={m.token} token={m.token} health={health} /> }
   if (match('/', path)) return { el: <Dashboard />, auth: true }
   if (match('/settings', path)) return { el: settings, auth: true }
   if (match('/analytics', path)) return { el: <Analytics />, auth: true }
@@ -79,8 +80,9 @@ function route(path: string, health: Health | null, settings: ReactNode): Page {
   if ((m = match('/forms/:id/responses', path))) return { el: <Responses formId={m.id} />, auth: true }
   if ((m = match('/forms/:id/responses/:sessionId', path))) return { el: <ResponseDetail formId={m.id} sessionId={m.sessionId} />, auth: true }
   if ((m = match('/forms/:id/start', path))) return { el: <StartRoute key={m.id} formId={m.id} health={health} />, auth: true }
-  if ((m = match('/interview/:sid', path))) return { el: <SessionRoute key={m.sid} sid={m.sid} health={health} view="live" />, auth: true }
-  if ((m = match('/interview/:sid/review', path))) return { el: <SessionRoute key={m.sid} sid={m.sid} health={health} view="review" />, auth: true }
+  // A share-link respondent has no account: their interview needs no login (the server checks their cookie).
+  if ((m = match('/interview/:sid', path))) return { el: <SessionRoute key={m.sid} sid={m.sid} health={health} view="live" />, auth: !linkOf(m.sid) }
+  if ((m = match('/interview/:sid/review', path))) return { el: <SessionRoute key={m.sid} sid={m.sid} health={health} view="review" />, auth: !linkOf(m.sid) }
   if ((m = match('/interview/:sid/done', path))) return { el: <SessionRoute key={m.sid} sid={m.sid} health={health} view="done" /> }
   return { el: <NotFound /> }
 }
@@ -127,13 +129,42 @@ function StartRoute({ formId, health }: { formId: string; health: Health | null 
   )
 }
 
+// Interviews given through a share link, in this tab: session id -> the link's token.
+const linkOf = (sid: string) => sessionStorage.getItem(`ss.link.${sid}`)
+
+// The share link: the respondent answers alone. The app asks each question aloud and the form fills live.
+function ShareRoute({ token, health }: { token: string; health: Health | null }) {
+  const [form, setForm] = useState<Form | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    api.sharedForm(token).then(setForm, (e) => setError(e.status === 404 ? 'This link isn’t shared any more. Ask whoever sent it for a new one.' : e.message))
+  }, [token])
+  if (!form) return <Loading error={error} />
+  return (
+    <Start
+      form={form}
+      health={health}
+      selfServe
+      onStart={async ({ language, respondent }) => {
+        const s = await api.createSession({ formId: form.id, shareToken: token, language, respondent, interviewer: 'Shared link' })
+        sessionStorage.setItem(`ss.link.${s.id}`, token)
+        sessionCache.set(s.id, s)
+        navigate(`/interview/${s.id}?ask=app&fill=live`, { replace: true })
+      }}
+    />
+  )
+}
+
 function SessionRoute({ sid, health, view }: { sid: string; health: Health | null; view: 'live' | 'review' | 'done' }) {
   const [data, setData] = useState<{ session: Session; form: Form } | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
     const cached = sessionCache.get(sid)
     ;(cached ? Promise.resolve(cached) : api.session(sid))
-      .then(async (session) => ({ session, form: await loadForm(session.formId ?? session.surveyId) }))
+      .then(async (session) => {
+        const token = linkOf(sid)
+        return { session, form: await (token ? api.sharedForm(token) : loadForm(session.formId ?? session.surveyId)) }
+      })
       .then(setData, (e) => setError(e.status === 404 ? 'This interview doesn’t exist any more.' : e.message))
   }, [sid])
   if (!data) return <Loading error={error} />
@@ -142,7 +173,7 @@ function SessionRoute({ sid, health, view }: { sid: string; health: Health | nul
     sessionCache.set(s.id, s)
     navigate(`/interview/${s.id}/done`, { replace: true })
   }
-  if (view === 'done' || session.status === 'confirmed') return <Done form={form} session={session} />
+  if (view === 'done' || session.status === 'confirmed') return <Done form={form} session={session} linkToken={linkOf(sid)} />
   const q = new URLSearchParams(location.search)
   return (
     <Interview

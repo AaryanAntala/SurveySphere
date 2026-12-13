@@ -45,6 +45,11 @@ export const api = {
   saveForm: (id: string, f: Pick<Form, 'title' | 'language' | 'questions'>) =>
     send('PUT', `/api/forms/${id}`, f).then((r) => json<unknown>(r)).then(normaliseForm),
   deleteForm: (id: string) => send('DELETE', `/api/forms/${id}`).then((r) => json<void>(r)),
+  /** Turns on the form's share link (the same link each time) and returns its token. */
+  shareForm: (id: string) => send('POST', `/api/forms/${id}/share`).then((r) => json<{ token: string }>(r)),
+  unshareForm: (id: string) => send('DELETE', `/api/forms/${id}/share`).then((r) => json<void>(r)),
+  /** A shared form, for anyone with the link (no login). */
+  sharedForm: (token: string) => fetch(`/api/share/${encodeURIComponent(token)}`).then((r) => json<unknown>(r)).then(normaliseForm),
   duplicateForm: (id: string) => send('POST', `/api/forms/${id}/duplicate`).then((r) => json<unknown>(r)).then(normaliseForm),
   responses: (id: string) => fetch(`/api/forms/${id}/responses`).then((r) => json<ResponseSummary[]>(r)),
   exportUrl: (id: string, kind: 'csv' | 'zip') => `/api/forms/${id}/export.${kind}`,
@@ -60,7 +65,7 @@ export const api = {
   demoScript: (id: string) => fetch(`/api/surveys/${id}/demo`).then((r) => (r.ok ? r.json() : null)),
 
   // ---- sessions ----
-  async createSession(input: { formId?: string; surveyId?: string; language: string; interviewer?: string; respondent?: string }): Promise<Session> {
+  async createSession(input: { formId?: string; surveyId?: string; shareToken?: string; language: string; interviewer?: string; respondent?: string }): Promise<Session> {
     const res = await send('POST', '/api/sessions', { ...input, consent: true })
     if (res.status === 404) return localSession(input.formId ?? input.surveyId!, input.language)
     return json<Session>(res)

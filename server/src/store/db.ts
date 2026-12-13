@@ -95,6 +95,8 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
   const dropExpiredAuth = db.prepare('DELETE FROM auth_sessions WHERE expires_at < ?')
   const insertForm = db.prepare('INSERT INTO forms (id, owner_id, updated_at, data) VALUES (?, ?, ?, ?)')
   const formsOf = db.prepare('SELECT data FROM forms WHERE owner_id = ? ORDER BY updated_at DESC')
+  // ponytail: full scan of forms; an indexed share_token column if there are ever many thousands of forms
+  const formByShare = db.prepare("SELECT data FROM forms WHERE json_extract(data, '$.shareToken') = ?")
   type UserRow = { id: string; username: string; created_at: string }
   const toUser = (r: UserRow): User => ({ id: r.id, username: r.username, createdAt: r.created_at })
 
@@ -208,6 +210,10 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
       for (const r of sessionIdsOf.all(id) as { id: string }[]) this.deleteSession(r.id)
       dropForm.run(id)
       return true
+    },
+    formByShareToken(token: string): Form | null {
+      const r = formByShare.get(token) as { data: string } | undefined
+      return r ? JSON.parse(r.data) : null
     },
     listForms(ownerId: string): Form[] {
       return (formsOf.all(ownerId) as { data: string }[]).map((r) => JSON.parse(r.data))
