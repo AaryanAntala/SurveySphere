@@ -142,7 +142,7 @@ export function FormEditor({ formId }: { formId?: string }) {
   if (!form)
     return (
       <>
-        <Header backTo="/" title="Edit form" />
+        <Header backTo="/" title="Edit form" heading />
         <main className="page">{error ? <p className="banner">{error}</p> : <div className="page-loading" aria-busy="true" />}</main>
       </>
     )
@@ -195,6 +195,7 @@ export function FormEditor({ formId }: { formId?: string }) {
       <Header
         backTo="/"
         title={formId ? 'Edit form' : 'New form'}
+        heading
         actions={
           <>
             <span className="save-state" data-state={save} role="status" title={saveError || undefined}>
@@ -205,10 +206,9 @@ export function FormEditor({ formId }: { formId?: string }) {
                 Responses
               </Link>
             )}
-            <button className="btn btn-primary btn-sm" onClick={startInterview} disabled={!ready}>
+            <button className="btn btn-primary btn-sm" onClick={startInterview} disabled={!ready} aria-label="Start interview">
               <Icon name="mic" size={16} />
               <span className="hide-sm">Start interview</span>
-              <span className="sr-only show-sm">Start</span>
             </button>
           </>
         }

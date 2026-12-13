@@ -62,9 +62,10 @@ function Account() {
 /**
  * The app bar: a soft rounded capsule that floats at the top and lifts as the page scrolls. Main pages
  * (no `backTo`) show the logo, then on the right the sections, settings and account; inner pages show a
- * back arrow (history first, else `backTo`) and their title.
+ * back arrow (history first, else `backTo`) and their title. `heading` makes that title the page's <h1>,
+ * for pages that have no <h1> of their own.
  */
-export function Header({ title, backTo, actions }: { title?: string; backTo?: string; actions?: ReactNode }) {
+export function Header({ title, backTo, actions, heading }: { title?: string; backTo?: string; actions?: ReactNode; heading?: boolean }) {
   const path = usePath()
   const auth = useAuth()
   const signedIn = auth.status === 'in' && auth.user.id !== 'guest'
@@ -87,7 +88,7 @@ export function Header({ title, backTo, actions }: { title?: string; backTo?: st
               <Link to="/" className="brand brand-compact" aria-label="SurveySphere home">
                 <Logo size={22} />
               </Link>
-              {title && <span className="topbar-title">{title}</span>}
+              {title && (heading ? <h1 className="topbar-title">{title}</h1> : <span className="topbar-title">{title}</span>)}
             </>
           ) : (
             <Link to="/" className="brand" aria-label="SurveySphere home">

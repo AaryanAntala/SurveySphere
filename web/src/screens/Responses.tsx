@@ -104,6 +104,7 @@ export function Responses({ formId }: { formId: string }) {
                     <td data-label="Check">
                       {r.integrity && (
                         <span className="check-badge" data-check={r.integrity.status} title={r.integrity.reasons.map((x) => x.text).join('\n') || undefined}>
+                          <Icon name={r.integrity.status === 'ok' ? 'check' : 'alert'} size={14} />
                           {r.integrity.status === 'ok' ? 'OK' : `Back-check · ${r.integrity.reasons.length}`}
                         </span>
                       )}
