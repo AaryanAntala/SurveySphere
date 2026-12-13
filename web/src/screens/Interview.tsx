@@ -1090,7 +1090,7 @@ export function Interview({
 
   return (
     <>
-      <Header backTo="/" title={demo ? 'Demo interview' : L(form.title)} actions={who ? <span className="iv-who">{who}</span> : undefined} />
+      <Header heading backTo="/" title={demo ? 'Demo interview' : L(form.title)} actions={who ? <span className="iv-who">{who}</span> : undefined} />
       <main className={demo ? 'interview interview-demo' : 'interview interview-solo'}>
         {demo && (
           <section className="demo-convo" aria-label="Conversation" ref={convoRef}>
