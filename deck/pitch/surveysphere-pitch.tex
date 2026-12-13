@@ -129,22 +129,26 @@
 \end{slide}
 
 % =====================================================================================
-% 2. The problem: the urgent, relatable pains (numbers, left; numbered 2 x 2 grid, right). Time saved is a benefit, not the pitch.
+% 2. The problem and who it touches: three numbers (top), who suffers, who uses it, who pays (bottom). Time saved is a benefit, not the pitch.
 % Sources: 1 in 10: South Africa NIDS, "10 percent of the enumerators" (blogs.worldbank.org/en/impactevaluations/when-bad-people-do-good-surveys);
 % 121 languages: Census 2011 language data (19,569 raw mother tongues, 121 languages, 22 scheduled), e.g.
 %   gulfnews.com/world/asia/india/census-more-than-19500-languages-spoken-in-india-as-mother-tongues-1.2244791 ;
+% ~20%: India Policy Forum 2021 (Jharkhand PDS leakage), the same figure as slide 8's message line;
 % ₹250 cr: DPDP Act 2023 Schedule, failure to take reasonable security safeguards, s.8(5)
 %   (static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf);
 % back-checks 10-20%: dimewiki.worldbank.org/Back_Checks, data.poverty-action.org/data-quality/backchecks.html.
 \begin{slide}
-  \head{The problem}{India's surveys are still filled in by hand: one home at a time, translated on the spot, typed twice, and impossible to verify.}
-  \numcard{64}{384}{300}{100}{121 languages}{spoken in India (Census 2011). A survey form is written in one.}
-  \numcard{64}{274}{300}{100}{1 in 10}{interviewers faked interviews in South Africa's national panel survey (World Bank, 2014).}
-  \numcard{64}{164}{300}{100}{₹250 cr}{the most the DPDP Act can fine for failing to protect personal data like survey answers.}
-  \ncard{384}{384}{251}{150}{1}{Lost in translation}{The form is in English or Hindi; the respondent speaks Tamil or Bhojpuri. Each interviewer translates on the spot, differently.}
-  \ncard{645}{384}{251}{150}{2}{Fake, and no proof}{Only the typed value is kept. A faked interview looks like a real one, so teams re-check 10--20\% of homes by hand.}
-  \ncard{384}{224}{251}{160}{3}{Personal data, unprotected}{Names, incomes and health answers sit on paper sheets and shared spreadsheets, with no consent on record and no way to delete them.}
-  \ncard{645}{224}{251}{160}{4}{One home at a time}{Every answer needs an interviewer to visit, ask, translate and type, then type it again later. Big surveys need armies of field staff.}
+  \head{The problem}{Survey answers are typed by hand, in one language, with no record of what was said. A faked or mistranslated interview looks exactly like a real one.}
+  \numcard{64}{384}{264}{118}{\char`~20\%}{of the ration value Jharkhand families were owed never reached them (India Policy Forum, 2021).}
+  \numcard{348}{384}{264}{118}{121 languages}{spoken in India (Census 2011), but a form is written in one, so each interviewer translates on the spot.}
+  \numcard{632}{384}{264}{118}{1 in 10}{interviewers faked interviews in South Africa's national panel survey (World Bank, 2014).}
+  \foreach \cx/\lab/\a/\b in {
+      64/{Who suffers}/{Families on ration, health and welfare schemes}/{When a survey is faked or mistranslated, the gap in what they receive never shows up.},
+      348/{Who uses it}/{Field interviewers}/{At survey agencies, NGOs, research projects and government programmes: ration checks, ASHA and anganwadi visits, the census.},
+      632/{Who pays}/{The agency that runs the survey}/{It already pays to re-check 10--20\% of interviews by hand, and answers for the personal data: DPDP fines go up to ₹250 crore.}} {
+    \fill[card, rounded corners=10pt] (\cx,250) rectangle ++(264,-160);
+    \node[t, text width=232pt] at (\cx+16,234) {{\color{soft}\seclabel{\lab}}\par\vspace{8pt}{\fs{15}{19}\semibold \a}\par\vspace{6pt}{\fs{12}{16.5}\color{muted}\b}};
+  }
 \end{slide}
 
 % =====================================================================================
@@ -243,16 +247,24 @@
     \pgfmathsetmacro{\ax}{64 + 176 + \i*218.67}
     \draw[ink, line width=1.5pt, -stealth] (\ax+8,322) -- (\ax+34.67,322);
   }
-  \node[t, text width=832pt, text=muted] at (64,244) {\fs{12.5}{17}It can also ask each question aloud in the respondent's language, in Sarvam AI Bulbul's native Indian voices.};
   % Hindi, Hinglish, Kannada, Tamil text test set: eval/results.md. Real speech: eval/real/results.md, Sarvam column from PR #126
   % (Google FLEURS read speech, 120 clips, 8 languages, clean audio): Sarvam Saaras v4 25.1% pooled word error rate (Hindi 16.1%),
   % every number right in 19 of 22 clips with numbers, median 0.7 s a clip, 2 clips over its 30 s limit refused; Gemini 18.8%, 15/22;
   % Groq Whisper 62.4%, 5/22. Foreign names Sarvam writes in English letters inflate its rate (268 of 2,472 words). Sarvam on noisy audio: not run.
-  \node[t, text=soft] at (64,212) {\seclabel{Measured on synthetic test voices, Nov 2026; last card on real human speech, Dec 2026}};
-  \numcard{64}{192}{193}{120}{0.3 s}{to turn a spoken answer into text}
-  \numcard{277}{192}{193}{120}{2 s}{to fill the whole form once the interview ends}
-  \numcard{490}{192}{193}{120}{98\%}{of fields right, even in heavy background noise}
-  \numcard{703}{192}{193}{120}{19 of 22}{sentences with numbers got every number right, 8 Indian languages (Sarvam)}
+  \node[t, text=soft] at (64,244) {\seclabel{Measured on synthetic test voices, Nov 2026; last card on real human speech, Dec 2026}};
+  \numcard{64}{226}{193}{94}{0.3 s}{to turn a spoken answer into text}
+  \numcard{277}{226}{193}{94}{2 s}{to fill the whole form once the interview ends}
+  \numcard{490}{226}{193}{94}{98\%}{of fields right, even in heavy background noise}
+  \numcard{703}{226}{193}{94}{19 of 22}{sentences with numbers got every number right (Sarvam)}
+  % Works with your tools. Facts from the code: export.csv / export.json and the clips ZIP (server/src/app.ts, Responses.tsx);
+  % share links (/s/:token); 5 government templates (PR on main, 40eb49d); providers (README); self-hosted Whisper (gpu-stt/).
+  \fill[card, rounded corners=10pt] (64,120) rectangle (896,40);
+  \node[t] at (80,108) {\fs{14}{18}\semibold Works with your tools {\mdseries\color{soft}\,·\, files and links; no live sync with other survey apps yet}};
+  \foreach \cx/\a/\b in {
+      80/{In}/{Templates (5 government ones), a form you speak, or a share link sent on WhatsApp.},
+      357/{Out}/{CSV for Excel, Google Sheets or Power BI, JSON, and a ZIP of answer clips.},
+      634/{Speech and AI}/{Sarvam, ElevenLabs, Groq, Gemini, Claude, or our own Whisper on a GPU.}}
+    \node[t, text width=250pt] at (\cx,84) {\fs{11.5}{15}\semibold \a: \mdseries\color{muted}\b};
 \end{slide}
 
 % =====================================================================================
@@ -318,57 +330,53 @@
   \crow{222}{CommCare}{No. No voice product found}{Yes, in the app text}{No}{Free tier; \$100--1,000/mo, billed yearly}
   \crow{178}{Edesy}{No. Robot phone calls, no interviewer}{11+ Indian languages}{Not found}{From \$0.04/min (vendor claim)}
   % Kobo: kobotoolbox.org/pricing (Starter $25/mo, Teams $289/mo). CommCare: commcare.dimagi.com/pricing (Standard $100 to Advanced $1,000/mo, annual).
-  \crow{134}{SurveySphere}{\semibold Yes. Fills the form as people talk}{\semibold 11 Indian languages and Hinglish}{\semibold A clip and exact quote per answer}{\semibold ₹1.10/min: ₹11 per 10-min interview}
+  \crow{134}{SurveySphere}{\semibold Yes. Fills the form as people talk}{\semibold 15 Indian languages and Hinglish}{\semibold A clip and exact quote per answer}{\semibold ₹1.10/min: ₹11 per 10-min interview}
   % Defensibility: distribution = launch plan (slide 12); trust = consent + per-answer proof (slides 5, 8); data = clips stored per answer.
   \fill[card, rounded corners=10pt] (64,82) rectangle (896,40);
   \node[anchor=west, inner sep=0, text width=800pt] at (80,61) {\fs{12}{16}\semibold Why it sticks. Distribution: \mdseries each research project or NGO brings its whole field team. \semibold Trust: \mdseries consent, quote and clip behind every answer. \semibold Proof: \mdseries a verdict on every interview from its own recording.};
 \end{slide}
 
 % =====================================================================================
-% 10. What it depends on: the services (top), and the plan if they get costly or stop (bottom)
+% 10. Built to be audited: the backups for every service (top), prompt injection, keys and what is still in review (bottom).
+% Facts from the code (main, 13 Dec): STT order server/src/stt/index.ts chainFor (Sarvam first for Indian languages, Groq Whisper
+% last; the browser's own recogniser on the phone after that, web/src/lib/listener.ts); who said what: transcript.ts (Scribe roles,
+% then one labelling call, then "the voice that asks more questions is the interviewer"); form filling extract/index.ts jsonLlms
+% then extract/rules.ts; voices tts.ts then speechSynthesis (web/src/lib/speak.ts). Prompts: extract/index.ts systemPrompt (the
+% transcript sits in the user message between <<< >>>), transcript.ts, extract/forms-ai.ts; JSON-schema output on every provider;
+% quote check sessions.ts verifyUpdates. Keys: .gitignore .env; none in web/src. auth.ts scrypt + HttpOnly cookie; ratelimit.ts
+% per IP and global. Not on main: security headers, ID masking (PR #128), docs/PROMPTS.md.
 \begin{slide}
-  \head{What it depends on}{The services we pay for, their backups, and what we built ourselves in plain code.}
-  \tikzset{main/.style={fill=ink, text=white, rounded corners=13pt, inner xsep=12pt, inner ysep=7pt, font=\fs{12.5}{15}\semibold},
-           alt/.style={fill=card, text=ink, rounded corners=13pt, inner xsep=12pt, inner ysep=7pt, font=\fs{12.5}{15}},
+  \head{Built to be audited}{AI only suggests values; plain code decides what is trusted. Every service has backups, and API keys never leave the server.}
+  \tikzset{main/.style={fill=ink, text=white, rounded corners=13pt, inner xsep=11pt, inner ysep=7pt, font=\fs{12.5}{15}\semibold},
+           alt/.style={fill=card, text=ink, rounded corners=13pt, inner xsep=11pt, inner ysep=7pt, font=\fs{12.5}{15}},
            go/.style={draw=soft, line width=1.2pt, -stealth}}
-  \node[t, text=soft] at (64,384) {\seclabel{The services we use, with backups in order}};
+  \node[t, text=soft] at (64,384) {\seclabel{Backups in order; every chain ends in something that needs no API key}};
   \foreach \y/\l in {356/{Speech to text}, 322/{Who said what}, 288/{Filling the form}, 254/{Speaking questions}}
-    \node[anchor=west, inner sep=0, text width=160pt] at (64,\y) {\fs{14}{17}\semibold \l};
-  \node[main, anchor=west] (a0) at (232,356) {Sarvam AI Saaras};
-  \node[alt, right=20pt of a0] (a1) {ElevenLabs Scribe}; \draw[go] (a0) -- (a1);
-  \node[alt, right=20pt of a1] (a2) {Groq Whisper}; \draw[go] (a1) -- (a2);
-  \node[alt, right=20pt of a2] (a3) {Gemini}; \draw[go] (a2) -- (a3);
-  \node[alt, right=20pt of a3] (a4) {Browser speech}; \draw[go] (a3) -- (a4);
-  \node[main, anchor=west] (b0) at (232,322) {ElevenLabs Scribe v3};
-  \node[anchor=west, inner sep=0, text=muted, right=14pt of b0] {\fs{12.5}{15}splits the recording into interviewer and respondent};
-  \node[main, anchor=west] (c0) at (232,288) {Claude Haiku 5.5};
-  \node[alt, right=20pt of c0] (c1) {Groq}; \draw[go] (c0) -- (c1);
-  \node[alt, right=20pt of c1] (c2) {Gemini}; \draw[go] (c1) -- (c2);
-  \node[alt, right=20pt of c2] (c3) {Built-in rules, no AI}; \draw[go] (c2) -- (c3);
-  \node[main, anchor=west] (d0) at (232,254) {Sarvam AI Bulbul};
-  \node[alt, right=20pt of d0] (d1) {ElevenLabs v3}; \draw[go] (d0) -- (d1);
-  \node[alt, right=20pt of d1] (d2) {Browser voice}; \draw[go] (d1) -- (d2);
-  \draw[line] (64,226) -- (896,226);
-  % Facts from the code: rules/engine.ts (skip logic, contradictions), sessions.ts verifyUpdates (quote check),
-  % integrity.ts (interview check), extract/rules.ts (keyless extractor, 94%: eval/results.md), commands.ts
-  % (Hindi/Hinglish, Tamil, Telugu, Bengali, Marathi, Kannada, Gujarati, Punjabi, English), withdraw.test.ts.
-  \node[t] at (64,214) {\fs{17}{21}\bfseries What we built on top of the APIs: plain code, no AI calls};
-  \newcommand{\bi}{\par\vspace{4pt}\leavevmode\llap{\textbullet\enspace}}
-  \node[t, text width=400pt] at (76,184) {\fs{12}{16.5}\color{muted}\leavevmode\llap{\textbullet\enspace}Rules engine: skip logic and contradiction checks
-    \bi Evidence check: drops any value not quoted in the transcript
-    \bi Interview check: OK or Back-check on every interview
-    \bi Keyless rule extractor for Indian languages: 94\% of fields};
-  \node[t, text width=400pt] at (488,184) {\fs{12}{16.5}\color{muted}\leavevmode\llap{\textbullet\enspace}Fallback chains: 5 speech-to-text, 4 form-filling, 3 voices
-    \bi Knows when an answer ends (speech detector on the phone)
-    \bi Voice commands in 9 languages, matched with no AI
-    \bi Consent before recording; withdrawing deletes every clip};
-  % API cost per 10-minute interview: arithmetic and sources in the comment on slide 11.
-  \fill[card, rounded corners=10pt] (64,88) rectangle (896,40);
-  \node[anchor=west, inner sep=0, text width=800pt] at (80,64) {\fs{12.5}{16}\semibold API cost: \mdseries about ₹8 per 10-minute interview, ₹0.83 a minute (next slide). \semibold Fallback: \mdseries self-hosted Whisper, built-in rules and browser speech cost ₹0 in API fees.};
+    \node[anchor=west, inner sep=0, text width=150pt] at (64,\y) {\fs{14}{17}\semibold \l};
+  \node[main, anchor=west] (a0) at (206,356) {Sarvam Saaras};
+  \node[alt, right=16pt of a0] (a1) {ElevenLabs Scribe}; \draw[go] (a0) -- (a1);
+  \node[alt, right=16pt of a1] (a2) {Own Whisper}; \draw[go] (a1) -- (a2);
+  \node[alt, right=16pt of a2] (a3) {Gemini}; \draw[go] (a2) -- (a3);
+  \node[alt, right=16pt of a3] (a4) {Groq Whisper}; \draw[go] (a3) -- (a4);
+  \node[alt, right=16pt of a4] (a5) {Browser speech}; \draw[go] (a4) -- (a5);
+  \node[main, anchor=west] (b0) at (206,322) {ElevenLabs Scribe v3};
+  \node[alt, right=16pt of b0] (b1) {One AI labelling call}; \draw[go] (b0) -- (b1);
+  \node[alt, right=16pt of b1] (b2) {Rule: the voice asking questions is the interviewer}; \draw[go] (b1) -- (b2);
+  \node[main, anchor=west] (c0) at (206,288) {Claude Haiku 5.5};
+  \node[alt, right=16pt of c0] (c1) {Groq}; \draw[go] (c0) -- (c1);
+  \node[alt, right=16pt of c1] (c2) {Gemini}; \draw[go] (c1) -- (c2);
+  \node[alt, right=16pt of c2] (c3) {Built-in rules, no AI}; \draw[go] (c2) -- (c3);
+  \node[main, anchor=west] (d0) at (206,254) {Sarvam AI Bulbul};
+  \node[alt, right=16pt of d0] (d1) {ElevenLabs v3}; \draw[go] (d0) -- (d1);
+  \node[alt, right=16pt of d1] (d2) {Browser voice}; \draw[go] (d1) -- (d2);
+  \node[anchor=west, inner sep=0, text=muted, right=14pt of d2] {\fs{11.5}{14}Each step has a timeout};
+  \card{64}{226}{264}{160}{Prompt injection}{The transcript goes to the model only as quoted data, never as instructions. Output must match a JSON schema, and a value whose quote she never said is dropped. Prompts: server/src/extract/.}
+  \card{348}{226}{264}{160}{Keys and accounts}{API keys live only on the server, in a git-ignored .env; the browser never sees them. Passwords hashed with scrypt, httpOnly session cookies, rate limits per IP. The shared demo account can't change its login.}
+  \card{632}{226}{264}{160}{In review, not live yet}{Security headers. Aadhaar, PAN and phone numbers masked before the language model. Every prompt in one file, docs/PROMPTS.md.\par\vspace{6pt}\textcolor{ink}{Live today:} hand edits and speaker relabels are logged.}
 \end{slide}
 
 % =====================================================================================
-% 11. Efficient by design: what keeps the paid models' use small, and the cost of one interview.
+% 11. Budget and hardware: what it runs on (left), the cost of one interview today and after the next change (right).
 % Facts from the code: web/src/lib/answer.ts (Silero speech detector; pieces with no speech are never sent),
 % Interview.tsx (mic paused while the app speaks; fill after the interview = one extraction call for the whole
 % conversation), sessions.ts (commands and a read-out question skip the LLM), tts.ts (spoken questions cached),
@@ -382,38 +390,42 @@
 % NOT SHIPPED YET: the after-interview transcript re-transcribes each turn with Sarvam (server/src/transcript.ts
 % retranscribe, ~₹3.7 more). Reusing the live answer text there is the one change this cost needs.
 \begin{slide}
-  \head{Efficient by design}{We call paid models only when nothing cheaper can do the job: about ₹8 of API cost per 10-minute interview, so we charge ₹11.}
+  \head{Budget and hardware}{About ₹12 of API cost per 10-minute interview today, about ₹8 after our next change. We plan to charge ₹11. Any Android phone runs it.}
+  \node[t, text=soft] at (64,384) {\seclabel{Hardware}};
   \foreach \r/\a/\b in {
-      0/{Only speech is sent}/{A speech detector on the phone cuts out silence, and the mic pauses while the app speaks. Speech-to-text is billed per second.},
-      1/{One AI call fills the form}/{After the interview, one Claude Haiku call fills every field from the whole conversation, not one call per answer.},
-      2/{No AI where code works}/{Voice commands, the interviewer reading a question out, skip logic, checks and the interview verdict are plain code.},
-      3/{Voices made once}/{Each question is spoken once per language, then replayed from the cache at no cost.},
-      4/{A free path}/{With no key or network budget, built-in rules still fill 94\% of fields, at ₹0.}} {
-    \pgfmathsetmacro{\ry}{384 - \r*64}
+      0/{Any Android phone with Chrome and a mic}/{It is a website: nothing to install, no new devices.},
+      1/{An earphone mic in noisy places}/{Helps in a busy courtyard or street. Optional.},
+      2/{One small cloud server}/{AWS, Mumbai region; deployed by GitHub Actions.},
+      3/{Optional: a GPU box}/{Runs Whisper ourselves, so audio can stay in-house.}} {
+    \pgfmathsetmacro{\ry}{358 - \r*50}
     \fill[ink] (78,\ry-10) circle (10);
     \pgfmathtruncatemacro{\k}{\r+1}
     \node[text=white, inner sep=0] at (78,\ry-10) {\fs{11}{11}\extrabold \k};
     \node[t, text width=420pt] at (100,\ry-2) {{\fs{14}{18}\semibold \a}\par\vspace{3pt}{\fs{12}{16}\color{muted}\b}};
   }
-  \fill[card, rounded corners=10pt] (556,384) rectangle (896,60);
+  \node[t, text=soft] at (64,150) {\seclabel{Why it stays cheap}};
+  \node[t, text width=460pt] at (64,128) {\fs{12}{16.5}\color{muted}Only speech is sent: the phone cuts out silence. One Claude Haiku call fills the whole form. Commands, checks and the verdict are plain code. Spoken questions are cached. With no key, built-in rules fill 94\% of fields at ₹0.};
+  \fill[card, rounded corners=10pt] (556,384) rectangle (896,40);
   \node[t] at (572,368) {\fs{14}{18}\semibold One 10-minute interview};
   \foreach \r/\a/\v in {
       0/{Answers to text, once (Sarvam)}/{₹3.7},
       1/{Who said what (ElevenLabs)}/{₹3.9},
-      2/{Transcript: reuses the answer text}/{₹0},
+      2/{Transcript, turn by turn (Sarvam)}/{₹3.7},
       3/{Fill the form: 1 Claude Haiku call}/{₹0.1},
       4/{Label the transcript: 1 call}/{₹0.2},
       5/{Read-back voice (Sarvam)}/{₹0.4}} {
-    \pgfmathsetmacro{\ry}{326 - \r*30}
+    \pgfmathsetmacro{\ry}{334 - \r*27}
     \node[anchor=west, inner sep=0] at (572,\ry) {\fs{12.5}{15}\a};
     \node[anchor=east, inner sep=0] at (880,\ry) {\fs{12.5}{15}\semibold \v};
-    \draw[line] (572,\ry-14) -- (880,\ry-14);
+    \draw[line] (572,\ry-13) -- (880,\ry-13);
   }
-  \node[anchor=west, inner sep=0] at (572,132) {\fs{14}{17}\semibold API cost};
-  \node[anchor=east, inner sep=0] at (880,132) {\fs{14}{17}\color{muted}₹0.83/min\quad{\fs{20}{22}\extrabold\color{ink}₹8}};
-  \node[anchor=west, inner sep=0] at (572,100) {\fs{14}{17}\semibold Our price};
-  \node[anchor=east, inner sep=0] at (880,100) {\fs{14}{17}\color{muted}₹1.10/min\quad{\fs{20}{22}\extrabold\color{ink}₹11}};
-  \node[t, text width=308pt, text=soft] at (572,80) {\fs{10}{13}Sarvam Growth-plan rates, Dec 2026; about 9 minutes of speech. Reusing answer text in the transcript is our next change.};
+  \node[anchor=west, inner sep=0] at (572,164) {\fs{14}{17}\semibold API cost today};
+  \node[anchor=east, inner sep=0] at (880,164) {\fs{14}{17}\color{muted}₹1.20/min\quad{\fs{20}{22}\extrabold\color{ink}₹12}};
+  \node[anchor=west, inner sep=0] at (572,136) {\fs{14}{17}\semibold After our next change};
+  \node[anchor=east, inner sep=0] at (880,136) {\fs{14}{17}\color{muted}₹0.83/min\quad{\fs{20}{22}\extrabold\color{ink}₹8}};
+  \node[anchor=west, inner sep=0] at (572,108) {\fs{14}{17}\semibold Our price};
+  \node[anchor=east, inner sep=0] at (880,108) {\fs{14}{17}\color{muted}₹1.10/min\quad{\fs{20}{22}\extrabold\color{ink}₹11}};
+  \node[t, text width=308pt, text=soft] at (572,90) {\fs{10}{13}Next change: the transcript reuses the live answer text, dropping the ₹3.7 line. Sarvam Growth-plan rates, Dec 2026; about 9 minutes of speech; an estimate, not a bill.};
 \end{slide}
 
 % =====================================================================================
@@ -428,7 +440,7 @@
     \node[t, text=soft] at (\cx,384) {\seclabel{\h}};
   \foreach \r/\a/\b/\c in {
       0/{Accuracy on real field audio}/{Real speech, 8 languages: Sarvam (our first choice) got 25\% of words wrong (Gemini 19\%) but every number right in 19 of 22 sentences. Unsure answers are re-asked.}/{Read speech only; field audio next},
-      1/{API cost}/{About ₹8 per 10-minute interview (est.), under our ₹11 price; every step has backups. Fallback: self-hosted Whisper, built-in rules and browser speech, ₹0 in API fees.}/{Built: ₹0 path, lower accuracy},
+      1/{API cost}/{About ₹12 per 10-minute interview today, above our ₹11 price; about ₹8 after our next change. Fallback: self-hosted Whisper and built-in rules, ₹0 in API fees.}/{Over price today; fix is next},
       2/{Consent and DPDP law}/{The consent line, read in her language, names the AI services her audio goes to; withdrawing deletes every clip. Stored on AWS Mumbai.}/{Unknown: no DPDP legal review yet},
       3/{Respondent says no to recording}/{Nothing records without consent. That interview is done on the team's usual typed form.}/{Open: a typed-only mode in the app},
       4/{Offline and poor network}/{Needs a network today. Offline recording that syncs later is written and in review; it comes before any district pilot.}/{In review},
@@ -479,7 +491,7 @@
   \numcard{277}{384}{193}{120}{6,79,238}{households in one health survey (NFHS-6, 2023--24)}
   \numcard{490}{384}{193}{120}{2,70,472}{households a year in the labour survey (PLFS, 2025)}
   \numcard{703}{384}{193}{120}{10--20\%}{of interviews are re-checked today; the rest never are}
-  \ncard{64}{244}{264}{164}{1}{Today, built}{Any questionnaire, 11 Indian languages, a quote and clip behind every answer, and an interview check on every interview.}
+  \ncard{64}{244}{264}{164}{1}{Today, built}{Any questionnaire, 15 Indian languages and Hinglish, a quote and clip behind every answer, and an interview check on every interview.}
   \ncard{348}{244}{264}{164}{2}{Next, future}{Self-hosted speech so audio stays in India, and offline capture on the phone for patchy networks.}
   \ncard{632}{244}{264}{164}{3}{Moonshot, future}{Surveys at Census scale where every answer traces to the respondent's own words, and every interview is checked, not a sample.}
   \foreach \ax in {328,612} \draw[ink, line width=1.5pt, -stealth] (\ax+3,216) -- (\ax+17,216);
@@ -494,7 +506,7 @@
       1/{Problem}/{Surveys are typed by hand, translated on the spot, easy to fake, and reach one home at a time.},
       % Sources: back-checks dimewiki.worldbank.org/Back_Checks; enumerators theindiaforum.in (single estimate)
       2/{Buyer}/{Agencies, NGOs and research teams that re-check 10--20\% of interviews; 1--2 lakh enumerators (one estimate).},
-      3/{Cost and price}/{Sarvam AI, ElevenLabs and one Claude Haiku call: about ₹8 per 10-minute interview; we charge ₹11 (₹1.10 a minute).},
+      3/{Cost and price}/{About ₹12 of API cost per 10-minute interview today, ₹8 after our next change; we charge ₹11 (₹1.10 a minute).},
       4/{Interview check}/{Each interview gets OK or Back-check from its own recording, in plain code with no AI calls.},
       5/{Proof}/{Sarvam on real speech, 8 languages: every number right in 19 of 22 sentences, 25\% of words wrong (Gemini 19\%).},
       6/{Launch}/{Researchers, field workers and NGOs from day one, via direct outreach and social media; then government.},
