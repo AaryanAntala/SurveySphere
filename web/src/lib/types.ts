@@ -97,7 +97,9 @@ export type TurnResult = {
   session: Session
   log?: LogEntry[]
 }
-export type User = { id: string; username: string; createdAt: string }
+// Saved on the account: the Start screen pre-fills from them (server/src/types.ts).
+export type Prefs = { displayName?: string; language?: string; ask?: 'me' | 'app'; fill?: 'live' | 'after' }
+export type User = { id: string; username: string; createdAt: string; prefs?: Prefs; demo?: boolean } // demo: the shared account, name and password locked
 export type FormSummary = {
   id: string
   title: Text

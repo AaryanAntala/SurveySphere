@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import type { Answer, Form, Session, User } from '../types.js'
+import type { Answer, Form, Prefs, Session, User } from '../types.js'
 
 // Sessions live in SQLite (one JSON row each). Audio clips are plain files next to it.
 // `history` keeps a snapshot of the answers before each turn so "undo" can roll back.
@@ -60,6 +60,8 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
     db.exec(`ALTER TABLE users ADD COLUMN defaults_added INTEGER NOT NULL DEFAULT 0;
     UPDATE users SET defaults_added = 1 WHERE id IN (SELECT owner_id FROM forms WHERE json_extract(data, '$.seed') IS NOT NULL)`)
   }
+  // Profile: display name and interview defaults as JSON. Nullable, so existing rows need no backfill.
+  if (!userCols.includes('prefs')) db.exec('ALTER TABLE users ADD COLUMN prefs TEXT')
 
   // v1 of the data: sample copies made at signup before forms carried `starter` get it now
   // (the copy is made in the same request as the account, so within a minute of it).
@@ -87,16 +89,16 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
   const dropSession = db.prepare('DELETE FROM sessions WHERE id = ?')
   const clipFile = (id: string) => path.join(clipDir, `${id}.webm`)
   const insertUser = db.prepare('INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)')
-  const userByName = db.prepare('SELECT id, username, password_hash, created_at FROM users WHERE username = ?')
-  const userById = db.prepare('SELECT id, username, created_at FROM users WHERE id = ?')
+  const userByName = db.prepare('SELECT id, username, password_hash, created_at, prefs FROM users WHERE username = ?')
+  const userById = db.prepare('SELECT id, username, created_at, prefs FROM users WHERE id = ?')
   const insertAuth = db.prepare('INSERT INTO auth_sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
   const selectAuth = db.prepare('SELECT user_id, expires_at FROM auth_sessions WHERE token_hash = ?')
   const dropAuth = db.prepare('DELETE FROM auth_sessions WHERE token_hash = ?')
   const dropExpiredAuth = db.prepare('DELETE FROM auth_sessions WHERE expires_at < ?')
   const insertForm = db.prepare('INSERT INTO forms (id, owner_id, updated_at, data) VALUES (?, ?, ?, ?)')
   const formsOf = db.prepare('SELECT data FROM forms WHERE owner_id = ? ORDER BY updated_at DESC')
-  type UserRow = { id: string; username: string; created_at: string }
-  const toUser = (r: UserRow): User => ({ id: r.id, username: r.username, createdAt: r.created_at })
+  type UserRow = { id: string; username: string; created_at: string; prefs: string | null }
+  const toUser = (r: UserRow): User => ({ id: r.id, username: r.username, createdAt: r.created_at, prefs: r.prefs ? JSON.parse(r.prefs) : {} })
 
   return {
     create(session: Session) {
@@ -151,7 +153,7 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
     },
     // --- accounts. Login tokens are stored only as a SHA-256 hash.
     createUser(username: string, passwordHash: string): User | null {
-      const user = { id: randomUUID(), username, createdAt: new Date().toISOString() }
+      const user = { id: randomUUID(), username, createdAt: new Date().toISOString(), prefs: {} }
       try {
         insertUser.run(user.id, username, passwordHash, user.createdAt)
       } catch (e) {
@@ -190,6 +192,14 @@ export function createStore(dataDir = process.env.DATA_DIR ?? path.resolve(proce
     },
     endAuth(tokenHash: string) {
       dropAuth.run(tokenHash)
+    },
+    setPrefs(userId: string, prefs: Prefs) {
+      db.prepare('UPDATE users SET prefs = ? WHERE id = ?').run(JSON.stringify(prefs), userId)
+    },
+    /** New password hash; every other login of the account ends (the one making the change stays). */
+    setPassword(userId: string, passwordHash: string, keepTokenHash: string) {
+      db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, userId)
+      db.prepare('DELETE FROM auth_sessions WHERE user_id = ? AND token_hash != ?').run(userId, keepTokenHash)
     },
     // --- forms (the full API comes in #58)
     createForm(form: Form) {

@@ -30,6 +30,9 @@ test('analytics: totals, interviewers, question quality and answer breakdown', (
   assert.equal(all.interviewers[0].name, 'Asha')
   assert.equal(all.interviewers[0].interviews, 2)
   assert.equal(all.days.length, 30)
+  const dated = [['old', '2026-01-01'], ['new', '2026-02-01'], ['mid', '2026-01-15']].map(([id, day], i) => ({ ...sessions[i], id, createdAt: `${day}T00:00:00.000Z` }))
+  assert.deepEqual((analytics([form], () => dated) as any).last, { id: 'new', formId: 'f', form: 'Ration check', at: '2026-02-01T00:00:00.000Z' }, 'the newest interview')
+  assert.equal((analytics([form], () => []) as any).last, null)
 
   const one: any = analytics([form], () => sessions, 'f')
   const card = one.questions.find((q: any) => q.id === 'card')

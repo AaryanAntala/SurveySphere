@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useAuth } from '../lib/auth'
 import { LANGUAGES } from '../lib/languages'
+import { Link } from '../lib/router'
 import { speak } from '../lib/speak'
 import { Icon } from './Icon'
 
@@ -63,7 +65,8 @@ function usePref<T extends string>(key: string, fallback: T) {
   return [v, (x: T) => (localStorage.setItem(key, x), setV(x))] as const
 }
 
-function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
+/** A small segmented switch (kept exported for settings such as the theme toggle). */
+export function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
   return (
     <div className="set-seg" role="radiogroup">
       {options.map(([k, label]) => (
@@ -91,9 +94,8 @@ const VOICE_SAMPLE: Record<string, string> = {
 }
 
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
-  const [lang, setLang] = usePref<string>('sb.lang', 'hi')
-  const [ask, setAsk] = usePref<'me' | 'app'>('sb.ask', 'me')
-  const [fill, setFill] = usePref<'live' | 'after'>('sb.fill', 'live')
+  const auth = useAuth()
+  const lang = (auth.status === 'in' && auth.user.prefs?.language) || localStorage.getItem('sb.lang') || 'hi'
   const [formLang, setFormLang] = usePref<string>('sb.formLang', 'en')
   const [voice, setVoice] = usePref<string>('sb.voice', '')
   const [theme, setTheme] = usePref<'system' | 'light' | 'dark'>('sb.theme', 'system')
@@ -138,32 +140,15 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 
         <section>
           <h3>Interview defaults</h3>
-          <label className="set-row">
-            <span>
-              <b>Respondent’s language</b>
-              <small>Preselected when you start an interview</small>
-            </span>
-            <select value={lang} onChange={(e) => setLang(e.target.value)}>
-              {sorted.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          {/* Saved on the account now, so they follow you to any device: one place to change them. */}
           <div className="set-row">
             <span>
-              <b>Who asks the questions</b>
-              <small>The app can read each question aloud in the respondent’s language</small>
+              <b>Your name, language and how interviews run</b>
+              <small>Set on your profile; they follow you to any device</small>
             </span>
-            <Seg value={ask} onChange={setAsk} options={[['me', 'I ask'], ['app', 'The app asks']]} />
-          </div>
-          <div className="set-row">
-            <span>
-              <b>When the form fills</b>
-              <small>Live as people talk, or from the whole recording at the end</small>
-            </span>
-            <Seg value={fill} onChange={setFill} options={[['live', 'Live'], ['after', 'After']]} />
+            <Link to="/profile" className="btn btn-quiet btn-sm">
+              Open profile
+            </Link>
           </div>
         </section>
 
