@@ -275,6 +275,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       const { session, history } = load(id, viewerId)
       const entry = (session.log ?? []).find((e) => e.id === entryId)
       if (!entry) throw new ApiError(404, 'not_found', 'Unknown log entry')
+      if (entry.speaker !== speaker) (session.speakerEdits ??= []).push({ at: new Date().toISOString(), entryId, from: entry.speaker, to: speaker })
       entry.speaker = speaker as LogEntry['speaker']
       store.save(session, history)
       return session

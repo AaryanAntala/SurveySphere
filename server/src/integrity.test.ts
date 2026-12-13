@@ -120,6 +120,33 @@ test('signal: most answers typed in with nothing to replay', () => {
   assert.deepEqual(r.reasons.map((x) => [x.code, x.questionIds]), [['no_audio', ['name', 'size', 'insured']]])
 })
 
+// Hand relabels: each [line id, the label it had before]; the line now has the other label.
+function relabelled(s: Session, edits: [string, LogEntry['speaker']][]): Session {
+  s.speakerEdits = edits.map(([entryId, from], i) => ({ at: new Date(T0 + 600_000 + i * 1000).toISOString(), entryId, from, to: from === 'interviewer' ? 'respondent' : 'interviewer' }))
+  return s
+}
+
+test('signal: interviewer lines relabelled as the respondent by hand (they would pass the interviewer-words check)', () => {
+  const s = interview([
+    ['respondent', 'नाम सुनीता देवी लिख लो', ['name']],
+    ['respondent', 'घर में छह लोग हैं', ['size']],
+    ['respondent', 'हाँ', ['insured']],
+    ['respondent', 'खेती करते हैं', ['income']],
+  ])
+  const r = checkInterview(form, relabelled(s, [['e0', 'interviewer'], ['e1', 'interviewer']]))
+  assert.deepEqual(r, { status: 'review', reasons: [{ code: 'relabelled', text: '2 lines were relabelled as the respondent by hand.', questionIds: ['name', 'size'] }] })
+})
+
+test('one or two lines relabelled as the interviewer are corrections; three are flagged', () => {
+  assert.equal(checkInterview(form, relabelled(interview(honest), [['e0', 'respondent'], ['e2', 'respondent']])).status, 'ok')
+  const r = checkInterview(form, relabelled(interview(honest), [['e0', 'respondent'], ['e2', 'respondent'], ['e4', 'respondent']]))
+  assert.deepEqual(r.reasons.map((x) => [x.code, x.text]), [['relabelled', '3 lines were relabelled as the interviewer by hand.']])
+})
+
+test('a line relabelled and then put back does not count', () => {
+  assert.equal(checkInterview(form, relabelled(interview(honest), [['e1', 'respondent'], ['e1', 'interviewer']])).status, 'ok')
+})
+
 test('fewer than 3 answers is not judged', () => {
   const s = interview(honest.slice(0, 4), 0.1)
   assert.equal(checkInterview(form, s).status, 'ok')
