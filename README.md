@@ -284,7 +284,7 @@ The test voices are synthetic, so real field recordings will score lower. Low-co
 
 | | |
 |---|---|
-| Price | ₹1.10 a minute, about ₹11 per 10-minute interview |
+| Price | ₹1.60 a minute, about ₹16 per 10-minute interview |
 | API cost, deck estimate | About ₹8 per 10-minute interview: Sarvam speech-to-text ₹3.7, ElevenLabs Scribe ₹3.9, Claude form filling ₹0.1, speaker labels ₹0.2, read-back voice ₹0.4 |
 | API cost today | About ₹12, above the price. The after-interview transcript sends every turn to Sarvam again (about ₹3.7 more). Reusing the live text there brings it back to about ₹8. |
 | No-key path | ₹0 in API fees: self-hosted Whisper, built-in rules, browser speech |

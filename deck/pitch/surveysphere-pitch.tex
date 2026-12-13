@@ -195,9 +195,9 @@
   % Source: vikaspedia.in ASHA page, June 2024 (secondary source; federation figure 10,22,265)
   \numcard{684}{236}{212}{136}{10.29 lakh}{ASHA health workers recording home visits (June 2024, secondary source).}
   \fill[card, rounded corners=10pt] (64,88) rectangle (896,40);
-  % Price: ₹1.10 a minute (₹11 per 10-minute interview) against ~₹8 API cost (slide 11). Year 1 sizing is an assumption:
-  % 500-1,000 interviewers (slide 13) x ~4 interviews a day x 200 field days = 4-8 lakh interviews x ₹11 = ₹0.44-0.88 cr.
-  \node[anchor=west, inner sep=0, text width=800pt] at (80,64) {\fs{12.5}{16}\semibold Price: \mdseries ₹1.10 a minute, so ₹11 for a 10-minute interview; pilots free. \semibold Year 1 (assumption): \mdseries 500--1,000 interviewers × 4 interviews a day × 200 days = 4--8 lakh interviews, ₹0.44--0.88 cr.};
+  % Price: ₹1.60 a minute (₹16 per 10-minute interview) against ₹12 API cost today, ~₹8 after the next change (slide 11). Year 1 sizing is an assumption:
+  % 500-1,000 interviewers (slide 13) x ~4 interviews a day x 200 field days = 4-8 lakh interviews x ₹16 = ₹0.64-1.28 cr.
+  \node[anchor=west, inner sep=0, text width=800pt] at (80,64) {\fs{12.5}{16}\semibold Price: \mdseries ₹1.60 a minute, so ₹16 for a 10-minute interview; pilots free. \semibold Year 1 (assumption): \mdseries 500--1,000 interviewers × 4 interviews a day × 200 days = 4--8 lakh interviews, ₹0.64--1.28 cr.};
 \end{slide}
 
 % =====================================================================================
@@ -340,7 +340,7 @@
   \crow{222}{CommCare}{No. No voice product found}{Yes, in the app text}{No}{Free tier; \$100--1,000/mo, billed yearly}
   \crow{178}{Edesy}{No. Robot phone calls, no interviewer}{11+ Indian languages}{Not found}{From \$0.04/min (vendor claim)}
   % Kobo: kobotoolbox.org/pricing (Starter $25/mo, Teams $289/mo). CommCare: commcare.dimagi.com/pricing (Standard $100 to Advanced $1,000/mo, annual).
-  \crow{134}{SurveySphere}{\semibold Yes. Fills the form as people talk}{\semibold 15 Indian languages and Hinglish}{\semibold A clip and exact quote per answer}{\semibold ₹1.10/min: ₹11 per 10-min interview}
+  \crow{134}{SurveySphere}{\semibold Yes. Fills the form as people talk}{\semibold 15 Indian languages and Hinglish}{\semibold A clip and exact quote per answer}{\semibold ₹1.60/min: ₹16 per 10-min interview}
   % Defensibility: distribution = launch plan (slide 12); trust = consent + per-answer proof (slides 5, 8); data = clips stored per answer.
   \fill[card, rounded corners=10pt] (64,82) rectangle (896,40);
   \node[anchor=west, inner sep=0, text width=800pt] at (80,61) {\fs{12}{16}\semibold Why it sticks. Distribution: \mdseries each research project or NGO brings its whole field team. \semibold Trust: \mdseries consent, quote and clip behind every answer. \semibold Proof: \mdseries a verdict on every interview from its own recording.};
@@ -400,7 +400,7 @@
 % NOT SHIPPED YET: the after-interview transcript re-transcribes each turn with Sarvam (server/src/transcript.ts
 % retranscribe, ~₹3.7 more). Reusing the live answer text there is the one change this cost needs.
 \begin{slide}
-  \head{Budget and hardware}{About ₹12 of API cost per 10-minute interview today, about ₹8 after our next change. We plan to charge ₹11. Any Android phone runs it.}
+  \head{Budget and hardware}{About ₹12 of API cost per 10-minute interview today, about ₹8 after our next change. We charge ₹16, so every interview earns a margin. Any Android phone runs it.}
   \node[t, text=soft] at (64,384) {\seclabel{Hardware}};
   \foreach \r/\a/\b in {
       0/{Any Android phone with Chrome and a mic}/{It is a website: nothing to install, no new devices.},
@@ -434,7 +434,7 @@
   \node[anchor=west, inner sep=0] at (572,136) {\fs{14}{17}\semibold After our next change};
   \node[anchor=east, inner sep=0] at (880,136) {\fs{14}{17}\color{muted}₹0.83/min\quad{\fs{20}{22}\extrabold\color{ink}₹8}};
   \node[anchor=west, inner sep=0] at (572,108) {\fs{14}{17}\semibold Our price};
-  \node[anchor=east, inner sep=0] at (880,108) {\fs{14}{17}\color{muted}₹1.10/min\quad{\fs{20}{22}\extrabold\color{ink}₹11}};
+  \node[anchor=east, inner sep=0] at (880,108) {\fs{14}{17}\color{muted}₹1.60/min\quad{\fs{20}{22}\extrabold\color{ink}₹16}};
   \node[t, text width=308pt, text=soft] at (572,90) {\fs{10}{13}Next change: the transcript reuses the live answer text, dropping the ₹3.7 line. Sarvam Growth-plan rates, Dec 2026; about 9 minutes of speech; an estimate, not a bill.};
 \end{slide}
 
@@ -450,7 +450,7 @@
     \node[t, text=soft] at (\cx,384) {\seclabel{\h}};
   \foreach \r/\a/\b/\c in {
       0/{Accuracy on real field audio}/{Real speech, 8 languages: Sarvam (our first choice) got 25\% of words wrong (Gemini 19\%) but every number right in 19 of 22 sentences. Unsure answers are re-asked.}/{Read speech only; field audio next},
-      1/{API cost}/{About ₹12 per 10-minute interview today, above our ₹11 price; about ₹8 after our next change. Fallback: self-hosted Whisper and built-in rules, ₹0 in API fees.}/{Over price today; fix is next},
+      1/{API cost}/{About ₹12 per 10-minute interview today against our ₹16 price; about ₹8 after our next change. Fallback: self-hosted Whisper and built-in rules, ₹0 in API fees.}/{In profit: ₹4 margin now},
       2/{Consent and DPDP law}/{The consent line, read in her language, names the AI services her audio goes to; withdrawing deletes every clip. Stored on AWS Mumbai.}/{Unknown: no DPDP legal review yet},
       3/{Respondent says no to recording}/{Nothing records without consent. That interview is done on the team's usual typed form.}/{Open: a typed-only mode in the app},
       4/{Offline and poor network}/{Needs a network today. Offline recording that syncs later is written and in review; it comes before any district pilot.}/{In review},
@@ -462,7 +462,7 @@
     \node[t, text width=120pt] at (776,\ry) {\fs{12}{16.5}\semibold \c};
   }
   \fill[card, rounded corners=10pt] (64,70) rectangle (896,40);
-  \node[anchor=west, inner sep=0, text width=800pt] at (80,55) {\fs{12}{15}\semibold What we don't know yet: \mdseries whether teams will pay ₹1.10 a minute, accuracy on real field audio, and how respondents feel about being recorded.};
+  \node[anchor=west, inner sep=0, text width=800pt] at (80,55) {\fs{12}{15}\semibold What we don't know yet: \mdseries whether teams will pay ₹1.60 a minute, accuracy on real field audio, and how respondents feel about being recorded.};
 \end{slide}
 
 % =====================================================================================
@@ -516,7 +516,7 @@
       1/{Problem}/{Surveys are typed by hand, translated on the spot, easy to fake, and reach one home at a time.},
       % Sources: back-checks dimewiki.worldbank.org/Back_Checks; enumerators theindiaforum.in (single estimate)
       2/{Buyer}/{Agencies, NGOs and research teams that re-check 10--20\% of interviews; 1--2 lakh enumerators (one estimate).},
-      3/{Cost and price}/{About ₹12 of API cost per 10-minute interview today, ₹8 after our next change; we charge ₹11 (₹1.10 a minute).},
+      3/{Cost and price}/{About ₹12 of API cost per 10-minute interview today, ₹8 after our next change; we charge ₹16 (₹1.60 a minute).},
       4/{Interview check}/{Each interview gets OK or Back-check from its own recording, in plain code with no AI calls.},
       5/{Proof}/{Sarvam on real speech, 8 languages: every number right in 19 of 22 sentences, 25\% of words wrong (Gemini 19\%).},
       6/{Launch}/{Researchers, field workers and NGOs from day one, via direct outreach and social media; then government.},

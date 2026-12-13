@@ -297,7 +297,7 @@ function Why() {
     ['19 of 22', 'sentences with numbers came back with every number right, on real human voices (Sarvam on Google FLEURS clips).'],
     ['15 Indian languages + Hinglish', 'Interview in the respondent’s language; the app can read each question aloud in it.'],
     ['Any Android phone', 'It’s a website: Chrome and a mic. An earphone mic helps in noisy places.'],
-    ['₹1.10 a minute', 'About ₹11 for a 10-minute interview.'],
+    ['₹1.60 a minute', 'About ₹16 for a 10-minute interview.'],
     ['Offline recording', 'Coming: record with no signal, sync later.'],
   ]
   return (
