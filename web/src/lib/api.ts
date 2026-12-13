@@ -1,4 +1,4 @@
-import type { Answer, Form, FormSummary, Health, LogEntry, Question, ResponseSummary, Session, Text, TurnResult, User } from './types'
+import type { Answer, Form, FormSummary, Health, LogEntry, Prefs, Question, ResponseSummary, Session, Text, TurnResult, User } from './types'
 
 // Client for docs/V2.md §2. Sessions without a server (no /api/sessions) are kept locally so the
 // UI still works end to end.
@@ -37,6 +37,8 @@ export const api = {
   login: (username: string, password: string) => send('POST', '/api/auth/login', { username, password }).then((r) => json<User>(r)),
   signup: (username: string, password: string) => send('POST', '/api/auth/signup', { username, password }).then((r) => json<User>(r)),
   logout: () => send('POST', '/api/auth/logout').then((r) => json<void>(r)),
+  updateMe: (prefs: Prefs) => send('PATCH', '/api/auth/me', prefs).then((r) => json<User>(r)),
+  changePassword: (current: string, next: string) => send('POST', '/api/auth/password', { current, next }).then((r) => json<void>(r)),
 
   // ---- forms ----
   forms: () => fetch('/api/forms').then((r) => json<FormSummary[]>(r)),

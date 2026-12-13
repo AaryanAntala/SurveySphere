@@ -38,7 +38,9 @@ export type Form = {
 }
 export type Survey = Form // the sample/demo survey is just a form
 
-export type User = { id: string; username: string; createdAt: string }
+// Saved on the account (users.prefs), so they follow the user to any device. The Start screen pre-fills from them.
+export type Prefs = { displayName?: string; language?: string; ask?: 'me' | 'app'; fill?: 'live' | 'after' }
+export type User = { id: string; username: string; createdAt: string; prefs: Prefs }
 
 export type AnswerValue = string | number | boolean | string[] // string[]: multi_choice codes
 

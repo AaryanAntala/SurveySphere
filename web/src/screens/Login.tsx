@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Logo, useTitle } from '../components/Header'
 import { Icon } from '../components/Icon'
+import { ThemeSwitch } from '../components/Sheets'
 import { api, type ApiErr } from '../lib/api'
 import { signedIn } from '../lib/auth'
 import { Link, navigate } from '../lib/router'
@@ -112,6 +113,11 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
           What is SurveySphere?
         </Link>
       </nav>
+      {/* Settings and Profile need an account, so logged-out visitors pick the theme here. */}
+      <div className="auth-theme">
+        Theme
+        <ThemeSwitch />
+      </div>
     </main>
   )
 }

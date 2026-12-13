@@ -77,6 +77,9 @@ export function analytics(forms: Form[], sessionsOf: (formId: string) => Session
     return [...m].sort((a, b) => b[1] - a[1]).map(([key, n]) => ({ key, n }))
   }
   const languages = count(({ s }) => s.language)
+  // The newest interview, for the profile's "last interview" link
+  const newest = rows.reduce<(typeof rows)[number] | undefined>((a, r) => (!a || r.s.createdAt > a.s.createdAt ? r : a), undefined)
+  const last = newest ? { id: newest.s.id, formId: newest.f.id, form: label(newest.f.title, newest.f.language), at: newest.s.createdAt } : null
 
   // Interviewers: what a supervisor checks
   const byPerson = new Map<string, typeof rows>()
@@ -103,7 +106,7 @@ export function analytics(forms: Form[], sessionsOf: (formId: string) => Session
     return { id: f.id, title: label(f.title, f.language), interviews: ss.length }
   })
 
-  if (!picked) return { scope: 'all' as const, forms: forms_, totals, capture, days, languages, interviewers }
+  if (!picked) return { scope: 'all' as const, forms: forms_, totals, capture, days, languages, interviewers, last }
 
   // One form: question quality (worst first) and the answers themselves
   const lang = picked.language
@@ -139,5 +142,5 @@ export function analytics(forms: Form[], sessionsOf: (formId: string) => Session
     return base
   })
 
-  return { scope: 'form' as const, form: { id: picked.id, title: label(picked.title, lang) }, forms: forms_, totals, capture, days, languages, interviewers, questions }
+  return { scope: 'form' as const, form: { id: picked.id, title: label(picked.title, lang) }, forms: forms_, totals, capture, days, languages, interviewers, last, questions }
 }
