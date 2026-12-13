@@ -13,6 +13,25 @@ async function json<T>(res: Response): Promise<T> {
   }
   return res.status === 204 ? (undefined as T) : (res.json() as Promise<T>)
 }
+// Kept for offline use: with no network (or when the request fails without an HTTP status), the last
+// copy is served.
+async function saved<T>(key: string, get: () => Promise<T>): Promise<T> {
+  const offline = navigator.onLine ? null : localStorage.getItem(key)
+  if (offline) return JSON.parse(offline) as T
+  try {
+    const v = await get()
+    try {
+      localStorage.setItem(key, JSON.stringify(v))
+    } catch {} // storage full: it still works online
+    return v
+  } catch (e) {
+    const copy = (e as ApiErr).status === undefined ? localStorage.getItem(key) : null
+    if (copy) return JSON.parse(copy) as T
+    throw e
+  }
+}
+export const OFFLINE_KEYS = /^sb\.(forms|form\..+|user)$/ // the account's saved copies, cleared at log out
+
 const send = (method: string, url: string, body?: unknown) =>
   fetch(url, { method, headers: body === undefined ? undefined : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
 
@@ -39,8 +58,16 @@ export const api = {
   logout: () => send('POST', '/api/auth/logout').then((r) => json<void>(r)),
 
   // ---- forms ----
-  forms: () => fetch('/api/forms').then((r) => json<FormSummary[]>(r)),
-  form: (id: string) => fetch(`/api/forms/${id}`).then((r) => json<unknown>(r)).then(normaliseForm),
+  // The list, and every form in it whose saved copy is missing or older, so any of them opens offline.
+  forms: () =>
+    saved('sb.forms', () => fetch('/api/forms').then((r) => json<FormSummary[]>(r))).then((list) => {
+      for (const f of list) {
+        const copy = JSON.parse(localStorage.getItem(`sb.form.${f.id}`) ?? 'null') as Form | null
+        if (navigator.onLine && (!copy || (copy.updatedAt ?? copy.createdAt ?? '') !== f.updatedAt)) api.form(f.id).catch(() => {}) // as the server dates the summary
+      }
+      return list
+    }),
+  form: (id: string) => saved(`sb.form.${id}`, () => fetch(`/api/forms/${id}`).then((r) => json<unknown>(r)).then(normaliseForm)),
   createForm: (f: Pick<Form, 'title' | 'language' | 'questions'>) => send('POST', '/api/forms', f).then((r) => json<unknown>(r)).then(normaliseForm),
   saveForm: (id: string, f: Pick<Form, 'title' | 'language' | 'questions'>) =>
     send('PUT', `/api/forms/${id}`, f).then((r) => json<unknown>(r)).then(normaliseForm),
@@ -65,6 +92,9 @@ export const api = {
     if (res.status === 404) return localSession(input.formId ?? input.surveyId!, input.language)
     return json<Session>(res)
   },
+  /** An interview recorded offline: its id and start time come from the phone, so sending it twice is safe. */
+  syncSession: (input: { id: string; formId: string; language: string; interviewer?: string; respondent?: string; startedAt: string }) =>
+    send('POST', '/api/sessions', { ...input, consent: true }).then((r) => json<Session>(r)),
   session: (id: string) => fetch(`/api/sessions/${id}`).then((r) => json<Session>(r)),
   deleteSession: (id: string) => send('DELETE', `/api/sessions/${id}`).then((r) => json<void>(r)),
 
@@ -106,10 +136,11 @@ export const api = {
     send('POST', `/api/sessions/${sessionId}/said`, line).then((r) => json<Session>(r)),
   analytics: (formId?: string) => fetch(`/api/analytics${formId ? `?formId=${encodeURIComponent(formId)}` : ''}`).then((r) => json<any>(r)),
   /** The whole interview's audio; the server makes the speaker-separated transcript from it. */
-  async uploadRecording(sessionId: string, audio: Blob): Promise<Session> {
+  /** `key`: the same upload sent again (a retried sync) is kept once. */
+  async uploadRecording(sessionId: string, audio: Blob, key?: string): Promise<Session> {
     const form = new FormData()
-    form.append('audio', audio, 'interview.webm')
-    return json(await fetch(`/api/sessions/${sessionId}/recording`, { method: 'POST', body: form }))
+    form.append('audio', audio, audio.type.includes('mp4') ? 'interview.mp4' : 'interview.webm')
+    return json(await fetch(`/api/sessions/${sessionId}/recording`, { method: 'POST', body: form, headers: key ? { 'idempotency-key': key } : undefined }))
   },
   translateText: (text: string, language: string) => send('POST', '/api/translate', { text, language }).then((r) => json<{ text: string }>(r)),
   /** Speech-to-text only: the clip's words and detected language. */

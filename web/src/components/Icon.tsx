@@ -51,6 +51,7 @@ const paths = {
   ),
   trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5" />,
   up: <path d="m6 15 6-6 6 6" />,
+  upload: <path d="M12 15V4m-5 5 5-5 5 5M5 20h14" />,
   speaker: (
     <>
       <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
