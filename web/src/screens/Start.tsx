@@ -9,8 +9,8 @@ import { speak, stopSpeaking } from '../lib/speak'
 import { tr, type Form, type Health } from '../lib/types'
 
 const CONSENT = {
-  en: 'This conversation will be recorded so your answers are written down correctly. You can skip any question or stop at any time. Do you agree?',
-  hi: 'आपके जवाब सही लिखे जाएँ, इसलिए यह बातचीत रिकॉर्ड होगी। आप कोई भी सवाल छोड़ सकते हैं या कभी भी रोक सकते हैं। क्या आप सहमत हैं?',
+  en: 'This conversation is recorded. The audio and text go to speech and AI services like Sarvam, ElevenLabs, Groq, Gemini or Claude to fill the form. You can stop anytime, and we will delete the recording and answers. Do you agree?',
+  hi: 'यह बातचीत रिकॉर्ड होगी। फ़ॉर्म भरने के लिए इसकी आवाज़ और टेक्स्ट सर्वम, इलेवनलैब्स, ग्रॉक, जेमिनी या क्लॉड जैसी स्पीच और एआई सेवाओं को भेजे जाते हैं। आप कभी भी रोक सकते हैं, तब हम रिकॉर्डिंग और जवाब मिटा देंगे। क्या आप सहमत हैं?',
 }
 
 export type StartInput = { language: string; interviewer?: string; respondent?: string; ask: 'me' | 'app'; fill: 'live' | 'after' }

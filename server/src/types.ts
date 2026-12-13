@@ -93,6 +93,7 @@ export type Session = {
   log?: LogEntry[] // v2 conversation log; absent on v1 sessions
   languagePicked?: boolean // false = the interviewer didn't pick one, so speech-to-text detects it
   speakerRoles?: Record<string, LogEntry['speaker']> // Scribe speaker id → role, kept for the whole session
+  speakerEdits?: { at: string; entryId: string; from: LogEntry['speaker']; to: LogEntry['speaker'] }[] // log lines relabelled by hand, oldest first; the interview check reads it
   recordings?: import('./transcript.js').Recording[] // whole-interview recordings and their transcripts
 }
 

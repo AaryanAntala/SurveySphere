@@ -49,7 +49,7 @@ Every API key is optional. Without keys the app uses its built-in rule extractor
 
 **Review and share**
 - Each response shows the full conversation (who said what, in their own script, with translations), the filled form and every clip.
-- **Interview check:** every response is marked OK or Back-check from its own recording, with the reasons: the respondent barely spoke, answers came from the interviewer's own words, answers came too fast, or answers were typed with nothing to replay. Plain code, no AI. Survey agencies re-visit 10-20% of respondents to catch made-up interviews; this checks every interview from the desk.
+- **Interview check:** every response is marked OK or Back-check from its own recording, with the reasons: the respondent barely spoke, answers came from the interviewer's own words, answers came too fast, answers were typed with nothing to replay, or speaker labels were changed by hand. Plain code, no AI. Survey agencies re-visit 10-20% of respondents to catch made-up interviews; this checks every interview from the desk.
 - Analytics: interviews per day, completion, languages spoken and interviewer stats.
 - Export a CSV (one row per interview, with the exact words and a clip link per answer) or a ZIP with every conversation and audio clip.
 

@@ -17,9 +17,11 @@ export const MIN_INTERVIEWER_BACKED = 2
 export const MAX_CONFIRM_WORDS = 4
 /** Fixing a misheard value by hand is normal; half the form typed in has nothing to replay. */
 export const MAX_TYPED_SHARE = 0.5
+/** Moving a line or two to the interviewer fixes a speaker slip; more means the labels can't be trusted. Moving any line to the respondent always counts: signals 1 and 2 read these labels. */
+export const MAX_RELABELLED_TO_INTERVIEWER = 2
 
 export type IntegrityReason = {
-  code: 'respondent_quiet' | 'interviewer_words' | 'too_fast' | 'no_audio'
+  code: 'respondent_quiet' | 'interviewer_words' | 'too_fast' | 'no_audio' | 'relabelled'
   text: string
   questionIds: string[] // the answers involved, in form order ([] when it is about the whole interview)
 }
@@ -91,6 +93,21 @@ export function checkInterview(form: Form, s: Session): Integrity {
       code: 'no_audio',
       text: `${plural(typed.length, 'answer')} of ${answered.length} were typed in, with no recording or words to check.`,
       questionIds: typed,
+    })
+
+  // 5. Speaker labels changed by hand. A line counts once, by its label before the first edit and now
+  // (flipped back = not counted), so the count matches the labels signals 1 and 2 just read.
+  const before = new Map<string, LogEntry['speaker']>()
+  for (const e of s.speakerEdits ?? []) if (!before.has(e.entryId)) before.set(e.entryId, e.from)
+  const moved = log.filter((e) => before.has(e.id) && before.get(e.id) !== e.speaker)
+  const groups = (['respondent', 'interviewer'] as const)
+    .map((who) => ({ who, lines: moved.filter((e) => e.speaker === who) }))
+    .filter((g) => g.lines.length > (g.who === 'respondent' ? 0 : MAX_RELABELLED_TO_INTERVIEWER))
+  if (groups.length)
+    reasons.push({
+      code: 'relabelled',
+      text: `${groups.map((g) => `${plural(g.lines.length, 'line')} ${g.lines.length === 1 ? 'was' : 'were'} relabelled as the ${g.who} by hand`).join('; ')}.`,
+      questionIds: answered.filter((id) => groups.some((g) => g.lines.some((e) => e.filled.includes(id)))),
     })
 
   return { status: reasons.length ? 'review' : 'ok', reasons }

@@ -158,7 +158,7 @@ test('no speaker info: the shape of the line decides; a picked language is never
   assert.equal(t.body.log[0].speaker, 'respondent')
 })
 
-test('PATCH a log line speaker flips the label and nothing else', async () => {
+test('PATCH a log line speaker flips the label, records the edit, and changes nothing else', async () => {
   const s = (await json('POST', '/sessions', { surveyId: 'health_household_v1', consent: true })).body
   nextExtract = { updates: [], command: null, unrelated: false, provider: 'fake' }
   const t = await json('POST', `/sessions/${s.id}/turns`, { transcript: 'meri umar chalis saal' })
@@ -167,6 +167,11 @@ test('PATCH a log line speaker flips the label and nothing else', async () => {
   const flipped = await json('PATCH', `/sessions/${s.id}/log/${entry.id}`, { speaker: 'interviewer' })
   assert.equal(flipped.status, 200)
   assert.equal(flipped.body.log.find((e: { id: string }) => e.id === entry.id).speaker, 'interviewer')
+  // Every relabel is recorded on the session (the interview check reads it); setting the same label again is not one.
+  await json('PATCH', `/sessions/${s.id}/log/${entry.id}`, { speaker: 'interviewer' })
+  const edits = (await json('GET', `/sessions/${s.id}`)).body.speakerEdits
+  assert.deepEqual(edits.map(({ entryId, from, to }: Record<string, string>) => ({ entryId, from, to })), [{ entryId: entry.id, from: 'respondent', to: 'interviewer' }])
+  assert.ok(Date.parse(edits[0].at))
   assert.equal((await json('PATCH', `/sessions/${s.id}/log/${entry.id}`, { speaker: 'robot' })).status, 400)
   assert.equal((await json('PATCH', `/sessions/${s.id}/log/nope`, { speaker: 'interviewer' })).status, 404)
 })
