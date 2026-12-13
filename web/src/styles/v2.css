@@ -3445,3 +3445,9 @@ a.pf-last {
     padding: 16px;
   }
 }
+
+/* Same width for "Share link" and "Copied", so the row does not shift. */
+.fr-share {
+  min-width: 7.75rem;
+  justify-content: center;
+}
