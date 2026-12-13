@@ -1,4 +1,5 @@
 import type { Form, LogEntry, Session } from './types.js'
+import type { TranscriptTurn } from './transcript.js'
 
 // Interview check: flags interviews a supervisor should back-check (re-contact the respondent), from data
 // already stored: who said which words, where each answer's words came from, timings, and clips.
@@ -39,8 +40,13 @@ export function checkInterview(form: Form, s: Session): Integrity {
   const ready = (s.recordings ?? []).filter((r) => r.status === 'ready' && r.turns?.length)
 
   // 1. Respondent barely spoke. The whole-interview recording is the fuller source when there is one;
-  // else the live log, without lines the app itself read aloud.
-  const lines: { speaker: string; text: string }[] = ready.length ? ready.flatMap((r) => r.turns!) : log.filter((e) => !e.byApp)
+  // else the live log, without lines the app itself read aloud. When the app asked the questions its voice
+  // isn't in the recording, so a recording with one voice is the respondent (Scribe calls a lone voice "agent").
+  const appAsked = log.some((e) => e.byApp && e.questionId)
+  const oneVoice = (turns: TranscriptTurn[]) => new Set(turns.map((t) => t.speakerId)).size === 1
+  const lines: { speaker: string; text: string }[] = ready.length
+    ? ready.flatMap((r) => (appAsked && oneVoice(r.turns!) ? r.turns!.map((t) => ({ ...t, speaker: 'respondent' })) : r.turns!))
+    : log.filter((e) => !e.byApp)
   let respondent = 0
   let total = 0
   for (const l of lines) {

@@ -60,6 +60,7 @@ export function FormEditor({ formId }: { formId?: string }) {
   const [save, setSave] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [saveError, setSaveError] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [picking, setPicking] = useState<'lang' | null>(null)
   const dirty = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -176,7 +177,11 @@ export function FormEditor({ formId }: { formId?: string }) {
   }
   const remove = (id: string) => {
     const i = form.questions.findIndex((q) => q.id === id)
-    change((f) => ({ ...f, questions: f.questions.filter((q) => q.id !== id) }))
+    // A skip rule reading the deleted question could never be true again: drop it, so those questions always show.
+    const uses = (q: Question) => !!q.showIf?.match(/answers\.[a-z0-9_]+/g)?.includes(`answers.${id}`)
+    const freed = form.questions.filter(uses).map((q) => `“${tr(q.label, L).trim() || 'Untitled question'}”`)
+    change((f) => ({ ...f, questions: f.questions.filter((q) => q.id !== id).map((q) => (uses(q) ? { ...q, showIf: undefined } : q)) }))
+    setNotice(freed.length ? `${freed.join(', ')} ${freed.length === 1 ? 'was' : 'were'} only asked depending on the deleted question, and will now always be asked.` : '')
     setActive(form.questions[i + 1]?.id ?? form.questions[i - 1]?.id ?? null)
   }
 
@@ -218,6 +223,12 @@ export function FormEditor({ formId }: { formId?: string }) {
           <p className="banner" role="alert">
             <Icon name="alert" size={18} />
             Couldn’t save: {saveError} Your changes are kept on this page; they’ll save on the next edit.
+          </p>
+        )}
+        {notice && (
+          <p className="banner" role="status">
+            <Icon name="alert" size={18} />
+            {notice}
           </p>
         )}
 
