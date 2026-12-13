@@ -84,6 +84,7 @@ On real human speech (Google FLEURS, 15 read sentences × 8 Indian languages, 26
 
 - **Consent first:** nothing is recorded until the respondent agrees, and an interview can be deleted with all its audio if they withdraw.
 - **Your data stays yours:** each account sees only its own forms, responses and audio. Passwords are scrypt-hashed; sessions use an httpOnly cookie.
+- **ID numbers hidden from the AI model:** Aadhaar, PAN and phone numbers are masked before a transcript goes to the AI model that fills the form; speech-to-text still hears the audio.
 - **No respondent data in logs:** server logs hold ids, provider names and timings only. Paid AI calls are rate-limited.
 - **Keys stay out of the code:** read only from the environment, never committed.
 

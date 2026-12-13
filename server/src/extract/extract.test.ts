@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadSurveys } from '../surveys.js'
 import { verifyUpdates } from '../sessions.js'
-import { extract, extractionSchema, extractWith, parseExtraction, systemPrompt } from './index.js'
+import { extract, extractionSchema, extractWith, parseExtraction, systemPrompt, type ExtractInput } from './index.js'
 
 const survey = loadSurveys().health_household_v1
 const input = { survey, answers: {}, transcript: 'meri umar chauntis saal hai', language: 'hi' }
@@ -71,6 +71,39 @@ test('no keys: no network, ends at the rule extractor or an empty result', async
   assert.ok(r)
   assert.ok(r.provider === 'rules' || r.provider === null)
   assert.ok(Array.isArray(r.updates))
+})
+
+test('ID numbers reach the model only as placeholders; its answers come back real and pass the evidence check', async () => {
+  const form = { ...survey, questions: [{ id: 'aadhaar', type: 'text', label: { en: 'Aadhaar number' }, required: false }] } as any
+  const transcript = 'mera aadhaar 1234 5678 9012 hai aur phone 98765 43210'
+  let seen = ''
+  const fake = {
+    name: 'fake',
+    ready: () => true,
+    run: async (i: ExtractInput) => {
+      seen = JSON.stringify({ ...i, survey: undefined })
+      return parseExtraction({
+        utterances: [{ speaker: 'respondent', text: 'mera aadhaar [ID-1] hai aur phone [PHONE-1]', translation: 'my Aadhaar is [ID-1]' }],
+        updates: [{ questionId: 'aadhaar', value: '[ID-1]', evidence: 'aadhaar [ID-1] hai', confidence: 0.9 }],
+        command: 'none',
+        unrelated: false,
+      })
+    },
+  }
+  const r = await extractWith([fake], {
+    ...input,
+    survey: form,
+    transcript,
+    utterances: [{ speaker: 'speaker_1', text: transcript }],
+    context: [{ speaker: 'respondent', text: 'pehle wala number 9123456780 tha' }],
+    answers: { phone: { questionId: 'phone', value: '9123456780', evidence: '9123456780', confidence: 1, turn: 1, source: 'voice' } },
+  })
+  assert.doesNotMatch(seen, /1234|5678|9012|98765|43210|9123456780/)
+  for (const p of ['[ID-1]', '[PHONE-1]', '[PHONE-2]']) assert.ok(seen.includes(p), p)
+  assert.deepEqual(r.utterances, [{ speaker: 'respondent', text: transcript, translation: 'my Aadhaar is 1234 5678 9012' }])
+  assert.deepEqual(r.updates, [{ questionId: 'aadhaar', value: '1234 5678 9012', evidence: 'aadhaar 1234 5678 9012 hai', confidence: 0.9 }])
+  assert.deepEqual(verifyUpdates(form, transcript, r.updates).map((u) => u.value), ['1234 5678 9012'])
+  assert.match(systemPrompt(form), /\[ID-1\], \[PHONE-1\], \[PAN-1\]/)
 })
 
 test('v2 output: speakers, translations, multi_choice codes', async () => {
