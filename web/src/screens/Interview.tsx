@@ -6,7 +6,7 @@ import { ListenBar } from '../components/ListenBar'
 import { api, applyLocal, PipelineUnavailable } from '../lib/api'
 import { conflicts, displayValue, missingRequired, statusOf, visibleQuestions } from '../lib/form'
 import { langName } from '../lib/languages'
-import { AnswerRecorder } from '../lib/answer'
+import { AnswerRecorder, audioContext } from '../lib/answer'
 import { Listener } from '../lib/listener'
 import { RATE, RealtimeListener } from '../lib/realtime'
 import { preferredVoice, speak, stopSpeaking } from '../lib/speak'
@@ -107,7 +107,7 @@ export function Interview({
   const retry = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [recorded, setRecorded] = useState(0)
   const [filling, setFilling] = useState<{ done: number; total: number } | null>(null)
-  const [asking, setAsking] = useState<{ id: string; phase: 'speaking' | 'listening' | 'moving' | 'filling'; got?: string } | null>(null)
+  const [asking, setAsking] = useState<{ id: string; phase: 'speaking' | 'listening' | 'moving' | 'filling'; got?: string; heard?: string } | null>(null)
   const askingRef = useRef<string | null>(null)
   const listeningFor = useRef<string | null>(null) // the asked question, once the app has finished saying it
   const skipped = useRef(new Set<string>())
@@ -302,14 +302,17 @@ export function Interview({
   }
   const introduced = useRef(false)
 
-  // When the server can transcribe, each question gets its own recording (see lib/answer.ts):
-  // ask → record until a 2 s pause after the answer → fill that question from the clip → next.
+  // When the server can transcribe, the answer is cut from one continuous recording (see lib/answer.ts):
+  // ask → listen for a piece of the answer → check it fills the question → next, or keep listening.
   const answerRec = useRef<AnswerRecorder | null>(null)
   const sttReady = useRef(false)
   const askToken = useRef(0)
+  const forcedNext = useRef<string | null>(null) // the interviewer tapped Next question on this question
+  const retriedFor = useRef<string | null>(null) // this question was already asked again after silence
   const askQuestion = async (q: Question | undefined): Promise<void> => {
     clearTimeout(retry.current)
     const token = ++askToken.current
+    forcedNext.current = null
     answerRec.current?.cancel()
     if (!q) {
       askingRef.current = null
@@ -338,7 +341,7 @@ export function Interview({
     setAsking({ id: q.id, phase: 'speaking' })
     listener.current?.pause() // don't record our own voice
     // The app asks with a speech-to-text server: one recording runs from the first question to the end.
-    if (sttReady.current && !answerRec.current) answerRec.current = await AnswerRecorder.open(setLevel, listener.current?.mic)
+    if (sttReady.current && !answerRec.current) answerRec.current = await AnswerRecorder.open(setLevel, micStalled, listener.current?.mic)
     await translation.current
     if (!introduced.current) {
       // Once, before the first question: who is asking and why the app speaks.
@@ -363,34 +366,75 @@ export function Interview({
     watchAnswer(q.id)
   }
 
-  // The answer ends at a 2 s pause, then the next question starts straight away. The clip fills its
-  // question in the background (in order, on the server); the field fills in quietly when it arrives.
-  // A required question that didn't fill is asked once more at the end (see askQuestion).
+  // Each piece of the answer (speech, then a 0.8 s pause) is checked at once: the app moves on only when
+  // the question has filled. Not filled: keep listening, they may still be answering. Nothing at all: ask
+  // once more, then move on (a required question comes back once at the end). Fill-after mode doesn't
+  // check: it keeps the clip and moves on after a 2 s pause.
   const fills = useRef<Promise<unknown>[]>([])
   const reasked = useRef(false)
+  const micStalled = () => toast('The microphone isn’t sending sound. Tap the screen to turn it back on.')
   const answerByRecording = async (q: Question, token: number, from: number): Promise<void> => {
     const live = () => askToken.current === token && askingRef.current === q.id
-    if (!answerRec.current) return toast('Couldn’t start the microphone.')
-    if (!live()) return
-    setAsking({ id: q.id, phase: 'listening' })
-    listeningFor.current = q.id
-    const ans = await answerRec.current.listen(from)
-    if (!ans || !live()) return // Repeat, switched off or finished
-    listeningFor.current = null
-    skipped.current.add(q.id) // asked; if it doesn't fill, it comes back once at the end
-    if (ans.spoke && later) {
-      // Fill after the interview: keep this answer's clip, fill everything at Finish.
-      queue.current.push({ audio: ans.audio, askedQuestionId: q.id })
-      setRecorded(queue.current.length)
-      setLog((l) => [...l, localEntry('respondent', `Recorded answer · ${Math.max(1, Math.round(ans.ms / 1000))} s`, { language: 'rec' })])
-    } else if (ans.spoke) {
-      fills.current.push(fillFrom(q, ans.audio)) // the form fills when it arrives; the next question doesn't wait
+    const rec = answerRec.current
+    if (!rec) return toast('Couldn’t start the microphone.')
+    const retried = retriedFor.current === q.id
+    const moveOn = (answered: boolean) => {
+      listeningFor.current = null
+      if (!answered) skipped.current.add(q.id) // comes back once at the end if required
+      askQuestion(nextToAsk())
     }
-    askQuestion(nextToAsk())
+    const askAgain = async () => {
+      retriedFor.current = q.id
+      setAsking((a) => (a && a.id === q.id ? { ...a, phase: 'speaking', heard: undefined } : a))
+      await say('Sorry, I didn’t catch that.')
+      if (live()) askQuestion(q)
+    }
+    let start = from
+    let heardAny = false
+    while (live()) {
+      setAsking((a) => (a && a.id === q.id ? { ...a, phase: 'listening' } : a))
+      listeningFor.current = q.id
+      const piece = await rec.listen({ from: start, endSilenceMs: later ? 2000 : 800, quietMs: heardAny ? 4000 : 8000 })
+      if (!piece || !live()) return // Repeat, switched off or finished
+      const forced = forcedNext.current === q.id
+      if (later) {
+        if (piece.spoke) {
+          // Fill after the interview: keep this answer's clip, fill everything at Finish.
+          queue.current.push({ audio: piece.audio, askedQuestionId: q.id })
+          setRecorded(queue.current.length)
+          setLog((l) => [...l, localEntry('respondent', `Recorded answer · ${Math.max(1, Math.round(piece.ms / 1000))} s`, { language: 'rec' })])
+          return moveOn(true)
+        }
+        return forced || retried ? moveOn(false) : askAgain()
+      }
+      if (!piece.spoke) return forced || retried ? moveOn(false) : askAgain() // silence, or only unclear words
+      heardAny = true
+      start = piece.end
+      if (forced) {
+        fills.current.push(fillFrom(q, piece.audio)) // what they said still fills, in the background
+        return moveOn(false)
+      }
+      setAsking((a) => (a && a.id === q.id ? { ...a, phase: 'filling' } : a))
+      const r = await fillFrom(q, piece.audio)
+      if (!live()) return
+      if (r.answer) {
+        setAsking((a) => (a && a.id === q.id ? { ...a, got: displayValue(q, r.answer!, formLang), heard: undefined } : a))
+        // Let them finish the sentence before the next question; anything more they add fills too.
+        const t0 = Date.now()
+        await sleep(600)
+        while (live() && !rec.quietFor(800) && Date.now() - t0 < 4000) await sleep(150)
+        if (!live()) return
+        const more = rec.spokeSince(start)
+        if (more) fills.current.push(fillFrom(q, more))
+        return moveOn(true)
+      }
+      if (forcedNext.current === q.id) return moveOn(false) // tapped Next while it was checking
+      setAsking((a) => (a && a.id === q.id ? { ...a, heard: r.transcript || undefined } : a))
+    }
   }
 
   // One answer clip → the server fills the asked question. Returns that question's answer, if caught.
-  const fillFrom = async (q: Question, audio: Blob): Promise<Answer | undefined> => {
+  const fillFrom = async (q: Question, audio: Blob): Promise<{ answer?: Answer; transcript?: string }> => {
     setBusy((b) => b + 1)
     const input = { audio, askedQuestionId: q.id, speaker: 'respondent' as const }
     try {
@@ -398,12 +442,14 @@ export function Interview({
       applySession(r.session)
       if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
       if (r.log?.length) setLog((l) => [...l, ...r.log!])
-      return r.session.answers[q.id]
+      return { answer: r.session.answers[q.id], transcript: r.transcript }
     } catch (e) {
+      // 422: nothing intelligible in the clip; the caller keeps listening.
       if (!(e instanceof PipelineUnavailable) && (e as { status?: number }).status !== 422) {
         failed.current.push(input) // retried at Finish
         setFailedCount(failed.current.length)
       }
+      return {}
     } finally {
       setBusy((b) => b - 1)
     }
@@ -426,7 +472,10 @@ export function Interview({
   // understood, then move on. If it still isn't captured, the question goes to the missed list.
   const goNext = async (id: string) => {
     if (askingRef.current !== id || asking?.phase === 'moving') return
-    if (sttReady.current) return answerRec.current?.finish() // send what was said so far, then move on
+    if (sttReady.current) {
+      forcedNext.current = id // send what was said so far, then move on
+      return answerRec.current?.finish()
+    }
     clearTimeout(retry.current)
     setAsking((a) => a && { ...a, phase: 'moving' })
     const h = heard.current
@@ -452,6 +501,12 @@ export function Interview({
   }
   const finishRef = useRef<(byHand?: boolean) => Promise<void>>(async () => {})
   useEffect(() => () => answerRec.current?.close(), [])
+  // Phones keep audio started without a tap suspended: every tap here wakes it.
+  useEffect(() => {
+    const wake = () => void audioContext()
+    addEventListener('pointerdown', wake, true)
+    return () => removeEventListener('pointerdown', wake, true)
+  }, [])
 
   // ---- Demo: plays survey/demo_script.json through the real server pipeline (no mic, no keys) ----
   // The conversation plays first, with a live transcript, and nothing fills. The interviewer's spoken
@@ -1026,9 +1081,9 @@ export function Interview({
                         : asking.phase === 'moving'
                           ? 'Moving on…'
                           : asking.phase === 'filling'
-                            ? 'Filling in the answer…'
-                            : sttReady.current
-                              ? 'Listening · moves on 2 s after they stop'
+                            ? 'Checking the answer…'
+                            : asking.heard
+                              ? 'Not clear yet · still listening'
                               : 'Listening for the answer'}
                   </span>
                   <span className="muted num">
@@ -1039,6 +1094,11 @@ export function Interview({
                   {sp.translatedLabel ?? L(q.label)}
                 </p>
                 {sp.translatedLabel && sp.translatedLabel !== L(q.label) && <p className="asking-alt">{L(q.label)}</p>}
+                {asking.heard && !asking.got && (
+                  <p className="asking-alt" lang={respLang}>
+                    Heard: “{asking.heard}”
+                  </p>
+                )}
                 {asking.got && (
                   <p className="asking-got">
                     <Icon name="check" size={16} />
@@ -1051,7 +1111,7 @@ export function Interview({
                     <Icon name="speaker" size={16} />
                     Repeat
                   </button>
-                  <button className="btn btn-sm asking-next" onClick={() => goNext(q.id)} disabled={asking.phase !== 'listening'}>
+                  <button className="btn btn-sm asking-next" onClick={() => goNext(q.id)} disabled={asking.phase !== 'listening' && asking.phase !== 'filling'}>
                     Next question
                     <Icon name="chevron" size={16} />
                   </button>

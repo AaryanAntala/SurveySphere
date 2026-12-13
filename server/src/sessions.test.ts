@@ -214,3 +214,9 @@ test('free-text answers get a version in the form’s script; ones already in it
   assert.equal(digits[0].translation, undefined, 'numbers and IDs are the same in every script')
   assert.deepEqual(asked, ['लक्ष्मी'], 'only the off-script answer is translated')
 })
+
+test('a hesitation sound fills nothing, except as a yes/no answer', async () => {
+  const { onlyFiller } = await import('./sessions.js')
+  for (const t of ['अम्म...', 'Umm', 'ம்ம்...', 'ਹੰਮ...', 'hmm, um']) assert.equal(onlyFiller(t), true, t)
+  for (const t of ['मेरा नाम सुनीता है', 'umm, six people', 'हम छह लोग हैं']) assert.equal(onlyFiller(t), false, t)
+})

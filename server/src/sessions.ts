@@ -135,6 +135,16 @@ export async function inFormScript(survey: Survey, updates: Verified, translate 
   )
 }
 
+// Hesitation sounds, in the scripts we serve. Evidence made only of these answers nothing ("अम्म..." became
+// the name "आम" in a test). Yes/no questions are left alone: "हम्म" can mean yes.
+const FILLERS = new Set(
+  'um umm ummm uh uhh uhm hmm hmmm hm mm mmm amm ammm er erm ah aah aa अम्म अम्मम अम उम्म उम अं उं हम्म हम्मम ம்ம் ம்ம்ம் உம் அம் উম্ উম হুম অম અમ્મ અમ હમ્મ ਹੰਮ ਹਮ ਅਮ ఉమ్ అమ్ హ్మ్ ಉಮ್ ಅಮ್ ಹ್ಮ್ ഉം അം'.split(' '),
+)
+export const onlyFiller = (text: string) => {
+  const words = text.normalize('NFC').toLowerCase().split(/[\s.,!?…।॥:;"'()-]+/u).filter(Boolean)
+  return words.length > 0 && words.every((w) => FILLERS.has(w))
+}
+
 // The server, not the model, decides if an update is trustworthy: the evidence must be in the transcript.
 export function verifyUpdates(survey: Survey, transcript: string, updates: ExtractUpdate[]) {
   const said = norm(transcript)
@@ -144,6 +154,7 @@ export function verifyUpdates(survey: Survey, transcript: string, updates: Extra
     if (!q || typeof u.evidence !== 'string') continue
     const evidence = u.evidence.trim()
     if (!evidence || !said.includes(norm(evidence))) continue
+    if (q.type !== 'yes_no' && onlyFiller(evidence)) continue
     // Free text keeps the respondent's own words. If the model paraphrased or translated them into the
     // value, store the quoted words instead and keep its version as the translation.
     const freeText = ['text', 'long_text', 'audio'].includes(q.type)

@@ -126,6 +126,7 @@ Rules:
   when the interviewer is confirming the read-back), "undo" (galat ho gaya / wapas / undo), otherwise "none".
   Only set a command when the interviewer clearly gives it; an answer "haan" to a yes/no question is not "confirm".
 - unrelated: true when the turn is small talk with nothing to fill and no command.
+- Hesitation sounds ("umm", "hmm", "अम्म", "ம்ம்") answer nothing: never fill a field from them alone.
 
 Questions (id, type, label):
 ${questions.join('\n')}`

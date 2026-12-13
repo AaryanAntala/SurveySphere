@@ -298,6 +298,14 @@ export function createApp(opts: AppOptions = {}) {
   // Serve the built web app (single container). SPA fallback to index.html.
   const webDist = process.env.WEB_DIST ?? path.resolve(import.meta.dirname, '../../web/dist')
   if (existsSync(webDist)) {
+    // The speech detector's files (/vad/: 15 MB of wasm) go out gzipped and cached for a week.
+    app.use('/vad', (req, res, next) => {
+      const file = path.join(webDist, 'vad', path.basename(req.path))
+      if (!/\bgzip\b/.test(req.headers['accept-encoding'] ?? '') || !existsSync(file + '.gz')) return next()
+      res.set({ 'Content-Encoding': 'gzip', 'Cache-Control': 'public, max-age=604800', Vary: 'Accept-Encoding' })
+      res.type(path.extname(file))
+      res.sendFile(file + '.gz')
+    })
     app.use(express.static(webDist))
     app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(webDist, 'index.html')))
   }
