@@ -138,17 +138,14 @@
 %   (static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf);
 % back-checks 10-20%: dimewiki.worldbank.org/Back_Checks, data.poverty-action.org/data-quality/backchecks.html.
 \begin{slide}
-  \head{The problem}{Survey answers are typed by hand, in one language, with no record of what was said. A faked or mistranslated interview looks exactly like a real one.}
-  \numcard{64}{384}{264}{118}{\char`~20\%}{of the ration value Jharkhand families were owed never reached them (India Policy Forum, 2021).}
-  \numcard{348}{384}{264}{118}{121 languages}{spoken in India (Census 2011), but a form is written in one, so each interviewer translates on the spot.}
-  \numcard{632}{384}{264}{118}{1 in 10}{interviewers faked interviews in South Africa's national panel survey (World Bank, 2014).}
-  \foreach \cx/\lab/\a/\b in {
-      64/{Who suffers}/{Families on ration, health and welfare schemes}/{When a survey is faked or mistranslated, the gap in what they receive never shows up.},
-      348/{Who uses it}/{Field interviewers}/{At survey agencies, NGOs, research projects and government programmes: ration checks, ASHA and anganwadi visits, the census.},
-      632/{Who pays}/{The agency that runs the survey}/{It already pays to re-check 10--20\% of interviews by hand, and answers for the personal data: DPDP fines go up to ₹250 crore.}} {
-    \fill[card, rounded corners=10pt] (\cx,250) rectangle ++(264,-160);
-    \node[t, text width=232pt] at (\cx+16,234) {{\color{soft}\seclabel{\lab}}\par\vspace{8pt}{\fs{15}{19}\semibold \a}\par\vspace{6pt}{\fs{12}{16.5}\color{muted}\b}};
-  }
+  \head{The problem}{India's surveys are still filled in by hand: one home at a time, translated on the spot, typed twice, and impossible to verify.}
+  \numcard{64}{384}{300}{100}{121 languages}{spoken in India (Census 2011). A survey form is written in one.}
+  \numcard{64}{274}{300}{100}{1 in 10}{interviewers faked interviews in South Africa's national panel survey (World Bank, 2014).}
+  \numcard{64}{164}{300}{100}{₹250 cr}{the most the DPDP Act can fine for failing to protect personal data like survey answers.}
+  \ncard{384}{384}{251}{150}{1}{Lost in translation}{The form is in English or Hindi; the respondent speaks Tamil or Bhojpuri. Each interviewer translates on the spot, differently.}
+  \ncard{645}{384}{251}{150}{2}{Fake, and no proof}{Only the typed value is kept. A faked interview looks like a real one, so teams re-check 10--20\% of homes by hand.}
+  \ncard{384}{224}{251}{160}{3}{Personal data, unprotected}{Names, incomes and health answers sit on paper sheets and shared spreadsheets, with no consent on record and no way to delete them.}
+  \ncard{645}{224}{251}{160}{4}{One home at a time}{Every answer needs a visit, a translation and typing, head down in a form instead of talking. Big surveys need armies of field staff.}
 \end{slide}
 
 % =====================================================================================
@@ -158,8 +155,13 @@
   \head{Why voice}{In 2024 AI4Bharat released the first speech recogniser for all 22 official Indian languages. Now the respondent's own words can be the record.}
   \fill[card, rounded corners=10pt] (64,384) rectangle (370,80);
   \node[tc] at (217,346) {{\fs{150}{150}\extrabold 3}{\fs{80}{80}\color{soft}×}};
-  \node[tc, text width=270pt, text=muted] at (217,160) {\fs{13}{17}Speaking is about three times faster than typing on a phone.\par\vspace{6pt}{\fs{10.5}{14}\color{soft}Ruan et al., Stanford University, 2016}};
-  \node[t, text width=500pt] at (396,382) {\fs{18}{24}\medium The respondent already speaks. We turn that speech into a verified form, in any language.};
+  \node[tc, text width=270pt, text=muted] at (217,226) {\fs{13}{17}Speaking is about three times faster than typing on a phone.\par\vspace{6pt}{\fs{10.5}{14}\color{soft}Ruan et al., Stanford University, 2016}};
+  % Source: Sun, Conrad & Kreuter, "The Relationship between Interviewer-Respondent Rapport and Data Quality",
+  % Journal of Survey Statistics and Methodology 2021 (pmc.ncbi.nlm.nih.gov/articles/PMC8535677): more rapport, more disclosure
+  % on highly sensitive questions; no effect on skipped questions. Lab study, 125 respondents, so it is a supporting point only.
+  \draw[line] (88,166) -- (346,166);
+  \node[tc, text width=270pt, text=muted] at (217,130) {\fs{13}{17}Better rapport, more honest answers to sensitive questions.\par\vspace{6pt}{\fs{10.5}{14}\color{soft}Sun, Conrad \& Kreuter, 2021}};
+  \node[t, text width=500pt] at (396,382) {\fs{18}{24}\medium The respondent already speaks. The interviewer looks at them, not a screen, and we turn the talk into a verified form.};
   % Facts from the code: app asks in the respondent's language, saves in the form's (Interview.tsx, extract);
   % quote + clip + interview check (sessions.ts, integrity.ts); consent and withdraw (Start.tsx, withdraw.test.ts);
   % share link (app.ts /api/share, App.tsx /s/:token).
@@ -203,7 +205,7 @@
   \foreach \i/\n/\d in {
       0/{Build}/{Type questions, speak them, or pick a ready template.},
       1/{Consent}/{Read aloud in their language. Nothing records before they agree.},
-      2/{Talk}/{Talk in any language, let the app ask, or share a link.},
+      2/{Talk}/{Talk face to face in any language, let the app ask, or share a link.},
       3/{Fill}/{Each answer lands in its field, with its quote and clip.},
       4/{Check}/{Gaps and contradictions are flagged before you leave.},
       5/{Export}/{Confirm by voice, then CSV or ZIP with every clip.}} {

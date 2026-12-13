@@ -3448,6 +3448,23 @@ a.pf-last {
 
 /* Same width for "Share link" and "Copied", so the row does not shift. */
 .fr-share {
-  min-width: 7.75rem;
+  min-width: 6.5rem;
   justify-content: center;
+}
+@media (max-width: 640px) {
+  /* Phones: Interview takes the row; Share and Edit are icon buttons (named by aria-label). */
+  .fr-actions .btn-primary {
+    flex: 1;
+  }
+  .fr-icon {
+    flex: none;
+    min-width: 0;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .fr-icon .fr-label {
+    display: none;
+  }
 }
