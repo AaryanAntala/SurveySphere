@@ -208,12 +208,13 @@ export function Dashboard() {
                             <Icon name="mic" size={16} />
                             Interview
                           </Link>
-                          <button className="btn btn-quiet btn-sm hide-sm fr-share" onClick={() => copyLink(f)} aria-label={`Copy share link for ${title}`}>
+                          <button className="btn btn-quiet btn-sm fr-share fr-icon" onClick={() => copyLink(f)} aria-label={copied === f.id ? 'Link copied' : `Copy share link for ${title}`} title="Copy share link">
                             <Icon name={copied === f.id ? 'check' : 'copy'} size={16} />
-                            <span aria-live="polite">{copied === f.id ? 'Copied' : 'Share link'}</span>
+                            <span className="fr-label" aria-live="polite">{copied === f.id ? 'Copied' : 'Share'}</span>
                           </button>
-                          <Link to={`/forms/${f.id}/edit`} className="btn btn-quiet btn-sm hide-sm">
-                            Edit
+                          <Link to={`/forms/${f.id}/edit`} className="btn btn-quiet btn-sm fr-icon" aria-label={`Edit ${title}`} title="Edit form">
+                            <Icon name="pencil" size={16} />
+                            <span className="fr-label">Edit</span>
                           </Link>
                           <Menu
                             label={`Actions for ${title}`}
