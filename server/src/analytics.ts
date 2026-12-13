@@ -1,4 +1,5 @@
 import { visibleQuestionIds } from './rules/engine.js'
+import { checkInterview } from './integrity.js'
 import type { Answer, Form, Session } from './types.js'
 
 // The analytics page: numbers a survey lead actually uses. All computed here from the user's interviews,
@@ -49,6 +50,7 @@ export function analytics(forms: Form[], sessionsOf: (formId: string) => Session
     answeredPct: answeredShare.length ? Math.round((answeredShare.reduce((a, b) => a + b, 0) / answeredShare.length) * 1000) / 10 : null,
     medianMinutes: durations.length ? Math.round((median(durations)! / 60) * 10) / 10 : null,
     unsure: answers.filter(isUnsure).length,
+    review: rows.filter(({ f, s }) => checkInterview(f, s).status === 'review').length, // the interview check flagged it for a back-check
   }
 
   // How the answers were captured: the respondent's voice (live or from the after-interview transcript) vs typed

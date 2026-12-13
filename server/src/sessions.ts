@@ -5,8 +5,10 @@ import { evaluate, visibleQuestionIds } from './rules/engine.js'
 import type { Store } from './store/db.js'
 import { normalizeForm } from './forms.js'
 import { translateText } from './extract/forms-ai.js'
+import { isNameQuestion } from './extract/rules.js'
 import { inScriptOf } from './languages.js'
 import { buildLog } from './log.js'
+import { checkInterview, type Integrity } from './integrity.js'
 import { chainFor, keytermsFor, transcribe as defaultTranscribe, type SttResult } from './stt/index.js'
 import { asText, transcribeRecording, type Recording, type TranscriptTurn } from './transcript.js'
 import {
@@ -32,6 +34,11 @@ export type TurnInput = {
   language?: string
   /** 'respondent' when the app itself asked the question, so the reply is always the respondent's. */
   speaker?: 'interviewer' | 'respondent'
+  /**
+   * Which screen the interviewer is on. true: Review (Finish was tapped), so "haan" confirms, as after a
+   * spoken finish. false: interviewing again (Continue interview), so "haan" is an answer. Absent: unchanged.
+   */
+  review?: boolean
 }
 
 type Deps = {
@@ -255,10 +262,11 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       return session
     },
 
-    get(id: string, viewerId?: string): Session {
+    // Plus the interview check (integrity.ts), computed on read so it follows every correction.
+    get(id: string, viewerId?: string): Session & { integrity: Integrity } {
       const { session, survey } = load(id, viewerId)
       const respondent = respondentName(session, survey.questions)
-      return respondent ? { ...session, respondent } : session
+      return { ...session, ...(respondent ? { respondent } : {}), integrity: checkInterview(survey, session) }
     },
 
     // Flip a wrongly labelled log line. Re-runs nothing: answers stay as they are.
@@ -431,7 +439,11 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       session.turns += 1
       const askedQuestionId = survey.questions.some((q) => q.id === input.askedQuestionId) ? input.askedQuestionId : undefined
       // A bare command ("agla sawaal", "haan" on Review) skips the LLM: instant and works with no keys.
-      const quick = detectCommand(transcript, session.status)
+      if (input.review === false && session.status === 'review') session.status = 'active'
+      const status = input.review && session.status === 'active' ? 'review' : session.status
+      // On the read-back, "galat" means "something is wrong", not "undo my last answer": let the re-ask path handle it.
+      const cmd = detectCommand(transcript, status)
+      const quick = input.review && cmd === 'undo' ? null : cmd
       // The interviewer reading a question out fills nothing: skip the LLM (saves ~1 s and rate limit).
       const readOut = !quick && readsQuestion(transcript, survey)
       // v2 extraction input: form language, Scribe's speaker turns, and the last 2 log lines
@@ -464,7 +476,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         for (const u of updates) session.answers[u.questionId] = u
       }
       if (command === 'finish' && session.status === 'active') session.status = 'review'
-      if (command === 'confirm' && session.status === 'review') session.status = 'confirmed'
+      if (command === 'confirm' && status === 'review') session.status = 'confirmed'
 
       // Conversation log: who said what, in their words, and which fields it filled.
       const applied = updates.filter((u) => session.answers[u.questionId] === u)
@@ -522,12 +534,6 @@ export function readsQuestion(transcript: string, survey: Survey): boolean {
   )
 }
 
-const NAME = /\bname\b|\bnaam\b|नाम|பெயர்|పేరు|ਨਾਮ|নাম|નામ|ಹೆಸರು|പേര്|ନାମ/i
-/** The question that asks the respondent's own name (sample: respondent_name; built forms: by label). */
-function isNameQuestion(q: { id: string; type: string; label?: Record<string, string> } | undefined): boolean {
-  if (!q || (q.type !== 'text' && q.type !== 'long_text')) return false
-  return q.id === 'respondent_name' || Object.values(q.label ?? {}).some((l) => NAME.test(String(l)) && !/village|गाँव|gaon|father|पिता|husband|पति/i.test(String(l)))
-}
 
 /** Who was interviewed: the name typed at the start, else the answer to the form's name question. */
 export function respondentName(s: Session, questions: { id: string; type: string; label?: Record<string, string> }[]): string | undefined {

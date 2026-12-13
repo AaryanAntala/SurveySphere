@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Logo, useTitle } from '../components/Header'
+import { Icon } from '../components/Icon'
 import { api, type ApiErr } from '../lib/api'
 import { signedIn } from '../lib/auth'
 import { Link, navigate } from '../lib/router'
@@ -48,10 +49,15 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
           <Logo size={40} />
           <span>SurveySphere</span>
         </div>
-        <h1>{signup ? 'Create your account' : 'Welcome'}</h1>
+        <h1>{signup ? 'Create your account' : 'Talk to the respondent. The form fills itself.'}</h1>
         <p>
-          SurveySphere is a voice-first survey app. Talk with the respondent in any Indian language, and the form fills itself, with their own words and audio kept as proof.
+          A voice-first survey app for field interviews. Speak in any Indian language; every answer keeps the respondent’s own words and audio as proof.
         </p>
+        <Link to="/demo" className="btn btn-quiet auth-cta">
+          <Icon name="play" size={18} />
+          Watch a demo interview
+        </Link>
+        <span className="hint">No account needed · plays in your browser</span>
       </div>
       <form className="auth-card" onSubmit={submit}>
         <label className="field-label">
@@ -92,7 +98,7 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
           {busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}
         </button>
         <button type="button" className="btn btn-quiet btn-block auth-demo-login" disabled={busy} onClick={() => go('login', DEMO.username, DEMO.password)}>
-          Click to login via demo account
+          Log in with the demo account
         </button>
         <p className="auth-switch">
           {signup ? 'Already have an account? ' : 'New here? '}
@@ -102,9 +108,6 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
         </p>
       </form>
       <nav className="auth-links" aria-label="Without an account">
-        <Link to="/demo" className="link">
-          Watch a demo interview, no account needed
-        </Link>
         <Link to="/about" className="link">
           What is SurveySphere?
         </Link>

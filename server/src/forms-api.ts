@@ -4,6 +4,7 @@ import { currentUser } from './auth.js'
 import { assertDemoCanChange } from './demo.js'
 import { formCsv } from './export.js'
 import { normalizeForm, readFormInput, textIn } from './forms.js'
+import { checkInterview, type Integrity } from './integrity.js'
 import { respondentName } from './sessions.js'
 import { visibleQuestionIds } from './rules/engine.js'
 import { zip, type ZipEntry } from './zip.js'
@@ -55,6 +56,7 @@ export type ResponseSummary = {
   language: string
   answered: number // questions answered among those shown (skip logic applied)
   total: number // questions shown
+  integrity: Integrity // the interview check: ok, or review with reasons
 }
 
 export function responseSummary(form: Form, s: Session): ResponseSummary {
@@ -68,6 +70,7 @@ export function responseSummary(form: Form, s: Session): ResponseSummary {
     language: s.language,
     answered: [...shown].filter((id) => s.answers[id] !== undefined).length,
     total: shown.size,
+    integrity: checkInterview(form, s),
   }
 }
 

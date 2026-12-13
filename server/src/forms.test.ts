@@ -56,7 +56,7 @@ test('a new account sees its copy of the sample form with counts', async () => {
   const a = await account('forms_a')
   const { status, body } = await a.json('GET', '/forms')
   assert.equal(status, 200)
-  assert.equal(body.length, 5, 'the sample plus the four default forms')
+  assert.equal(body.length, 4, 'the sample plus the three default forms')
   const own = body.find((f: { questionCount: number }) => f.questionCount === 15)
   assert.equal(own.responseCount, 0)
   assert.equal(own.lastResponseAt, null)

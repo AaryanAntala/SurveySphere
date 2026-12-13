@@ -168,6 +168,10 @@ const KW = {
 }
 const YES = wordRe(['haan', 'han', 'haa', 'हां', 'हाँ', 'हा', 'yes', 'येस', 'यस', 'ji haan', 'जी हां', 'bilkul', 'बिल्कुल', 'ಹೌದು', 'ஆமாம்', 'ஆம்', 'ஆமா'], 'u')
 const NO = wordRe(['nahi', 'nahin', 'nhi', 'no', 'na', 'नहीं', 'नही', 'ना', 'नो', 'ಇಲ್ಲ', 'இல்லை'], 'u')
+// "Don't know / maybe": a yes/no answer with one of these is left blank so the app asks again ("pata nahi" is not a no).
+const UNSURE = wordRe(['pata nahi', 'pata nahin', 'pata nhi', 'nahi pata', 'nahin pata', 'maalum nahi', 'malum nahi', 'maloom nahi', 'maalum nahin',
+  'पता नहीं', 'पता नही', 'नहीं पता', 'मालूम नहीं', 'मालूम नही', 'shayad', 'shaayad', 'शायद', 'pakka nahi', 'पक्का नहीं', "don't know", 'don’t know',
+  'dont know', 'do not know', 'not sure', 'maybe', 'माहित नाही', 'ਪਤਾ ਨਹੀਂ', 'জানি না', 'ખબર નથી', 'தெரியாது', 'ಗೊತ್ತಿಲ್ಲ', 'తెలియదు', 'അറിയില്ല'], 'u')
 const COMMANDS: [Extraction['command'], RegExp][] = [
   ['next', wordRe(['agla sawal', 'agla sawaal', 'अगला सवाल', 'next question', 'next sawaal', 'agla question'], 'u')],
   ['finish', wordRe(['khatam karo', 'ख़त्म करो', 'खत्म करो', 'खतम करो', 'finish karo', 'interview khatam', 'interview finish'], 'u')],
@@ -202,6 +206,13 @@ const EXTRA_ALIASES: Record<string, string[]> = {
 // ---------- the extractor ----------
 
 const TEXT_TYPES = ['text', 'long_text', 'audio']
+
+const NAME_LABEL = /\bname\b|\bnaam\b|नाम|பெயர்|పేరు|ਨਾਮ|নাম|નામ|ಹೆಸರು|പേര്|ନାମ/i
+/** The question that asks the respondent's own name (sample: respondent_name; built forms: by label). */
+export function isNameQuestion(q: { id: string; type: string; label?: Record<string, string> } | undefined): boolean {
+  if (!q || (q.type !== 'text' && q.type !== 'long_text')) return false
+  return q.id === 'respondent_name' || Object.values(q.label ?? {}).some((l) => NAME_LABEL.test(String(l)) && !/village|गाँव|gaon|father|पिता|husband|पति/i.test(String(l)))
+}
 const labelParts = (c: Choice) => Object.values(c.label ?? { en: c.en ?? '', hi: c.hi ?? '' }).flatMap((s) => s.split('/').map((x) => x.trim()))
 
 // Speaker guess: a sentence ending in "?" or reading out a question label is the interviewer,
@@ -228,6 +239,7 @@ export function extractRules(survey: Survey, transcript: string, askedQuestionId
 const ASK_YES = /(^|[\s,.।!])(yes|yeah|haan|han|ha|haanji|हाँ|हां|हा|हो|ஆம்|ஆமா|అవును|ਹਾਂ|ਹਾਂਜੀ|হ্যাঁ|হ্যা|હા|ಹೌದು|അതെ|ହଁ)(?=$|[\s,.।!])/iu
 // Dates asked about are in the past, so "kal" is yesterday here.
 const ASK_YESTERDAY = /yesterday|\bkal\b|कल|நேற்று|నిన్న|ਕੱਲ੍ਹ|গতকাল|ગઈકાલે|કાલે|ನಿನ್ನೆ|ഇന്നലെ|ଗତକାଲି|काल/iu
+const ASK_LAST_WEEK = /pich+le hafte|pichhla hafta|पिछले हफ्ते|पिछले हफ़्ते|पिछले सप्ताह|last week|लास्ट वीक/iu
 const ASK_TODAY = /\btoday\b|\baaj\b|आज|இன்று|ఈరోజు|ਅੱਜ|আজ|આજે|ಇಂದು|ഇന്ന്|ଆଜି/iu
 const ASK_NO = /(^|[\s,.।!])(no|nahi|nahin|नहीं|नाही|இல்லை|లేదు|ਨਹੀਂ|না|ના|ಇಲ್ಲ|ഇല്ല|ନାହିଁ)(?=$|[\s,.।!])/iu
 function answerAsked(survey: Survey, transcript: string, askedQuestionId: string | null | undefined, r: Extraction): Extraction {
@@ -240,10 +252,11 @@ function answerAsked(survey: Survey, transcript: string, askedQuestionId: string
     if (nums.length === 1) [value, evidence] = [q.type === 'int' ? Math.round(Number(nums[0])) : Number(nums[0]), nums[0]]
   } else if (q.type === 'date') {
     const day = (ago: number) => new Date(Date.now() + 5.5 * 3600_000 - ago * 86_400_000).toISOString().slice(0, 10)
-    const today = transcript.match(ASK_TODAY), yday = transcript.match(ASK_YESTERDAY)
-    if (yday) [value, evidence] = [day(1), yday[0].trim()]
+    const today = transcript.match(ASK_TODAY), yday = transcript.match(ASK_YESTERDAY), week = transcript.match(ASK_LAST_WEEK)
+    if (week) [value, evidence] = [day(7), week[0].trim()] // shortcut: "last week" is always 7 days ago; parse weekday names ("mangal ko") if the exact day matters
+    else if (yday) [value, evidence] = [day(1), yday[0].trim()]
     else if (today) [value, evidence] = [day(0), today[0].trim()]
-  } else if (q.type === 'yes_no') {
+  } else if (q.type === 'yes_no' && !UNSURE.test(norm(transcript))) {
     const yes = transcript.match(ASK_YES), no = transcript.match(ASK_NO)
     if (yes && !no) [value, evidence] = [true, yes[2]]
     else if (no && !yes) [value, evidence] = [false, no[2]]
@@ -290,8 +303,8 @@ function extractTurn(survey: Survey, transcript: string, askedQuestionId?: strin
   for (const [c, re] of COMMANDS) if (re.test(n.text)) command ??= c
   if (!command && asked?.type !== 'yes_no' && CONFIRM_ONLY.test(n.text)) command = 'confirm'
 
-  // Name: the one or two words after "naam / नाम / name is".
-  const nameQ = survey.questions.find((q) => q.id === 'respondent_name')
+  // Name: the one or two words after "naam / नाम / name is", into the form's name question whatever its id.
+  const nameQ = survey.questions.find(isNameQuestion)
   if (nameQ) {
     for (const m of n.text.matchAll(NAME_KW)) {
       const after = tokens(n.text, m.index! + m[0].length, n.text.length)
@@ -337,7 +350,7 @@ function extractTurn(survey: Survey, transcript: string, askedQuestionId?: strin
   }
 
   // Yes/no: only for the asked question; the first yes or no word decides.
-  if (asked?.type === 'yes_no') {
+  if (asked?.type === 'yes_no' && !UNSURE.test(n.text)) {
     const y = n.text.search(YES)
     const no = n.text.search(NO)
     const first = [y, no].filter((i) => i >= 0).sort((a, b) => a - b)[0]

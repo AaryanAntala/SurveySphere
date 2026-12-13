@@ -1,0 +1,289 @@
+{
+ "id": "ration_pds_check_v1",
+ "version": 1,
+ "language": "en",
+ "title": {
+  "en": "Ration (PDS) entitlement check",
+  "hi": "राशन (पीडीएस) हक़ जाँच"
+ },
+ "questions": [
+  {
+   "id": "respondent_name",
+   "type": "text",
+   "required": true,
+   "label": {
+    "en": "Card holder's name",
+    "hi": "राशन कार्ड धारक का नाम"
+   }
+  },
+  {
+   "id": "card_type",
+   "type": "choice",
+   "required": true,
+   "label": {
+    "en": "What type of ration card does the household have?",
+    "hi": "घर के पास कौन सा राशन कार्ड है?"
+   },
+   "choices": [
+    {
+     "code": "aay",
+     "label": {
+      "en": "Antyodaya (AAY)",
+      "hi": "अंत्योदय (AAY)"
+     },
+     "aliases": [
+      "antyodaya",
+      "अंत्योदय",
+      "peela card",
+      "पीला कार्ड",
+      "AAY"
+     ]
+    },
+    {
+     "code": "phh",
+     "label": {
+      "en": "Priority household (PHH)",
+      "hi": "प्राथमिक परिवार (PHH)"
+     },
+     "aliases": [
+      "priority",
+      "प्राथमिकता",
+      "gulabi card",
+      "गुलाबी कार्ड",
+      "BPL",
+      "बीपीएल"
+     ]
+    },
+    {
+     "code": "other",
+     "label": {
+      "en": "Other card",
+      "hi": "अन्य कार्ड"
+     },
+     "aliases": [
+      "APL",
+      "एपीएल"
+     ]
+    },
+    {
+     "code": "none",
+     "label": {
+      "en": "No card",
+      "hi": "कोई कार्ड नहीं"
+     },
+     "aliases": [
+      "card nahi",
+      "कार्ड नहीं"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "members_on_card",
+   "type": "int",
+   "required": true,
+   "label": {
+    "en": "How many members are on the card?",
+    "hi": "कार्ड पर कितने सदस्यों के नाम हैं?"
+   },
+   "min": 1,
+   "max": 30
+  },
+  {
+   "id": "got_full_ration",
+   "type": "yes_no",
+   "required": true,
+   "label": {
+    "en": "Did you get your full ration this month?",
+    "hi": "क्या इस महीने पूरा राशन मिला?"
+   }
+  },
+  {
+   "id": "rice_kg",
+   "type": "number",
+   "required": true,
+   "label": {
+    "en": "How many kg of rice did you get?",
+    "hi": "कितने किलो चावल मिला?"
+   },
+   "min": 0,
+   "max": 200
+  },
+  {
+   "id": "wheat_kg",
+   "type": "number",
+   "required": true,
+   "label": {
+    "en": "How many kg of wheat did you get?",
+    "hi": "कितने किलो गेहूँ मिला?"
+   },
+   "min": 0,
+   "max": 200
+  },
+  {
+   "id": "grain_short_kg",
+   "type": "number",
+   "required": false,
+   "label": {
+    "en": "How many kg less than your entitlement?",
+    "hi": "हक़ से कितने किलो कम मिला?"
+   },
+   "min": 0,
+   "max": 200
+  },
+  {
+   "id": "price_paid_rs",
+   "type": "number",
+   "required": false,
+   "label": {
+    "en": "How much did you pay for it (₹)?",
+    "hi": "उसके लिए कितने रुपये दिए?"
+   },
+   "min": 0,
+   "max": 5000
+  },
+  {
+   "id": "last_collected",
+   "type": "date",
+   "required": true,
+   "label": {
+    "en": "When did you last collect your ration?",
+    "hi": "आखिरी बार राशन कब लिया?"
+   }
+  },
+  {
+   "id": "biometric_used",
+   "type": "yes_no",
+   "required": true,
+   "label": {
+    "en": "Did the shop verify you on the fingerprint (biometric) machine?",
+    "hi": "क्या दुकान ने अंगूठे वाली (बायोमेट्रिक) मशीन से पहचान की?"
+   }
+  },
+  {
+   "id": "got_receipt",
+   "type": "yes_no",
+   "required": true,
+   "label": {
+    "en": "Did the shop give you a receipt?",
+    "hi": "क्या दुकान ने पर्ची दी?"
+   }
+  },
+  {
+   "id": "problems",
+   "type": "multi_choice",
+   "required": true,
+   "label": {
+    "en": "What problems have you faced at the ration shop?",
+    "hi": "राशन की दुकान पर क्या परेशानियाँ आईं?"
+   },
+   "choices": [
+    {
+     "code": "less_grain",
+     "label": {
+      "en": "Short weight",
+      "hi": "कम तौल"
+     },
+     "aliases": [
+      "kam tola",
+      "कम तौला",
+      "कम तोला"
+     ]
+    },
+    {
+     "code": "poor_quality",
+     "label": {
+      "en": "Poor-quality grain",
+      "hi": "खराब अनाज"
+     },
+     "aliases": [
+      "kharab",
+      "खराब",
+      "kankad",
+      "कंकड़",
+      "ghun",
+      "घुन",
+      "सड़ा"
+     ]
+    },
+    {
+     "code": "overcharged",
+     "label": {
+      "en": "Charged extra money",
+      "hi": "ज़्यादा पैसे लिए"
+     },
+     "aliases": [
+      "zyada paise",
+      "ज़्यादा पैसे",
+      "paise liye",
+      "पैसे लिए"
+     ]
+    },
+    {
+     "code": "shop_closed",
+     "label": {
+      "en": "Shop often closed",
+      "hi": "दुकान अक्सर बंद"
+     },
+     "aliases": [
+      "dukan band",
+      "दुकान बंद",
+      "band rehti",
+      "बंद रहती"
+     ]
+    },
+    {
+     "code": "biometric_failed",
+     "label": {
+      "en": "Fingerprint machine failed",
+      "hi": "अंगूठा मशीन नहीं चली"
+     },
+     "aliases": [
+      "angootha nahi laga",
+      "अंगूठा नहीं लगा",
+      "machine nahi chali",
+      "मशीन नहीं चली"
+     ]
+    },
+    {
+     "code": "none",
+     "label": {
+      "en": "No problems",
+      "hi": "कोई परेशानी नहीं"
+     },
+     "aliases": [
+      "koi pareshani nahi",
+      "कोई परेशानी नहीं"
+     ]
+    },
+    {
+     "code": "other",
+     "label": {
+      "en": "Other",
+      "hi": "अन्य"
+     },
+     "aliases": []
+    }
+   ]
+  },
+  {
+   "id": "complaints",
+   "type": "long_text",
+   "required": false,
+   "label": {
+    "en": "Anything else about the ration shop?",
+    "hi": "राशन की दुकान के बारे में और कुछ?"
+   }
+  }
+ ],
+ "consistency": [
+  {
+   "id": "full_ration_but_short",
+   "when": "answers.got_full_ration == true && answers.grain_short_kg > 0",
+   "message": {
+    "en": "Said the full ration came, but also that grain was short. Please check.",
+    "hi": "पूरा राशन मिला कहा, पर अनाज कम भी बताया। दोबारा पूछें।"
+   }
+  }
+ ]
+}

@@ -46,12 +46,13 @@ test('signup sets an httpOnly cookie, me works, and the account gets the sample 
   assert.deepEqual(await (await me(cookie)).json(), user)
 
   const forms = store.listForms(user.id)
-  assert.equal(forms.length, 5, 'the sample plus the four default forms')
+  assert.equal(forms.length, 4, 'the sample plus the three default forms')
+  assert.deepEqual(forms.map((f) => f.seed ?? 'sample'), ['ration_pds_check', 'sample', 'asha_newborn_visit', 'ngo_beneficiary_followup'], 'newest first, ration check on top')
   const sample = forms.find((f) => !f.seed)!
   assert.equal(sample.questions.length, 15)
   assert.notEqual(sample.id, 'health_household_v1', 'a copy, not the shared demo survey')
   assert.ok(forms.every((f) => f.ownerId === user.id))
-  assert.deepEqual(forms.filter((f) => f.seed).map((f) => f.questions.length).sort(), [11, 6, 6, 6].sort())
+  assert.deepEqual(forms.filter((f) => f.seed).map((f) => f.questions.length).sort(), [13, 8, 6].sort())
 })
 
 test('signup validation and duplicate usernames', async () => {
@@ -101,12 +102,12 @@ test('accounts made before the default forms get them once, at startup', () => {
   const s = createStore(d)
   const u = s.createUser('old.user', 'x')!
   createApp({ store: s })
-  assert.equal(s.listForms(u.id).length, 4)
+  assert.equal(s.listForms(u.id).length, 3)
   createApp({ store: s })
-  assert.equal(s.listForms(u.id).length, 4, 'not added twice')
+  assert.equal(s.listForms(u.id).length, 3, 'not added twice')
   for (const f of s.listForms(u.id)) s.deleteForm(f.id)
   createApp({ store: s })
-  assert.equal(s.listForms(u.id).length, 0, 'deleting all four keeps them deleted after a restart')
+  assert.equal(s.listForms(u.id).length, 0, 'deleting all of them keeps them deleted after a restart')
   s.close()
   rmSync(d, { recursive: true, force: true })
 })

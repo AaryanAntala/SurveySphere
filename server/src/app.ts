@@ -7,12 +7,12 @@ import { mountForms, ownedForm } from './forms-api.js'
 import { analytics } from './analytics.js'
 import { addDefaultForms } from './default-forms.js'
 import { assertDemoCanChange } from './demo.js'
-import { normalizeForm, sampleCopy, SAMPLE_FORM_ID } from './forms.js'
+import { normalizeForm } from './forms.js'
 import { providerStatus, refreshGpuStatus } from './providers.js'
 import { createSessions, type TurnInput } from './sessions.js'
 import { createStore, type Store } from './store/db.js'
 import { demoScript, loadSurveys } from './surveys.js'
-import { speak } from './tts.js'
+import { isCached, speak } from './tts.js'
 import { toCsv } from './export.js'
 import { limits, rateLimit } from './ratelimit.js'
 import { draftForm, translateForm, translateText, type AnyForm } from './extract/forms-ai.js'
@@ -48,6 +48,7 @@ async function readTurn(req: Request): Promise<TurnInput> {
       askedQuestionId: b.askedQuestionId,
       language: langOf(b.language),
       speaker: speakerOf(b.speaker),
+      review: typeof b.review === 'boolean' ? b.review : undefined,
     }
   }
   if (Number(req.headers['content-length'] ?? 0) > MAX_TURN_BYTES) throw new ApiError(413, 'too_large', 'Audio clip is too long')
@@ -71,6 +72,7 @@ async function readTurn(req: Request): Promise<TurnInput> {
     askedQuestionId: text('askedQuestionId'),
     language: langOf(text('language')),
     speaker: speakerOf(text('speaker')),
+    review: text('review') === undefined ? undefined : text('review') === 'true',
   }
 }
 
@@ -84,13 +86,9 @@ export function createApp(opts: AppOptions = {}) {
 
   // Accounts. loadUser never rejects; routes that need a login add requireUser.
   app.use(loadUser(store))
-  mountAuth(app, store, wrap, (user) => {
-    const sample = surveys[SAMPLE_FORM_ID]
-    if (sample) store.createForm(sampleCopy(sample, user.id))
-    addDefaultForms(store, user.id)
-  })
+  mountAuth(app, store, wrap, (user) => addDefaultForms(store, user.id, surveys, true))
   // Accounts made before the default forms existed get them too (once).
-  for (const id of store.usersWithoutDefaults()) addDefaultForms(store, id)
+  for (const id of store.usersWithoutDefaults()) addDefaultForms(store, id, surveys)
 
   mountForms(app, store, wrap, requireUser)
 
@@ -205,11 +203,11 @@ export function createApp(opts: AppOptions = {}) {
     res.type('text/csv; charset=utf-8').attachment(`${name}.csv`).send(csv)
   app.get('/api/sessions/:id/export.csv', (req, res) => {
     const { session: s, form } = sessions.withForm(req.params.id, viewer(res))
-    sendCsv(res, `survey-bol-${s.id}`, toCsv(form, [s], clipUrl(req)))
+    sendCsv(res, `surveysphere-${s.id}`, toCsv(form, [s], clipUrl(req)))
   })
   app.get('/api/sessions/:id/export.json', (req, res) => {
     const { session: s, form } = sessions.withForm(req.params.id, viewer(res))
-    res.attachment(`survey-bol-${s.id}.json`).json({ survey: { id: form.id, version: form.version }, sessions: [s] })
+    res.attachment(`surveysphere-${s.id}.json`).json({ survey: { id: form.id, version: form.version }, sessions: [s] })
   })
   // All-sessions exports moved to per-form, owner-only routes: /api/forms/:id/export.{csv,zip}.
 
@@ -223,14 +221,20 @@ export function createApp(opts: AppOptions = {}) {
   })
 
   // 404 when no TTS key or the provider fails: the client then uses speechSynthesis.
+  const ttsArgs = (body: any) => [
+    typeof body?.text === 'string' ? body.text.trim() : '',
+    typeof body?.language === 'string' ? body.language : 'hi',
+    typeof body?.voice === 'string' ? body.voice : undefined, // 'interviewer' | 'respondent'
+  ] as const
   app.post(
     '/api/tts',
-    ttsLimit,
+    // Audio already made (the demo script, a form's questions) costs nothing to serve again, so it skips the
+    // limit: a room of people playing the demo from one IP isn't cut to the browser voice.
+    (req, res, next) => (isCached(...ttsArgs(req.body)) ? next() : ttsLimit(req, res, next)),
     wrap(async (req, res) => {
-      const text = typeof req.body?.text === 'string' ? req.body.text.trim() : ''
+      const [text, language, voice] = ttsArgs(req.body)
       if (!text) throw new ApiError(400, 'bad_text', 'text is required')
-      const voice = typeof req.body?.voice === 'string' ? req.body.voice : undefined // 'interviewer' | 'respondent'
-      const out = await speak(text, typeof req.body?.language === 'string' ? req.body.language : 'hi', voice)
+      const out = await speak(text, language, voice)
       if (!out) throw new ApiError(404, 'tts_unavailable', 'TTS key not set')
       res.type(out.mime).send(out.audio)
     }),

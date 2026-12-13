@@ -951,6 +951,13 @@ a {
 .finish-head h2 {
   font-size: var(--fs-h3);
 }
+.finish-voice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+}
 .finish-group h3 {
   font-size: var(--fs-small);
   color: var(--ink-2);

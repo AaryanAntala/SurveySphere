@@ -76,7 +76,7 @@ test('export routes return csv and json for one and all sessions', async () => {
 
   const one = await fetch(`${base}/sessions/${s.id}/export.csv`)
   assert.match(one.headers.get('content-type') ?? '', /text\/csv/)
-  assert.match(one.headers.get('content-disposition') ?? '', /attachment/)
+  assert.match(one.headers.get('content-disposition') ?? '', new RegExp(`attachment; filename="?surveysphere-${s.id}\\.csv`))
   assert.match(await one.text(), new RegExp(`${s.id},health_household_v1,1,hi,active`))
 
   // The old all-sessions export is gone: per-form, owner-only exports replace it.

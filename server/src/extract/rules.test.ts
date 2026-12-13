@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { normalizeForm } from '../forms.js'
+import { test as when } from '../rules/expr.js'
 import { extractRules, type Extraction, type Survey } from './rules.js'
 
 const root = path.resolve(import.meta.dirname, '../../..')
@@ -63,6 +64,13 @@ test('romanized Hinglish, as browser speech or the demo script gives it', () => 
   assert.deepEqual(values(run('khana gas pe banta hai, cylinder hai', 'cooking_fuel')), { cooking_fuel: 'lpg' })
 })
 
+test('a hedged yes/no answer fills nothing, so the app asks again ("nahi" in "pata nahi" is not a no)', () => {
+  for (const t of ['pata nahi, shayad hai', 'पता नहीं, शायद है', 'maalum nahi', 'nahi pata', "I don't know, maybe", 'not sure', 'தெரியாது', 'ಗೊತ್ತಿಲ್ಲ'])
+    assert.deepEqual(values(run(t, 'health_insurance')), {}, t)
+  assert.deepEqual(values(run('nahi, koi bima nahi hai', 'health_insurance')), { health_insurance: false })
+  assert.deepEqual(values(run('haan, mujhe pata hai', 'health_insurance')), { health_insurance: true })
+})
+
 test('number words map to the right digits', () => {
   const age = (w: string) => values(run(`meri umar ${w} saal hai`)).respondent_age
   for (const [w, v] of [['बयालीस', 42], ['पैंसठ', 65], ['अस्सी', 80], ['निन्यानबे', 99], ['bayalis', 42], ['painsath', 65],
@@ -97,20 +105,25 @@ test('commands, confirm and chatter', () => {
 test('demo script plays end to end with no keys', () => {
   const demo = JSON.parse(readFileSync(path.join(root, 'survey/demo_script.json'), 'utf8'))
   const form: Survey = normalizeForm(JSON.parse(readFileSync(path.join(root, `survey/${demo.surveyId}.json`), 'utf8')))
-  const yesterday = new Date(Date.now() + 5.5 * 3600_000 - 86_400_000).toISOString().slice(0, 10)
+  const daysAgo = (n: number) => new Date(Date.now() + 5.5 * 3600_000 - n * 86_400_000).toISOString().slice(0, 10)
+  const dates: Record<string, string> = { yesterday: daysAgo(1), last_week: daysAgo(7) }
   const answers: Record<string, unknown> = {}
+  const flagged = () => (form as any).consistency.some((c: { when: string }) => when(c.when, answers))
   let asked: string | null = null
   for (const turn of demo.turns) {
     if (turn.kind === 'ask') {
       asked = turn.questionId
       continue
     }
-    const r = extractRules(form, turn.text, turn.kind === 'answer' ? asked : null)
-    const want = Object.fromEntries(Object.entries(turn.expect ?? {}).map(([k, v]) => [k, v === 'yesterday' ? yesterday : v]))
+    const r = extractRules(form, turn.text, turn.kind === 'answer' ? asked : (turn.questionId ?? null))
+    const want = Object.fromEntries(Object.entries(turn.expect ?? {}).map(([k, v]) => [k, dates[v as string] ?? v]))
     assert.deepEqual(values(r), want, turn.text)
     assert.equal(r.command, turn.command ?? null, turn.text)
+    // The interviewer's closing correction settles a contradiction the app flagged.
+    if (turn.kind === 'command' && turn.questionId) assert.ok(flagged(), `"${turn.text}" settles a flagged contradiction`)
     Object.assign(answers, values(r))
   }
+  assert.ok(!flagged(), 'no contradiction left at the end')
   const required = form.questions.filter((q) => q.required).map((q) => q.id)
   assert.deepEqual(required.filter((q) => !(q in answers)), [], 'every required question is answered')
 })
@@ -152,6 +165,20 @@ test('v2 form shapes: label maps, number, multi_choice, long_text', () => {
   assert.deepEqual(go('गैस भी है और लकड़ी भी', 'fuel'), { fuel: ['lpg', 'wood'] })
   assert.deepEqual(go('do acre zameen hai', 'land'), { land: 2 })
   assert.deepEqual(go('पानी की बहुत दिक्कत है गर्मी में', 'notes'), { notes: 'पानी की बहुत दिक्कत है गर्मी में' })
+})
+
+test('a self-introduction fills the form name field, not the text question asked (NGO default form)', () => {
+  const form: Survey = {
+    id: 'ngo',
+    questions: [
+      { id: 'beneficiary_name', type: 'text', label: { en: 'Beneficiary name', hi: 'लाभार्थी का नाम' }, required: true },
+      { id: 'village', type: 'text', label: { en: 'Village or ward', hi: 'गाँव या वार्ड' }, required: true },
+    ],
+  }
+  assert.deepEqual(values(extractRules(form, 'mera naam Sunita hai', 'village')), { beneficiary_name: 'Sunita' })
+  assert.deepEqual(values(extractRules(form, 'मेरा नाम सुनीता देवी है', 'village')), { beneficiary_name: 'सुनीता देवी' })
+  // A real village answer still lands in the asked field.
+  assert.deepEqual(values(extractRules(form, 'Rampur gaon', 'village')), { village: 'Rampur gaon' })
 })
 
 test('with no model, the asked number or yes/no is still read in any language', async () => {

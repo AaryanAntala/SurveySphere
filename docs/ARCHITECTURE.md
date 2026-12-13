@@ -8,10 +8,10 @@
    │  → each segment POSTed as a turn (Opus clip, or Web Speech transcript when no STT key)
    ▼
  Node server (Express, TS)  ── same container serves the built web app + /api
-   ├─ STT chain:   LOCAL_STT_URL (team GPU Whisper) → ElevenLabs Scribe → Sarvam Saaras → Groq Whisper → Gemini (audio) → none
+   ├─ STT chain:   Indian languages: Sarvam Saaras first; then ElevenLabs Scribe → self-hosted Whisper (LOCAL_STT_URL) → Groq Whisper → Gemini (audio) → browser speech
    ├─ Extraction:  Claude claude-haiku-5-5 → Groq LLM → Gemini → rule extractor (no key)
    ├─ Rules:       required / range / consistency / skip  (plain code, no AI)
-   ├─ TTS:         ElevenLabs → Sarvam Bulbul → (client falls back to speechSynthesis)
+   ├─ TTS:         Indian languages: Sarvam Bulbul → ElevenLabs; other languages: ElevenLabs → (client falls back to speechSynthesis)
    └─ Store:       SQLite (node:sqlite) + audio files in /data volume
 ```
 
@@ -120,7 +120,7 @@ type TurnResult = {
   - corrections ("income 12 hazaar karo") overwrite the earlier value
   - chatter becomes `unrelated: true`
 - **Code:** use the official `@anthropic-ai/sdk` with model `process.env.LLM_MODEL ?? "claude-haiku-5-5"`.
-- **Fallbacks, in order:** Gemini (official `@google/genai` SDK, model from `GEMINI_MODEL`), then Groq (OpenAI-compatible endpoint, model from `GROQ_LLM_MODEL`), then the rule extractor. All four take the **same prompt and JSON schema** through one `extract()` interface, so swapping is one line. Skip any provider whose key is missing. 4 s timeout each (`LLM_TIMEOUT_MS`). Report the provider that answered as `llmProvider`.
+- **Fallbacks, in order:** Groq (OpenAI-compatible endpoint, model from `GROQ_LLM_MODEL`), then Gemini (official `@google/genai` SDK, model from `GEMINI_MODEL`), then the rule extractor. All four take the **same prompt and JSON schema** through one `extract()` interface, so swapping is one line. Skip any provider whose key is missing. 4 s timeout each (`LLM_TIMEOUT_MS`). Report the provider that answered as `llmProvider`.
 - **Rules run after extraction, every turn.** The AI never decides validity.
 
 ## 6. Non-functional

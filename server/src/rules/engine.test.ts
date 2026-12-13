@@ -82,6 +82,26 @@ test('all three survey rules fire on their cases and stay quiet otherwise', () =
   assert.deepEqual(fired(voice('household_size', 6), voice('children_under_5', 1), voice('children_in_school', 2)), [])
 })
 
+test('a rule fires on a half-filled form only when the known answers already prove it', () => {
+  const fired = (...list: Answer[]) => evaluate(survey, answers(...list)).filter((p) => p.kind === 'contradiction').map((p) => p.ruleId)
+  // 5 under-5s in a 4-person house is wrong whatever "children in school" turns out to be (it is at least 0).
+  assert.deepEqual(fired(voice('household_size', 4), voice('children_under_5', 5)), ['kids_exceed_household'])
+  assert.deepEqual(fired(voice('household_size', 4), voice('children_under_5', 2)), [])
+  assert.deepEqual(fired(voice('children_under_5', 2), voice('children_in_school', 1)), []) // household_size blank: could be large
+  assert.deepEqual(fired(voice('respondent_age', 20)), []) // eldest child blank: a minus is never guessed
+})
+
+test('expressions: a blank number with a known minimum only proves sums that exceed', () => {
+  const mins = { b: 0, c: 1 }
+  assert.equal(check('answers.a + answers.b >= answers.c', { a: 5, c: 4 }, mins), true)
+  assert.equal(check('answers.c <= answers.a + answers.b', { a: 5, c: 4 }, mins), true)
+  assert.equal(check('answers.a + answers.b >= answers.c', { a: 3, c: 4 }, mins), undefined)
+  assert.equal(check('answers.a + answers.b < answers.c', { a: 1, c: 4 }, mins), undefined) // 0 would wrongly fire
+  assert.equal(check('answers.a - answers.b < 3', { a: 1 }, mins), undefined)
+  assert.equal(check('answers.a + answers.b >= 3', { a: 5 }), undefined) // no minimum known: stays silent
+  assert.equal(check('answers.b && answers.a > 1', { a: 5 }, mins), undefined) // a bound is not "true"
+})
+
 test('manual answers are never flagged as unclear', () => {
   const a = { ...voice('respondent_age', 40, 0.1), source: 'manual' as const }
   assert.ok(!kinds(evaluate(survey, answers(a))).includes('unclear:respondent_age'))

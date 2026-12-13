@@ -59,3 +59,81 @@ test('a 429 says when to retry', async () => {
     server.close()
   }
 })
+
+test('logged-in callers each get their own share, even behind one IP; the global cap still covers them', async () => {
+  const app = express()
+  app.use((req, res, next) => {
+    const u = req.get('x-user') // stands in for loadUser (auth.ts), which sets res.locals.user from the login cookie
+    if (u) res.locals.user = { id: u }
+    next()
+  })
+  app.post('/x', rateLimit('t', { perIp: 2, global: 7 }), (_req, res) => res.json({ ok: true }))
+  const server = app.listen(0)
+  const url = `http://localhost:${(server.address() as { port: number }).port}/x`
+  const hit = (user?: string) => fetch(url, { method: 'POST', headers: user ? { 'x-user': user } : {} }).then((r) => r.status)
+  try {
+    assert.deepEqual([await hit('a'), await hit('a'), await hit('a')], [200, 200, 429])
+    assert.deepEqual([await hit('b'), await hit('b')], [200, 200], "a's share is not b's")
+    assert.deepEqual([await hit(), await hit(), await hit()], [200, 200, 429], 'anonymous callers share by IP')
+    assert.deepEqual([await hit('c'), await hit('d')], [200, 429], "c is the 7th allowed, d is over the global cap")
+  } finally {
+    server.close()
+  }
+})
+
+test('TTS audio already made skips the limit; new audio is still limited', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const path = await import('node:path')
+  const { createApp } = await import('./app.js')
+  const { createStore } = await import('./store/db.js')
+  const realFetch = globalThis.fetch
+  const env = { key: process.env.ELEVENLABS_API_KEY, rate: process.env.RATE_TTS_PER_IP }
+  process.env.ELEVENLABS_API_KEY = 'test-key'
+  process.env.RATE_TTS_PER_IP = '2'
+  globalThis.fetch = ((u: any, init?: any) =>
+    String(u).startsWith('https://api.elevenlabs.io') ? Promise.resolve(new Response(new Uint8Array([1, 2, 3]))) : realFetch(u, init)) as typeof fetch
+  const dir = mkdtempSync(path.join(tmpdir(), 'survey-bol-'))
+  const store = createStore(dir)
+  const server = createApp({ store }).listen(0)
+  const url = `http://localhost:${(server.address() as { port: number }).port}/api/tts`
+  const say = (text: string) =>
+    realFetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, language: 'fr' }) }).then((r) => r.status)
+  try {
+    const codes = []
+    for (let i = 0; i < 6; i++) codes.push(await say('demo line one')) // 1 counted, 5 served from the cache
+    assert.deepEqual(codes, [200, 200, 200, 200, 200, 200])
+    assert.deepEqual([await say('new line two'), await say('new line three')], [200, 429], 'uncached audio: 2 per IP')
+  } finally {
+    globalThis.fetch = realFetch
+    if (env.key === undefined) delete process.env.ELEVENLABS_API_KEY
+    else process.env.ELEVENLABS_API_KEY = env.key
+    if (env.rate === undefined) delete process.env.RATE_TTS_PER_IP
+    else process.env.RATE_TTS_PER_IP = env.rate
+    server.close()
+    store.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the shared demo account keeps the per-IP share, so one busy room cannot use up its account share', async () => {
+  process.env.DEMO_USERNAME = 'Demo'
+  const app = express()
+  app.set('trust proxy', true)
+  app.use((req, res, next) => {
+    const u = req.get('x-user')
+    if (u) res.locals.user = { id: u, username: u }
+    next()
+  })
+  app.post('/x', rateLimit('t', { perIp: 2, global: 100 }), (_req, res) => res.json({ ok: true }))
+  const server = app.listen(0)
+  const url = `http://localhost:${(server.address() as { port: number }).port}/x`
+  const hit = (user: string, ip: string) => fetch(url, { method: 'POST', headers: { 'x-user': user, 'X-Forwarded-For': ip } }).then((r) => r.status)
+  try {
+    assert.deepEqual([await hit('Demo', '1.1.1.1'), await hit('Demo', '1.1.1.1'), await hit('Demo', '1.1.1.1')], [200, 200, 429])
+    assert.equal(await hit('Demo', '2.2.2.2'), 200, 'a mentor on another network still gets in')
+  } finally {
+    server.close()
+    delete process.env.DEMO_USERNAME
+  }
+})

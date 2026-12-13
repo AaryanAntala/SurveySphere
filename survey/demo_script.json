@@ -1,156 +1,195 @@
 {
- "surveyId": "hostel_grievance_v1",
+ "surveyId": "ration_pds_check_v1",
  "language": "hi",
- "notes": "Demo mode plays these turns in order. kind \"ask\": the interviewer's question, shown (and spoken) only; its questionId becomes askedQuestionId for the next answer. kind \"answer\": the respondent, POSTed as a turn with `transcript` = text. kind \"command\": the interviewer's voice command. `en` is a gloss for subtitles. `expect` is what the turn should fill with no keys (checked by server/src/extract/rules.test.ts).",
+ "notes": "Demo mode plays these turns in order. kind \"ask\": the interviewer's question, shown (and spoken) only; its questionId becomes askedQuestionId for the next answer. kind \"answer\": the respondent, POSTed as a turn with `transcript` = text. kind \"command\": the interviewer's voice, after the conversation (in review); a command turn with a questionId answers that question again (here: settling a contradiction the app flagged). `en` is a gloss for subtitles. `expect` is what the turn should fill with no keys (\"yesterday\"/\"last_week\" stand for those dates) (checked by server/src/extract/rules.test.ts).",
  "turns": [
   {
    "kind": "ask",
-   "questionId": "full_name_of_the_complainant",
-   "text": "नमस्ते, हॉस्टल शिकायत के लिए आई हूँ। आपका पूरा नाम बताइए?",
-   "en": "Hello, I'm here about the hostel complaint. Your full name, please?"
+   "questionId": "respondent_name",
+   "text": "नमस्ते दीदी, मैं राशन की जाँच के लिए आई हूँ। राशन कार्ड किसके नाम पर है?",
+   "en": "Hello didi, I'm here to check on the ration. Whose name is the ration card in?"
   },
   {
    "kind": "answer",
-   "text": "प्रिया शर्मा",
-   "en": "Priya Sharma",
+   "text": "सुनीता देवी",
+   "en": "Sunita Devi",
    "expect": {
-    "full_name_of_the_complainant": "प्रिया शर्मा"
+    "respondent_name": "सुनीता देवी"
    }
   },
   {
    "kind": "ask",
-   "questionId": "student_or_staff_id_number",
-   "text": "आपका स्टूडेंट आईडी नंबर क्या है?",
-   "en": "What's your student ID number?"
+   "questionId": "card_type",
+   "text": "कौन सा कार्ड है आपके पास?",
+   "en": "Which card do you have?"
   },
   {
    "kind": "answer",
-   "text": "B22CS104",
-   "en": "B22CS104",
+   "text": "गुलाबी कार्ड है जी।",
+   "en": "It's the pink card.",
+   "shows": "\"pink card\" means a priority (PHH) card",
    "expect": {
-    "student_or_staff_id_number": "B22CS104"
+    "card_type": "phh"
    }
   },
   {
    "kind": "ask",
-   "questionId": "contact_phone_number",
-   "text": "और आपका फ़ोन नंबर?",
-   "en": "And your phone number?"
+   "questionId": "members_on_card",
+   "text": "कार्ड पर कितने लोगों के नाम हैं?",
+   "en": "How many names are on the card?"
   },
   {
    "kind": "answer",
-   "text": "98765 43210",
-   "en": "98765 43210",
+   "text": "चार, मैं, मेरे पति और दो बच्चे।",
+   "en": "Four: me, my husband and two children.",
    "expect": {
-    "contact_phone_number": "98765 43210"
+    "members_on_card": 4
    }
   },
   {
    "kind": "ask",
-   "questionId": "which_location_does_the_grievanc",
-   "text": "शिकायत किस जगह की है?",
-   "en": "Where is the problem?"
+   "questionId": "got_full_ration",
+   "text": "इस महीने पूरा राशन मिला?",
+   "en": "Did you get your full ration this month?"
   },
   {
    "kind": "answer",
-   "text": "हॉस्टल के कमरे की है।",
-   "en": "It's in my hostel room.",
+   "text": "हाँ जी, मिल गया।",
+   "en": "Yes, I got it.",
    "expect": {
-    "which_location_does_the_grievanc": "hostel"
+    "got_full_ration": true
    }
   },
   {
    "kind": "ask",
-   "questionId": "specific_hostel_block_building_n",
-   "text": "कौन सा ब्लॉक और कमरा नंबर?",
-   "en": "Which block and room number?"
+   "questionId": "rice_kg",
+   "text": "कितने किलो चावल मिला?",
+   "en": "How many kg of rice?"
   },
   {
    "kind": "answer",
-   "text": "ब्लॉक C, कमरा 214",
-   "en": "Block C, room 214",
+   "text": "दस किलो चावल।",
+   "en": "Ten kilos of rice.",
    "expect": {
-    "which_location_does_the_grievanc": "hostel",
-    "specific_hostel_block_building_n": "ब्लॉक C, कमरा 214"
+    "rice_kg": 10
    }
   },
   {
    "kind": "ask",
-   "questionId": "category_of_the_problem",
-   "text": "समस्या किस तरह की है?",
-   "en": "What kind of problem is it?"
+   "questionId": "wheat_kg",
+   "text": "और गेहूँ?",
+   "en": "And wheat?"
   },
   {
    "kind": "answer",
-   "text": "पंखा नहीं चल रहा, और नल से पानी टपकता रहता है।",
-   "en": "The fan doesn't work, and the tap keeps dripping.",
+   "text": "गेहूँ पाँच किलो।",
+   "en": "Five kilos of wheat.",
+   "expect": {
+    "wheat_kg": 5
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "grain_short_kg",
+   "text": "चार लोगों का बीस किलो बनता है। हक़ से कितना कम मिला?",
+   "en": "Four people should get twenty kilos. How much less than that did you get?"
+  },
+  {
+   "kind": "answer",
+   "text": "पाँच किलो कम मिला, डीलर बोला अगले महीने देगा।",
+   "en": "Five kilos short. The dealer said he'd give it next month.",
+   "shows": "a number word: \"paanch kilo kam\" becomes 5, and contradicts \"yes, full ration\"",
+   "expect": {
+    "grain_short_kg": 5
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "price_paid_rs",
+   "text": "इसके लिए कितने पैसे दिए?",
+   "en": "How much did you pay for it?"
+  },
+  {
+   "kind": "answer",
+   "text": "50 रुपये लिए, जबकि मुफ़्त मिलना चाहिए।",
+   "en": "He took 50 rupees, though it should be free.",
+   "expect": {
+    "price_paid_rs": 50
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "last_collected",
+   "text": "आखिरी बार राशन कब लिया?",
+   "en": "When did you last collect your ration?"
+  },
+  {
+   "kind": "answer",
+   "text": "पिछले हफ्ते।",
+   "en": "Last week.",
+   "shows": "\"pichhle hafte\" becomes the date a week ago",
+   "expect": {
+    "last_collected": "last_week"
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "biometric_used",
+   "text": "मशीन पर अंगूठा लगवाया था?",
+   "en": "Did they take your thumbprint on the machine?"
+  },
+  {
+   "kind": "answer",
+   "text": "हाँ, अंगूठा लगाया, तब दिया।",
+   "en": "Yes, I gave my thumbprint, then he gave it.",
+   "expect": {
+    "biometric_used": true
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "got_receipt",
+   "text": "पर्ची मिली?",
+   "en": "Did you get a receipt?"
+  },
+  {
+   "kind": "answer",
+   "text": "नहीं, पर्ची कभी नहीं देते।",
+   "en": "No, they never give a receipt.",
+   "expect": {
+    "got_receipt": false
+   }
+  },
+  {
+   "kind": "ask",
+   "questionId": "problems",
+   "text": "राशन की दुकान पर क्या परेशानी होती है?",
+   "en": "What problems do you have at the ration shop?"
+  },
+  {
+   "kind": "answer",
+   "text": "दुकान ज़्यादातर बंद रहती है, और चावल में कंकड़ निकलते हैं।",
+   "en": "The shop is mostly closed, and there are stones in the rice.",
    "shows": "one answer picks two categories",
    "expect": {
-    "category_of_the_problem": [
-     "electrical",
-     "plumbing_or_water"
+    "problems": [
+     "shop_closed",
+     "poor_quality"
     ]
    }
   },
   {
    "kind": "ask",
-   "questionId": "which_department_should_handle_t",
-   "text": "यह शिकायत कौन सा विभाग देखे?",
-   "en": "Which department should handle it?"
+   "questionId": "complaints",
+   "text": "और कुछ बताना चाहेंगी?",
+   "en": "Anything else you'd like to say?"
   },
   {
    "kind": "answer",
-   "text": "मेंटेनेंस विभाग को भेज दीजिए।",
-   "en": "Please send it to the maintenance department.",
+   "text": "डीलर हर बार यही कहता है कि बाकी बाद में देगा।",
+   "en": "The dealer says every time that he'll give the rest later.",
    "expect": {
-    "which_department_should_handle_t": "estate_or_maintenance_department"
-   }
-  },
-  {
-   "kind": "ask",
-   "questionId": "describe_the_problem_in_detail",
-   "text": "थोड़ा विस्तार से बताइए, क्या हुआ?",
-   "en": "Tell me a little more, what happened?"
-  },
-  {
-   "kind": "answer",
-   "text": "कल रात से पंखा बिल्कुल बंद है, बहुत गर्मी में नींद नहीं आती, और नल पूरी रात टपकता है।",
-   "en": "Since last night the fan is completely dead, I can't sleep in the heat, and the tap drips all night.",
-   "expect": {
-    "category_of_the_problem": [
-     "electrical",
-     "plumbing_or_water"
-    ],
-    "describe_the_problem_in_detail": "कल रात से पंखा बिल्कुल बंद है, बहुत गर्मी में नींद नहीं आती, और नल पूरी रात टपकता है।"
-   }
-  },
-  {
-   "kind": "ask",
-   "questionId": "date_the_problem_first_occurred",
-   "text": "यह समस्या पहली बार कब शुरू हुई?",
-   "en": "When did the problem first start?"
-  },
-  {
-   "kind": "answer",
-   "text": "कल रात से।",
-   "en": "Since last night.",
-   "shows": "\"kal\" becomes yesterday's date",
-   "expect": {
-    "date_the_problem_first_occurred": "yesterday"
-   }
-  },
-  {
-   "kind": "ask",
-   "questionId": "has_this_problem_been_reported_b",
-   "text": "क्या पहले भी इसकी शिकायत की है?",
-   "en": "Has it been reported before?"
-  },
-  {
-   "kind": "answer",
-   "text": "हाँ जी, पिछले हफ्ते भी बताया था।",
-   "en": "Yes, I told them last week too.",
-   "expect": {
-    "has_this_problem_been_reported_b": true
+    "complaints": "डीलर हर बार यही कहता है कि बाकी बाद में देगा।"
    }
   },
   {
@@ -158,6 +197,16 @@
    "text": "बस, खत्म करो।",
    "en": "That's all, finish.",
    "command": "finish"
+  },
+  {
+   "kind": "command",
+   "questionId": "got_full_ration",
+   "text": "पाँच किलो कम मिला, तो पूरा राशन नहीं मिला।",
+   "en": "Five kilos were short, so she did not get the full ration.",
+   "shows": "the interviewer settles the contradiction the app flagged",
+   "expect": {
+    "got_full_ration": false
+   }
   },
   {
    "kind": "command",

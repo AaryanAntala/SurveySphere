@@ -18,10 +18,17 @@ const SPEAKERS = new Set(
   'aditya ritu ashutosh priya neha rahul pooja rohan simran kavya amit dev ishita shreya ratan varun manan sumit roopa kabir aayan shubh advait anand tanya tarun sunny mani gokul vijay shruti suhani mohit kavitha rehan soham rupali'.split(' '),
 )
 
-export async function speak(text: string, language: string, voice?: string): Promise<Audio | null> {
+const cacheKey = (text: string, language: string, voice?: string) => {
   const lang = language.split('-')[0].toLowerCase()
   const speaker = voice ? (VOICES[voice] ?? (SPEAKERS.has(voice) ? voice : undefined)) : undefined
-  const key = `${lang}\u0000${speaker ?? ''}\u0000${text}`
+  return { lang, speaker, key: `${lang}\u0000${speaker ?? ''}\u0000${text}` }
+}
+
+/** Already made: serving it again costs no provider credits (the rate limit skips it). */
+export const isCached = (text: string, language: string, voice?: string) => cache.has(cacheKey(text, language, voice).key)
+
+export async function speak(text: string, language: string, voice?: string): Promise<Audio | null> {
+  const { lang, speaker, key } = cacheKey(text, language, voice)
   const hit = cache.get(key)
   if (hit) return hit
   // Indian languages: Sarvam's voices are native speakers (ElevenLabs' native library voices need a paid

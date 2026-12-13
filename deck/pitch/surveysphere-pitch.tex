@@ -20,7 +20,7 @@
 \hypersetup{
   pdftitle={SurveySphere: voice-first surveys for India},
   pdfauthor={Aaryan Antala, Nirbhay Sharma, Kanav Bhardwaj (IIIT-Bangalore)},
-  pdfsubject={Pitch deck: problem, users, solution, product, proof, dependencies, launch plan},
+  pdfsubject={Pitch deck: problem, buyer and market, solution, product, voice as evidence, competition, dependencies, risks, launch plan, moonshot},
   pdfkeywords={SurveySphere, voice-first, survey, India, Sarvam AI, ElevenLabs, Claude Haiku, Groq}
 }
 \XeTeXgenerateactualtext=1 % keeps Indian-script words exact when the PDF text is copied or extracted
@@ -81,6 +81,14 @@
   \fill[card, rounded corners=10pt] (#1,#2) rectangle ++(#3,-#4);
   \node[t, text width=#3pt-32pt] at (#1+16,#2-16) {{\fs{30}{34}\extrabold #5}\par\vspace{6pt}{\fs{12}{16}\color{muted}#6}};
 }
+% A competition-table row: top y, tool, live in person?, Indian languages, audio + words, price.
+\newcommand{\crow}[6]{%
+  \node[t, text width=104pt] at (80,#1) {\fs{14}{17}\semibold #2};
+  \node[t, text width=196pt] at (196,#1) {\fs{12}{15.5}#3};
+  \node[t, text width=140pt] at (404,#1) {\fs{12}{15.5}#4};
+  \node[t, text width=186pt] at (556,#1) {\fs{12}{15.5}#5};
+  \node[t, text width=134pt] at (754,#1) {\fs{12}{15.5}#6};
+}
 % The app's mark: circle with five sound bars. #1 centre, #2 radius.
 \newcommand{\brandmark}[2]{%
   \fill[ink] (#1) circle (#2);
@@ -111,7 +119,7 @@
   \node[tc, text=soft] at (480,346) {\fs{46}{52}\bfseries The form fills itself.};
   \node[tc, text width=660pt, text=muted] at (480,280) {\fs{17}{25}A voice-first survey app for India. Interview in any Indian language;\\ every answer fills the form, with the respondent's own words and audio as proof.};
   \node[tc, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (480,210) {\fs{12.5}{15}\semibold One tap to listen \,·\, {\deva हिंदी} \,·\, English \,·\, Hinglish \,·\, {\kann ಕನ್ನಡ} \,·\, {\tamil தமிழ்}};
-  \node[tc, text=muted] at (480,172) {\fs{12.5}{15}Live demo: \href{https://16-4-158-202.sslip.io}{\semibold\color{ink}16-4-158-202.sslip.io} \,·\, log in as Aaryan, password demo123};
+  \node[tc, text=muted] at (480,172) {\fs{12.5}{15}Live demo: \href{https://13-235-169-251.sslip.io}{\semibold\color{ink}13-235-169-251.sslip.io} \,·\, log in as Aaryan, password demo123};
   \waveform{128}
   \node[tc] at (480,90) {\fs{15}{18}\semibold Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj};
   \node[tc, text=muted] at (480,66) {\fs{12.5}{15}IIIT-Bangalore \,·\, Scaler × Wispr Flow, India Runs on Voice \,·\, Public infrastructure and civic services};
@@ -150,22 +158,23 @@
 \end{slide}
 
 % =====================================================================================
-% 4. Who it is for: six numbered cards
+% 4. Who pays: the buyer, the check they already pay for, and the market in verified numbers
 \begin{slide}
-  \head{Who it is for}{Over 50 lakh people in India collect survey data, and almost all of them type it.}
-  \foreach \x/\y/\k/\a/\n/\d in {
-      64/384/1/{Students}/{4.33 crore}/{in higher education, across 45,473 colleges: projects, campus and market surveys.},
-      348/384/2/{PhD and research scholars}/{2.12 lakh}/{plus 15.98 lakh faculty running field research.},
-      632/384/3/{Schools}/{14.71 lakh}/{student, parent and community surveys.},
-      64/232/4/{NGOs and health programmes}/{2.2 lakh+ NGOs}/{baselines, beneficiary follow-ups and health assessments.},
-      348/232/5/{Health workers}/{21 lakh}/{ASHA (10.4 lakh) and Anganwadi (10.6 lakh) workers recording home visits.},
-      632/232/6/{Government surveyors}/{30 lakh+}/{Census 2027 field staff, and national surveys such as NFHS.}} {
-    \fill[card, rounded corners=10pt] (\x,\y) rectangle ++(264,-140);
-    \fill[ink] (\x+28,\y-28) circle (12);
-    \node[text=white, inner sep=0] at (\x+28,\y-28) {\fs{12}{12}\extrabold \k};
-    \node[anchor=west, inner sep=0, text width=200pt] at (\x+50,\y-28) {\fs{14}{17}\semibold \a};
-    \node[t, text width=232pt] at (\x+16,\y-52) {{\fs{26}{30}\extrabold \n}\par\vspace{5pt}{\fs{12}{16.5}\color{muted}\d}};
-  }
+  \head{Who pays}{Survey agencies, NGOs and research teams already pay to re-check interviews. We let a supervisor check them from a desk.}
+  % Source: dimewiki.worldbank.org/Back_Checks ; data.poverty-action.org/data-quality/backchecks.html (back-check 10-20%)
+  \card{64}{384}{380}{136}{Today: back-checks}{Standard practice is to re-visit or re-call 10--20\% of respondents, to confirm the interview happened and the answers hold.}
+  \card{64}{236}{380}{136}{With SurveySphere}{Every answer carries an audio clip and the respondent's exact words, and every interview gets an OK or Back-check verdict, so a supervisor checks from a desk.}
+  % Source: socialsamosa.com/report/india-research-insights-industry-growth-size-in-fy2025-10975339 (MRSI, FY25, +10.9%)
+  \numcard{464}{384}{212}{136}{₹29,008 cr}{India's market research industry in FY25, growing 10.9\% a year (MRSI).}
+  % Source: theindiaforum.in/public-policy/enumerators-and-new-private-customised-survey-industry-india (one interviewee's estimate)
+  \numcard{684}{384}{212}{136}{1--2 lakh}{private survey enumerators, paid ₹900--1,100 a day. A single industry estimate.}
+  % Source: business-standard.com/india-news/census-2027-cabinet-announcement-budget-dates-125121200772_1.html
+  \numcard{464}{236}{212}{136}{30 lakh}{field staff for Census 2027, India's first digital census.}
+  % Source: vikaspedia.in ASHA page, June 2024 (secondary source; federation figure 10,22,265)
+  \numcard{684}{236}{212}{136}{10.29 lakh}{ASHA health workers recording home visits (June 2024, secondary source).}
+  \fill[card, rounded corners=10pt] (64,88) rectangle (896,40);
+  % TODO (team): replace the pricing placeholder once the first NGO pilot agrees a price
+  \node[anchor=west, inner sep=0, text width=800pt] at (80,64) {\fs{12.5}{16}\semibold First customers: \mdseries survey agencies, NGOs and research teams that run back-checks. \semibold Pilot pricing: \mdseries per interview, TBD with first NGO; free for students, annual plans for government.};
 \end{slide}
 
 % =====================================================================================
@@ -199,7 +208,7 @@
   \node[t, text width=252pt, text=muted] at (336,84) {\fs{11}{15}``Eight to ten thousand'' becomes ₹9,000. Each value keeps its words and audio.};
   % Voice control.
   \fill[card, rounded corners=10pt] (624,220) rectangle (896,44);
-  \node[t, text width=240pt] at (640,204) {{\fs{14}{18}\semibold Speak to control it}\par\vspace{8pt}{\fs{12.5}{17}\color{muted}``agla sawaal'' \,→ next question\par\vspace{5pt}``galat ho gaya'' \,→ undo\par\vspace{5pt}``khatam karo'' \,→ finish\par\vspace{5pt}``haan'' \,→ confirm and save}\par\vspace{6pt}{\fs{11}{15}\color{soft}Before you finish, it says what is missing or contradicts.}};
+  \node[t, text width=240pt] at (640,204) {{\fs{14}{18}\semibold Hands-free, start to finish}\par\vspace{8pt}{\fs{12.5}{17}\color{muted}``agla sawaal'' \,→ next question\par\vspace{5pt}``khatam karo'' \,→ finish\par\vspace{5pt}``sahi hai?'' ``haan'' \,→ save}\par\vspace{6pt}{\fs{11}{15}\color{soft}At the end it re-asks gaps aloud and reads answers back. Commands work in 8 Indian languages and English.}};
 \end{slide}
 
 % =====================================================================================
@@ -220,7 +229,7 @@
     \draw[ink, line width=1.5pt, -stealth] (\ax+8,322) -- (\ax+34.67,322);
   }
   \node[t, text width=832pt, text=muted] at (64,244) {\fs{12.5}{17}It can also ask each question aloud in the respondent's language, in Sarvam AI Bulbul's native Indian voices.};
-  \node[t, text=soft] at (64,212) {\seclabel{Measured on our own test runs, November 2026}};
+  \node[t, text=soft] at (64,212) {\seclabel{Measured on our own synthetic test audio, November 2026}};
   \numcard{64}{192}{193}{120}{0.3 s}{to turn a spoken answer into text}
   \numcard{277}{192}{193}{120}{2 s}{to fill the whole form once the interview ends}
   \numcard{490}{192}{193}{120}{98\%}{of fields right, even in heavy background noise}
@@ -246,33 +255,54 @@
 \end{slide}
 
 % =====================================================================================
-% 8. One platform, data you can trust
+% 8. Voice is the evidence. Facts from the code: verdict and reason texts (server/src/integrity.ts),
+% shown in web/src/screens/ResponseDetail.tsx; unsure answers left blank (server/src/extract/rules.ts UNSURE);
+% quote check (server/src/sessions.ts). The verdict on this slide is an example, worded as the code words it.
 \begin{slide}
-  \head{One platform, data you can trust}{Everything an organisation needs to run voice surveys, and data it can rely on.}
-  \node[t, text=soft] at (64,384) {\seclabel{What you get}};
-  \foreach \r/\a/\b in {
-      0/{Make a form in minutes}/{Type your questions, describe the form out loud, or start from a ready template.},
-      1/{Interview in any language}/{You ask the questions, or the app asks them in the respondent's own language.},
-      2/{Data in one language}/{Answers are saved in the form's language, with the original words kept alongside.},
-      3/{See progress}/{Interviews per day, completion, languages spoken and each interviewer's work.},
-      4/{Download everything}/{A spreadsheet with every answer, its exact words and its audio, ready for analysis.}} {
-    \pgfmathsetmacro{\ry}{360 - \r*60}
-    \draw[line] (64,\ry+10) -- (560,\ry+10);
-    \node[t, text width=496pt] at (64,\ry) {{\fs{14}{18}\semibold \a}\par\vspace{4pt}{\fs{12}{16.5}\color{muted}\b}};
-  }
-  \fill[card, rounded corners=10pt] (592,384) rectangle (896,64);
-  \node[t, text width=272pt] at (608,368) {\fs{16}{20}\semibold Why the data can be trusted};
-  \node[t, text width=260pt] at (622,334) {\fs{12.5}{17}%
-    \leavevmode\llap{\textbullet\enspace}Every answer is backed by the respondent's exact words, and the system checks they were really said.\par\vspace{14pt}
-    \leavevmode\llap{\textbullet\enspace}If an answer is unclear, the app asks again instead of guessing.\par\vspace{14pt}
-    \leavevmode\llap{\textbullet\enspace}Rules such as allowed ranges and contradictions are fixed code, not AI.\par\vspace{14pt}
-    \leavevmode\llap{\textbullet\enspace}Any hand edit is marked, and the recording behind every answer is one tap away.};
+  \head{Voice is the evidence}{The recording is not only how answers go in. It is the proof behind each answer, and it checks the whole interview.}
+  \node[t, text=soft] at (64,384) {\seclabel{One answer, as a supervisor sees it}};
+  \fill[card, rounded corners=10pt] (64,362) rectangle (464,200);
+  \node[t, text=muted] at (80,346) {\fs{12}{15}Monthly income};
+  \node[t] at (80,326) {\fs{30}{34}\extrabold ₹9,000};
+  \node[t, text width=368pt] at (80,278) {\fs{13.5}{19}``\dots mahine ke aath-das hazaar aa jaate hain.''};
+  \fill[ink] (80,230) -- ++(0,-12) -- ++(10,6) -- cycle;
+  \node[anchor=west, inner sep=0, text=muted] at (98,224) {\fs{12}{15}Respondent's own words \,·\, audio clip, one tap to replay};
+  \card{64}{184}{400}{140}{Never guessed}{Unsure answers such as ``pata nahi, shayad'' are left blank and asked again. A value must quote words really said, or it is dropped. Hand edits are marked.}
+  \node[t, text=soft] at (484,384) {\seclabel{Interview check, on every interview}};
+  \fill[card, rounded corners=10pt] (484,362) rectangle (896,200);
+  \node[t] (chk) at (500,346) {\fs{14}{18}\semibold Interview check:};
+  \node[anchor=west, fill=ink, text=white, rounded corners=9pt, inner xsep=10pt, inner ysep=4pt] at ([xshift=8pt]chk.east) {\fs{12.5}{15}\semibold Back-check};
+  \node[anchor=north east, inner sep=0, text=soft] at (880,344) {\fs{11}{14}Example};
+  \node[t, text width=364pt] at (516,312) {\fs{12}{16.5}\color{muted}%
+    \leavevmode\llap{\textbullet\enspace}The respondent said 5\% of the words (31 words of 620). Expected at least 8\%.\par\vspace{8pt}
+    \leavevmode\llap{\textbullet\enspace}2 answers came from the interviewer's words, not the respondent's.};
+  \card{484}{184}{412}{140}{Flagged for a back-check when}{%
+    \leavevmode\llap{\textbullet\enspace}the respondent said under 8\% of the words\par
+    \leavevmode\llap{\textbullet\enspace}2 or more answers came from the interviewer's own words\par
+    \leavevmode\llap{\textbullet\enspace}answers took under 4 s each\par
+    \leavevmode\llap{\textbullet\enspace}half or more were typed, with no quote or clip}
 \end{slide}
 
-
+% =====================================================================================
+% 9. Competition. Sources: market-rivals.md section 3 (surveycto.com/plans; Kobo and CommCare prices from
+% aggregators, marked unverified; Edesy price is the vendor's claim). Our language count: README Accuracy section.
+\begin{slide}
+  \head{Competition}{Kobo and SurveyCTO transcribe audio after the interview; Edesy only makes robot phone calls. We found no other tool that fills the form live, in person, in Indian languages.}
+  \foreach \cx/\cw/\h in {80/104/{Tool}, 196/196/{Fills the form live in an in-person interview?}, 404/140/{Indian languages}, 556/186/{Audio and exact words behind each answer}, 754/134/{Price}}
+    \node[t, text width=\cw pt, text=soft] at (\cx,384) {\fs{12}{15}\semibold \h};
+  \fill[card, rounded corners=10pt] (64,108) rectangle (896,56);
+  \foreach \r in {0,...,4} \draw[line] (64,348-\r*48) -- (896,348-\r*48);
+  \crow{340}{ODK}{No. A typed form; it can record audio}{Form text in any script}{Audio only, no transcript}{Free, open source}
+  \crow{292}{KoboToolbox}{No. Transcribes audio after collection}{Partly, through Google speech}{Audio and transcript, added after}{Free tier; \$159--289/mo (unverified)}
+  \crow{244}{SurveyCTO}{No. AI transcription after collection}{Through a cloud provider}{Audio audits and transcript after, paid credits}{\$225--630/mo, billed yearly}
+  \crow{196}{CommCare}{No. No voice product found}{Yes, in the app text}{No}{Free tier; \$120--1,200/mo (unverified)}
+  \crow{148}{Edesy}{No. Robot phone calls, no interviewer}{11+ Indian languages}{Not found}{From \$0.04/min (vendor claim)}
+  % TODO (team): replace "price TBD" once the first NGO pilot agrees a price
+  \crow{100}{SurveySphere}{\semibold Yes. Fills the form as people talk}{\semibold 11 Indian languages and Hinglish}{\semibold A clip and exact quote per answer}{\semibold Pilot: per interview, price TBD}
+\end{slide}
 
 % =====================================================================================
-% 11. What it depends on: the services (top), and the plan if they get costly or stop (bottom)
+% 10. What it depends on: the services (top), and the plan if they get costly or stop (bottom)
 \begin{slide}
   \head{What it depends on}{The voice and AI services we use, and our plan if they get costly or stop working.}
   \tikzset{main/.style={fill=ink, text=white, rounded corners=13pt, inner xsep=12pt, inner ysep=7pt, font=\fs{12.5}{15}\semibold},
@@ -300,7 +330,30 @@
   \ncard{64}{186}{193}{142}{1}{It switches by itself}{Speech, form filling and voices all have backups. If one is slow or down, the next takes over.}
   \ncard{277}{186}{193}{142}{2}{Our own GPU}{Open models (Whisper, Qwen) can run on our own GPU, with no cost per use.}
   \ncard{490}{186}{193}{142}{3}{Very little paid AI}{One AI call per interview; only answers are transcribed; spoken questions are reused.}
-  \ncard{703}{186}{193}{142}{4}{Works with no paid AI}{With no AI key at all, built-in rules still filled 94\% of fields in our tests.}
+  \ncard{703}{186}{193}{142}{4}{Works with no paid AI}{With no AI key at all, built-in rules still filled 94\% of fields on our own test set.}
+\end{slide}
+
+% =====================================================================================
+% 11. Risks. Speaker-label row: signals 1-2 in server/src/integrity.ts use speakers; flip via PATCH log entry (web/src/lib/api.ts).
+% Facts from the code: LOW_CONFIDENCE re-ask (server/src/rules/engine.ts), quote check
+% (server/src/sessions.ts), providers (README "How it works"), self-hosted Whisper (gpu-stt/app.py).
+\begin{slide}
+  \head{Risks}{Six things that could stop us, what we already do about each, and what is still open.}
+  \foreach \cx/\h in {64/{Risk}, 290/{What we do about it}, 776/{Status}}
+    \node[t, text=soft] at (\cx,384) {\seclabel{\h}};
+  \foreach \r/\a/\b/\c in {
+      0/{Accuracy on real field audio}/{Test audio is synthetic so far. Unsure answers are left blank and asked again; the interviewer confirms; a value that does not quote the transcript is dropped.}/{Open: real field audio next},
+      1/{Data residency and DPDP law}/{App and storage run on AWS Mumbai; speech and AI calls go to Sarvam, ElevenLabs, Anthropic, Groq and Gemini. Self-hosted Whisper keeps audio in-house.}/{Partly built: self-hosted Whisper},
+      2/{Offline and poor network}/{Needs a network today. Recording offline and filling when back online is on the roadmap, before any district pilot.}/{Open},
+      3/{Incumbents add transcription}/{Kobo and SurveyCTO transcribe after the interview. Our edge is the workflow: evidence per field, skip logic, contradiction checks, interview check, live.}/{Next: import ODK and Kobo forms},
+      4/{Interview check needs speaker labels}/{Two of its four signals need to know who spoke. The interviewer can flip a wrong speaker label; the speed and typed-answer signals need no labels.}/{Built},
+      5/{Depending on providers}/{Every step has backups in order (previous slide), down to built-in rules with no AI key and the browser's own speech.}/{Built}} {
+    \pgfmathsetmacro{\ry}{360 - \r*54}
+    \draw[line] (64,\ry+10) -- (896,\ry+10);
+    \node[t, text width=200pt] at (64,\ry) {\fs{14}{18}\semibold \a};
+    \node[t, text width=470pt] at (290,\ry) {\fs{12}{16.5}\color{muted}\b};
+    \node[t, text width=120pt] at (776,\ry) {\fs{12}{16.5}\semibold \c};
+  }
 \end{slide}
 
 % =====================================================================================
@@ -313,7 +366,7 @@
       0/{From day one}/{Research scholars and professors}/{We personally onboard 25 field research projects, from IIIT-Bangalore outwards. Consent and audio proof suit ethics review; exports go to Excel, R or Stata.}/{Every project brings a whole field team of interviewers with it.},
       1/{From day one}/{NGOs and field workers}/{We find NGOs running baselines and home visits through LinkedIn, NGO networks and CSR teams, and run free pilots against their typed forms.}/{Their surveyors already interview in local languages; we remove only the typing.},
       2/{Month 3 to 6}/{Health and government programmes}/{District pilots for health visits and welfare surveys, run with an implementing NGO and backed by our pilot results.}/{It runs in the phone's browser: no new devices, nothing to install.},
-      3/{Month 6 to 12}/{Institutions at scale}/{Universities, survey agencies and state departments. Before scaling we add offline recording; data already stays in India (AWS Mumbai).}/{Consent on record and data stored in India help pass privacy review.}} {
+      3/{Month 6 to 12}/{Institutions at scale}/{Universities, survey agencies and state departments. Before scaling we add offline recording and self-hosted speech, so audio stays in-house.}/{Consent is on record. App and storage run on AWS Mumbai; speech and AI calls go to outside providers unless self-hosted.}} {
     \pgfmathsetmacro{\ry}{360 - \r*70}
     \draw[line] (64,\ry+10) -- (896,\ry+10);
     \node[t, text width=100pt] at (64,\ry) {\fs{12.5}{16}\semibold\color{soft}\w};
@@ -326,27 +379,21 @@
 \end{slide}
 
 
+
 % =====================================================================================
-% 13. How we grow
+% 13. Moonshot. Sources (market-rivals.md): Census 2027 business-standard.com/india-news/census-2027-cabinet-announcement-budget-dates-125121200772_1.html ;
+% NFHS-6 theprint.in/india/national-family-health-survey-6-a-comprehensive-snapshot-of-indias-health-and-well-being/1603330 ;
+% PLFS mospi.gov.in/sites/default/files/press_release/Press_note_changes_sample_design_Final.pdf ; back-checks dimewiki.worldbank.org/Back_Checks
 \begin{slide}
-  \head{How we grow}{Every survey we run should bring in the next user.}
-  \node[t, text=soft] at (64,384) {\seclabel{Channels}};
-  \foreach \r/\a/\b in {
-      0/{LinkedIn}/{Videos of an interview filling itself, aimed at researchers, NGO leaders and CSR teams.},
-      1/{Instagram and YouTube reels}/{``A whole survey in Tamil in 60 seconds'': short demos field workers forward on WhatsApp.},
-      2/{Where they already meet}/{Live demos at research conferences, NGO networks and development-sector forums.},
-      3/{Ready-made templates}/{Household, health visit, ration check and consent forms, easy to copy.},
-      4/{Team invites}/{Every researcher or NGO invites its whole field team, and each team brings the next.}} {
-    \pgfmathsetmacro{\ry}{360 - \r*64}
-    \draw[line] (64,\ry+10) -- (450,\ry+10);
-    \node[t, text width=386pt] at (64,\ry) {{\fs{14}{18}\semibold \a}\par\vspace{4pt}{\fs{12}{16.5}\color{muted}\b}};
-  }
-  \node[t, text=soft] at (490,384) {\seclabel{How it pays for itself}};
-  \card{490}{366}{406}{78}{Free}{For students and individual researchers, with free interviews every month.}
-  \card{490}{278}{406}{78}{Pay per interview}{For NGOs and institutions: pay only for the interviews you run.}
-  \card{490}{190}{406}{78}{Annual plans}{For government and large teams, with the option to run it on their own servers.}
-  \node[t, text=soft] at (490,96) {\seclabel{Next on the roadmap}};
-  \node[t, text width=406pt, text=muted] at (490,78) {\fs{12}{16.5}Import existing ODK and KoboToolbox forms, and record offline on phones.};
+  \head{Moonshot}{Every public survey, checked from its own voice.}
+  \numcard{64}{384}{193}{120}{30 lakh}{field staff will collect Census 2027 data}
+  \numcard{277}{384}{193}{120}{6,79,238}{households in one health survey (NFHS-6, 2023--24)}
+  \numcard{490}{384}{193}{120}{2,70,472}{households a year in the labour survey (PLFS, 2025)}
+  \numcard{703}{384}{193}{120}{10--20\%}{of interviews are re-checked today; the rest never are}
+  \ncard{64}{244}{264}{164}{1}{Today, built}{Any questionnaire, 11 Indian languages, a quote and clip behind every answer, and an interview check on every interview.}
+  \ncard{348}{244}{264}{164}{2}{Next, future}{Self-hosted speech so audio stays in India, and offline capture on the phone for patchy networks.}
+  \ncard{632}{244}{264}{164}{3}{Moonshot, future}{Surveys at Census scale where every answer traces to the respondent's own words, and every interview is checked, not a sample.}
+  \foreach \ax in {328,612} \draw[ink, line width=1.5pt, -stealth] (\ax+3,216) -- (\ax+17,216);
 \end{slide}
 
 % =====================================================================================
@@ -356,12 +403,13 @@
   \foreach \r/\a/\b in {
       0/{Product}/{A voice-first survey app: talk in any Indian language and the form fills itself, with quote and audio proof.},
       1/{Problem}/{Surveys across India are filled in by hand: slow, tiring, and with no record of what was said.},
-      2/{Users}/{Students, PhD scholars, schools, NGOs, health workers and government surveyors: over 50 lakh people.},
+      % Sources: back-checks dimewiki.worldbank.org/Back_Checks; enumerators theindiaforum.in (single estimate)
+      2/{Buyer}/{Survey agencies, NGOs and research teams that re-check 10--20\% of interviews; 1--2 lakh private enumerators (one estimate).},
       3/{Depends on}/{Sarvam AI for Indian speech and voices, ElevenLabs Scribe for who said what, Claude Haiku 5.5 to fill the form.},
-      4/{Low cost}/{One AI call per interview, cached voices, and open models that can run on our own GPU.},
-      5/{Proof}/{0.3 s per answer to text, the whole form in 2 s, 98\% of fields right even in heavy noise.},
+      4/{Interview check}/{Each interview gets OK or Back-check from its own recording, in plain code with no AI calls.},
+      5/{Proof}/{0.3 s per answer to text, the whole form in 2 s, 98\% of fields right in heavy noise (synthetic test audio).},
       6/{Launch}/{Researchers, field workers and NGOs from day one, via direct outreach and social media; then government.},
-      7/{Live demo}/{\href{https://16-4-158-202.sslip.io}{16-4-158-202.sslip.io}: log in as Aaryan, password demo123, or watch the demo interview at /demo.}} {
+      7/{Live demo}/{\href{https://13-235-169-251.sslip.io}{13-235-169-251.sslip.io}: log in as Aaryan, password demo123, or watch the demo interview at /demo.}} {
     \pgfmathsetmacro{\ry}{380 - \r*40}
     \draw[line] (64,\ry+10) -- (896,\ry+10);
     \node[t, text width=140pt] at (64,\ry) {\fs{13.5}{17}\semibold \a};
@@ -377,8 +425,8 @@
   \node[anchor=base west, inner sep=0] at (\gx+48,409) {\fs{28}{28}\extrabold SurveySphere};
   \node[tc] at (480,380) {\fs{56}{62}\bfseries Thank you.};
   \node[tc, text width=660pt, text=muted] at (480,300) {\fs{17}{25}Talk with the respondent. The form fills itself,\\ in any Indian language, with proof for every answer.};
-  \node[tc, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (480,236) {\fs{12.5}{15}\semibold Try it live: \href{https://16-4-158-202.sslip.io}{\color{white}16-4-158-202.sslip.io} \,·\, log in as Aaryan, password demo123};
-  \node[tc, text=muted] at (480,196) {\fs{12.5}{15}Watch a demo interview, no login needed: \href{https://16-4-158-202.sslip.io/demo}{\semibold\color{ink}16-4-158-202.sslip.io/demo}};
+  \node[tc, fill=ink, text=white, rounded corners=13pt, inner xsep=14pt, inner ysep=8pt] at (480,236) {\fs{12.5}{15}\semibold Try it live: \href{https://13-235-169-251.sslip.io}{\color{white}13-235-169-251.sslip.io} \,·\, log in as Aaryan, password demo123};
+  \node[tc, text=muted] at (480,196) {\fs{12.5}{15}Watch a demo interview, no login needed: \href{https://13-235-169-251.sslip.io/demo}{\semibold\color{ink}13-235-169-251.sslip.io/demo}};
   \waveform{146}
   \node[tc] at (480,100) {\fs{15}{18}\semibold Aaryan Antala \,·\, Nirbhay Sharma \,·\, Kanav Bhardwaj};
   \node[tc, text=muted] at (480,76) {\fs{12.5}{15}IIIT-Bangalore \,·\, Scaler × Wispr Flow, India Runs on Voice};
