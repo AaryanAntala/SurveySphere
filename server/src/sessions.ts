@@ -51,6 +51,8 @@ type Deps = {
 const YES = new Set(['true', 'yes', 'y', 'haan', 'han', 'ha', 'haa', 'ji', 'ji haan', 'हाँ', 'हां', '1'])
 const NO = new Set(['false', 'no', 'n', 'nahi', 'nahin', 'na', 'नहीं', '0'])
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 const norm = (s: string) => s.toLowerCase().normalize('NFC').replace(/\s+/g, ' ').trim()
 
 // Turns whatever a provider or a manual edit sent into a value of the question's type, or null.
@@ -251,8 +253,18 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       const language = picked ? body.language : 'hi'
       const name = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : undefined)
       if (viaLink && !name(body?.respondent)) throw new ApiError(400, 'name_required', 'Please type your name before starting')
+      // An interview recorded offline brings its own id, made on the phone: a sync retried after a dropped
+      // connection gets the same session back instead of a second one.
+      const id = typeof body?.id === 'string' && UUID.test(body.id) ? body.id.toLowerCase() : randomUUID()
+      const existing = store.get(id)?.session
+      if (existing) {
+        if (existing.formId !== survey.id || existing.ownerId !== (stored ? viewerId : undefined)) throw new ApiError(409, 'id_taken', 'This interview id is already in use')
+        return existing
+      }
+      // ...and its own start time (when consent was given and recording began), if it isn't in the future.
+      const started = typeof body?.startedAt === 'string' ? Date.parse(body.startedAt) : NaN
       const session: Session = {
-        id: randomUUID(),
+        id,
         surveyId: survey.id,
         formId: survey.id,
         ...(stored ? { ownerId: viaLink ? stored.ownerId : viewerId } : {}),
@@ -265,7 +277,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         answers: {},
         prompts: [],
         turns: 0,
-        createdAt: new Date().toISOString(),
+        createdAt: new Date(started <= Date.now() + 5 * 60_000 ? started : Date.now()).toISOString(),
       }
       refresh(session, survey)
       store.create(session)
@@ -364,11 +376,13 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
     // the background and the session shows it when ready (status processing → ready / failed).
     // Queued like a turn: Finish uploads while the last turn may still be saving, and that save
     // must not drop the new recording.
-    addRecording(id: string, audio: { data: Buffer; mime: string }, viewerId?: string): Promise<Session> {
+    // `key` (an offline sync's Idempotency-Key): an upload retried after a lost reply is kept only once.
+    addRecording(id: string, audio: { data: Buffer; mime: string }, viewerId?: string, key?: string): Promise<Session> {
       return enqueue(id, async () => {
         const { session, history } = load(id, viewerId)
+        if (key && session.recordings?.some((r) => r.key === key)) return session
         const clipId = store.saveClip(audio.data, session.id)
-        const rec: Recording = { clipId, status: 'processing', createdAt: new Date().toISOString() }
+        const rec: Recording = { clipId, status: 'processing', createdAt: new Date().toISOString(), ...(key ? { key } : {}) }
         session.recordings = [...(session.recordings ?? []), rec]
         store.save(session, history)
         void api.finishRecording(id, clipId)
@@ -469,7 +483,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         utterances: stt?.utterances,
         context: (session.log ?? []).slice(-2),
       }
-      const result: (ExtractResult & { provider: string | null }) | null = quick
+      const result: (ExtractResult & { provider: string | null; backup?: boolean }) | null = quick
         ? { updates: [], command: quick, unrelated: false, provider: 'commands' }
         : readOut
           ? { updates: [], command: null, unrelated: false, provider: 'question' }
@@ -517,6 +531,8 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
         transcript,
         sttProvider,
         llmProvider: result?.provider ?? null,
+        // Who answered because the provider before it failed: the app shows a "backup" chip.
+        backup: [stt?.backup && stt.provider, result?.backup && result.provider].filter((p): p is string => !!p),
         updates: applied,
         command,
         log: entries,

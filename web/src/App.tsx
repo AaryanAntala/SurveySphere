@@ -5,8 +5,9 @@ import { api } from './lib/api'
 import { stopPlayback } from './lib/player'
 import { stopSpeaking } from './lib/speak'
 import { loadUser, useAuth } from './lib/auth'
+import { refreshOutbox, startOffline, syncOutbox, useOnline } from './lib/offline'
 import { back, Link, match, navigate, usePath } from './lib/router'
-import type { Form, Health, Session } from './lib/types'
+import { tr, type Form, type Health, type Session } from './lib/types'
 import { About } from './screens/About'
 import { Analytics } from './screens/Analytics'
 import { Dashboard } from './screens/Dashboard'
@@ -14,6 +15,8 @@ import { Done } from './screens/Done'
 import { FormEditor } from './screens/FormEditor'
 import { Interview } from './screens/Interview'
 import { Login } from './screens/Login'
+import { OfflineInterview } from './screens/OfflineInterview'
+import { Outbox } from './screens/Outbox'
 import { Profile } from './screens/Profile'
 import { ResponseDetail } from './screens/ResponseDetail'
 import { Responses } from './screens/Responses'
@@ -31,7 +34,8 @@ export default function App() {
   const path = usePath()
   const auth = useAuth()
   const [health, setHealth] = useState<Health | null>(null)
-  const [offline, setOffline] = useState(false)
+  const [offline, setOffline] = useState(false) // online, but the server doesn't answer
+  const online = useOnline()
 
   // Leaving a page silences it: no question or consent keeps talking over the next screen.
   useEffect(() => {
@@ -41,8 +45,30 @@ export default function App() {
 
   useEffect(() => {
     loadUser()
-    api.health().then(setHealth).catch(() => setOffline(true))
   }, [])
+  useEffect(() => {
+    if (online)
+      api.health().then(
+        (h) => (setHealth(h), setOffline(false)),
+        () => setOffline(true),
+      )
+  }, [online])
+
+  // Interviews recorded offline upload at load or login (ones refused before are tried again once), when
+  // the network comes back, and every 30 s (a phone on 2G often says it's online while nothing gets through).
+  const uid = auth.status === 'in' ? auth.user.id : null
+  useEffect(() => {
+    void refreshOutbox()
+    if (!uid) return
+    const sync = () => void syncOutbox(uid)
+    void syncOutbox(uid, true)
+    window.addEventListener('online', sync)
+    const t = setInterval(sync, 30_000)
+    return () => {
+      window.removeEventListener('online', sync)
+      clearInterval(t)
+    }
+  }, [uid])
 
   const settings = <SettingsPage />
   const page = route(path, health, settings)
@@ -54,10 +80,16 @@ export default function App() {
 
   return (
     <div className="shell">
-      {offline && (
-        <p className="banner banner-top" role="alert">
-          Can’t reach the server. Check the connection, then reload.
+      {!online ? (
+        <p className="banner banner-top" role="status">
+          Offline. Interviews are saved on this phone and sync when the network is back.
         </p>
+      ) : (
+        offline && (
+          <p className="banner banner-top" role="alert">
+            Can’t reach the server. Check the connection, then reload.
+          </p>
+        )
       )}
       {page.auth && auth.status !== 'in' ? <div className="page-loading" aria-busy="true" /> : page.el}
     </div>
@@ -77,6 +109,8 @@ function route(path: string, health: Health | null, settings: ReactNode): Page {
   if (match('/analytics', path)) return { el: <Analytics />, auth: true }
   if (match('/profile', path)) return { el: <Profile />, auth: true }
   if (match('/about', path)) return { el: <About /> }
+  if (match('/outbox', path)) return { el: <Outbox />, auth: true }
+  if ((m = match('/offline/:id', path))) return { el: <OfflineInterview key={m.id} id={m.id} />, auth: true }
   if (match('/forms/new', path)) return { el: <FormEditor key="new" />, auth: true }
   if ((m = match('/forms/:id/edit', path))) return { el: <FormEditor key={m.id} formId={m.id} />, auth: true }
   if ((m = match('/forms/:id/responses', path))) return { el: <Responses formId={m.id} />, auth: true }
@@ -111,6 +145,7 @@ function Loading({ error, backTo = '/' }: { error?: string; backTo?: string }) {
 }
 
 function StartRoute({ formId, health }: { formId: string; health: Health | null }) {
+  const auth = useAuth()
   const [form, setForm] = useState<Form | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -126,6 +161,11 @@ function StartRoute({ formId, health }: { formId: string; health: Health | null 
         const s = await api.createSession({ formId: form.id, ...rest })
         sessionCache.set(s.id, s)
         navigate(`/interview/${s.id}?ask=${ask}&fill=${fill}`, { replace: true })
+      }}
+      onOffline={async ({ language, interviewer, respondent }) => {
+        if (auth.status !== 'in') return
+        const p = await startOffline({ userId: auth.user.id, formId: form.id, formTitle: tr(form.title, form.language), language, interviewer, respondent })
+        navigate(`/offline/${p.id}`, { replace: true })
       }}
     />
   )

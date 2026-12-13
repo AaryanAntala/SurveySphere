@@ -49,6 +49,7 @@ test('falls through errors and timeouts to the next provider', async () => {
     50,
   )
   assert.equal(r.provider, 'groq')
+  assert.equal(r.backup, true)
   assert.equal(r.command, 'finish')
 })
 
@@ -119,6 +120,7 @@ test('v2 output: speakers, translations, multi_choice codes', async () => {
   }
   const form = { ...survey, questions: [{ id: 'fuel', type: 'multi_choice', label: { hi: 'ईंधन' }, required: false, choices: [] }] } as any
   const r = await extractWith([llm('fake', true, async () => parseExtraction(raw))], { ...input, survey: form })
+  assert.equal(r.backup, undefined, 'the first ready provider answering is not a backup')
   assert.deepEqual(r.utterances, [
     { speaker: 'interviewer', text: 'खाना किस पर बनता है?', translation: 'What do you cook on?' },
     { speaker: 'respondent', text: 'गैस और लकड़ी दोनों' },

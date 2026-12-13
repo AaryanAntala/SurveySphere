@@ -10,7 +10,7 @@ import { has } from '../providers.js'
 
 export type Utterance = { speaker: string; text: string }
 export type Transcript = { text: string; language?: string; utterances?: Utterance[] }
-export type SttResult = Transcript & { provider: string }
+export type SttResult = Transcript & { provider: string; backup?: true } // backup: a ready provider before it failed
 type Stt = {
   name: string
   ready: () => boolean
@@ -210,6 +210,7 @@ export async function transcribe(
   timeoutMs?: number,
   hints?: SttHints,
 ): Promise<SttResult | null> {
+  let failed = false
   for (const p of chain) {
     if (!p.ready()) continue
     const start = Date.now()
@@ -219,8 +220,9 @@ export async function transcribe(
       const text = t.text.trim()
       logProvider('stt', p.name, Date.now() - start)
       if (!text) return null
-      return { provider: p.name, text, ...(t.language ? { language: t.language } : {}), ...(t.utterances ? { utterances: t.utterances } : {}) }
+      return { provider: p.name, text, ...(t.language ? { language: t.language } : {}), ...(t.utterances ? { utterances: t.utterances } : {}), ...(failed ? { backup: true as const } : {}) }
     } catch (e) {
+      failed = true
       logProvider('stt', p.name, Date.now() - start, e)
     }
   }

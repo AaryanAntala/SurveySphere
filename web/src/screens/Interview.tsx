@@ -7,9 +7,10 @@ import { api, applyLocal, PipelineUnavailable } from '../lib/api'
 import { conflicts, displayValue, missingRequired, statusOf, visibleQuestions } from '../lib/form'
 import { langName } from '../lib/languages'
 import { AnswerRecorder, audioContext } from '../lib/answer'
-import { Listener } from '../lib/listener'
+import { announce, buzz, earcon } from '../lib/cues'
+import { Listener, setHeard, useHeard } from '../lib/listener'
 import { RATE, RealtimeListener } from '../lib/realtime'
-import { preferredVoice, speak, stopSpeaking } from '../lib/speak'
+import { preferredVoice, speak, speaking, stopSpeaking, useSpeech } from '../lib/speak'
 import { tr, type Answer, type Form, type Health, type LogEntry, type Question, type Session, type TurnResult } from '../lib/types'
 
 type Toast = { id: number; text: string }
@@ -18,6 +19,7 @@ type DemoTurn = { kind: 'ask' | 'answer' | 'command'; text: string; en?: string;
 type Translated = Record<string, { label: string; choices?: Record<string, string> }>
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const smooth = (): ScrollBehavior => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
 // Network blips and 5xx get three tries (0.8 s, 1.6 s apart); a 4xx is a real answer and isn't retried.
 async function withRetry<T>(fn: () => Promise<T>, tries = 3): Promise<T> {
   for (let i = 1; ; i++) {
@@ -133,6 +135,36 @@ export function Interview({
     setFresh(new Set(ids))
     setTimeout(() => setFresh(new Set()), 1100)
   }
+
+  // A turn answered by a backup provider (the first choice failed): a chip in the ListenBar for 5 s.
+  const [backup, setBackup] = useState<string[] | null>(null)
+  const backupTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const runTurn = useCallback(async (...args: Parameters<typeof api.turn>) => {
+    const r = await api.turn(...args)
+    if (r.backup?.length) {
+      setBackup(r.backup)
+      clearTimeout(backupTimer.current)
+      backupTimer.current = setTimeout(() => setBackup(null), 5000)
+    }
+    return r
+  }, [])
+
+  // Live captions: the sentence the app is saying (speak.ts), else the words heard so far (listener.ts).
+  const speech = useSpeech()
+  const liveWords = useHeard()
+  useEffect(() => {
+    announce() // the screen reader's live region has to exist before its first message
+    setHeard('') // words heard on another screen aren't this interview's
+    return () => {
+      clearTimeout(backupTimer.current)
+      setHeard('')
+    }
+  }, [])
+  useEffect(() => {
+    if (!speech) return
+    setHeard('')
+    announce([speech.role === 'interviewer' ? 'Interviewer' : speech.role === 'respondent' ? 'Respondent' : 'Speaking', speech.text, speech.lang])
+  }, [speech])
 
   // ---- Read a question aloud in the respondent's language ----
   const respLang = session.language
@@ -251,7 +283,7 @@ export function Interview({
         // Realtime drafts aren't sent as text: the server transcribes the clip (right language and script).
         const input = seg.draft !== undefined ? { audio: seg.audio } : { audio: seg.audio, transcript: seg.transcript }
         const turnInput = { ...input, askedQuestionId, speaker: fromApp ? ('respondent' as const) : undefined, review: false }
-        const r = await withRetry(() => api.turn(sessionRef.current, turnInput)).catch((e) => {
+        const r = await withRetry(() => runTurn(sessionRef.current, turnInput)).catch((e) => {
           // Three tries failed: keep it so Finish can retry it, instead of losing the answer.
           if (!(e instanceof PipelineUnavailable) && (e as { status?: number }).status !== 422) failed.current.push(turnInput)
           setFailedCount(failed.current.length)
@@ -373,8 +405,16 @@ export function Interview({
     if (askingRef.current !== q.id) return // skipped, switched off or finished meanwhile
     // The recording never stopped: the answer starts 0.3 s before the question ended (people come in
     // on its last syllable), with no wait and no setup in between.
-    if (sttReady.current) return answerByRecording(q, token, Math.max(0, (answerRec.current?.now() ?? 0) - Math.round(RATE * 0.3)))
-    await sleep(400) // let the room go quiet: the end of our own voice isn't an answer
+    if (sttReady.current) {
+      const rec = answerRec.current
+      const from = Math.max(0, (rec?.now() ?? 0) - Math.round(RATE * 0.3))
+      // "Your turn" tone, unless they've already started answering. The recorder keeps it as silence.
+      if (rec?.quietFor(300)) rec.ignore(earcon('listen'))
+      return answerByRecording(q, token, from)
+    }
+    // The "your turn" tone plays, then the mic opens, so the tone is never heard as an answer. The wait
+    // also lets the room go quiet: the end of our own voice isn't an answer.
+    await sleep(Math.max(400, earcon('listen') + 100))
     if (askingRef.current !== q.id) return
     setAsking({ id: q.id, phase: 'listening' })
     listeningFor.current = q.id
@@ -397,7 +437,8 @@ export function Interview({
     const retried = retriedFor.current === q.id
     const moveOn = (answered: boolean) => {
       listeningFor.current = null
-      if (!answered) skipped.current.add(q.id) // comes back once at the end if required
+      if (answered) rec.ignore(earcon('caught')) // they've stopped talking (see below); kept as silence
+      else skipped.current.add(q.id) // comes back once at the end if required
       askQuestion(nextToAsk())
     }
     const askAgain = async () => {
@@ -434,6 +475,7 @@ export function Interview({
       setAsking((a) => (a && a.id === q.id ? { ...a, phase: 'filling' } : a))
       const r = await fillFrom(q, piece.audio)
       if (!live()) return
+      if (r.transcript) setHeard(r.transcript, true, respLang)
       if (r.answer) {
         setAsking((a) => (a && a.id === q.id ? { ...a, got: displayValue(q, r.answer!, formLang), heard: undefined } : a))
         // Let them finish the sentence before the next question; anything more they add fills too.
@@ -455,7 +497,7 @@ export function Interview({
     setBusy((b) => b + 1)
     const input = { audio, askedQuestionId: q.id, speaker: 'respondent' as const, review: false }
     try {
-      const r = await withRetry(() => api.turn(sessionRef.current, input))
+      const r = await withRetry(() => runTurn(sessionRef.current, input))
       applySession(r.session)
       if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
       if (r.log?.length) setLog((l) => [...l, ...r.log!])
@@ -481,7 +523,10 @@ export function Interview({
     const tick = () => {
       if (askingRef.current !== id || listeningFor.current !== id) return
       const h = heard.current
-      if (h.filled && h.pending === 0 && Date.now() - h.filledAt > 1500) return void askQuestion(nextToAsk())
+      if (h.filled && h.pending === 0 && Date.now() - h.filledAt > 1500) {
+        earcon('caught')
+        return void askQuestion(nextToAsk())
+      }
       retry.current = setTimeout(tick, 250)
     }
     retry.current = setTimeout(tick, 250)
@@ -586,7 +631,7 @@ export function Interview({
         } else {
           try {
             // A closing turn with a questionId re-answers that question (settling a flagged contradiction).
-            const r = await api.turn(sessionRef.current, { transcript: t.text, askedQuestionId: t.questionId })
+            const r = await runTurn(sessionRef.current, { transcript: t.text, askedQuestionId: t.questionId })
             applySession(r.session)
             if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
             onCommand.current(r.command)
@@ -637,6 +682,7 @@ export function Interview({
 
   useEffect(() => {
     if (mode !== 'listen' || demo) return
+    if (!guidedRef.current) earcon('listen') // before the mic opens; app-asks plays it after each question
     startListening().then(() => {
       if (guidedRef.current) askQuestion(nextToAsk())
     })
@@ -691,18 +737,40 @@ export function Interview({
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [micBlocked, startListening])
+  // The mic button and Space. Barge-in: while the app talks, it stops it (an app-asked question then
+  // listens) and resumes listening if paused. Tones are never recorded: the stop tone plays after the
+  // mic has paused, and the mic resumes only once the start tone has played.
+  const resuming = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const micTap = () => {
+    if (speaking()) {
+      stopSpeaking()
+      if (!paused) return
+    }
+    if (!paused) {
+      togglePause()
+      return void earcon('caught')
+    }
+    if (resuming.current) return
+    resuming.current = setTimeout(() => {
+      resuming.current = undefined
+      if (demo || listener.current || answerRec.current) togglePause() // not after Finish closed the mic meanwhile
+    }, earcon('listen'))
+  }
+  const micTapRef = useRef(micTap)
+  micTapRef.current = micTap
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName
-      if (e.code === 'Space' && mode === 'listen' && !['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(tag)) {
+      const el = e.target as HTMLElement
+      if (e.key === 'Escape' && speaking()) return stopSpeaking() // an app-asked question then listens
+      if (e.code === 'Space' && mode === 'listen' && !demo && !['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(el?.tagName) && !el?.isContentEditable) {
         e.preventDefault()
-        togglePause()
+        micTapRef.current()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mode, togglePause])
+  }, [mode, demo, togglePause])
 
   // ---- Derived form state ----
   const qs = useMemo(() => visibleQuestions(form, session.answers), [form, session.answers])
@@ -717,6 +785,25 @@ export function Interview({
   const unsure = qs.filter((q) => statusOf(q, session, conflictIds) === 'unsure')
   const answered = qs.filter((q) => session.answers[q.id]).length
   const next = missing[0]
+  // New answers and new conflicts (not what was there on opening): said to screen readers, felt on phones.
+  const seen = useRef<{ keys: Record<string, string>; conflicts: Set<string> } | null>(null)
+  useEffect(() => {
+    const keys = Object.fromEntries(Object.entries(session.answers).map(([id, a]) => [id, `${a.turn}|${JSON.stringify(a.value)}`]))
+    const prev = seen.current
+    seen.current = { keys, conflicts: new Set(found.map((c) => c.id)) }
+    if (!prev) return
+    const filled = qs.filter((q) => keys[q.id] && keys[q.id] !== prev.keys[q.id])
+    const clashes = found.filter((c) => !prev.conflicts.has(c.id))
+    const check = [...clashes.map((c) => L(c.message)), ...filled.filter((q) => statusOf(q, session, conflictIds) === 'unsure').map((q) => L(q.label))]
+    const lines: Parameters<typeof announce> = []
+    if (filled.length)
+      lines.push(['Filled', filled.length > 3 ? `${filled.length} answers` : filled.map((q) => `${L(q.label)} = ${displayValue(q, session.answers[q.id], formLang)}`).join('; '), formLang])
+    if (check.length) lines.push(['Needs checking', check.join('; '), formLang])
+    if (lines.length) announce(...lines)
+    if (clashes.length) buzz([15, 80, 15])
+    else if (filled.some((q) => session.answers[q.id].source === 'voice')) buzz(15)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.answers])
   const stillToAsk = checklist.filter((id) => !session.answers[id] || statusOf(form.questions.find((q) => q.id === id)!, session, conflictIds) === 'unsure')
 
   const edit = async (q: Question, value: Answer['value'], code?: string) => {
@@ -753,7 +840,7 @@ export function Interview({
     setPaused(false)
     setMicBlocked(false)
     setLevel(0)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: 0, behavior: smooth() })
     // Answers still being processed aren't missing: wait for them (the screen says the form is filling).
     await sleep(demo ? 0 : 1300) // the last sentence is still being committed
     if (demo && demoQueue.current.length) {
@@ -762,7 +849,7 @@ export function Interview({
       setFilling({ done: 0, total: parts.length })
       for (let i = 0; i < parts.length; i++) {
         try {
-          const r = await api.turn(sessionRef.current, parts[i])
+          const r = await runTurn(sessionRef.current, parts[i])
           applySession(r.session)
           if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
         } catch {
@@ -796,7 +883,7 @@ export function Interview({
           .map((e) => e.text)
           .join('\n')
         try {
-          const r = await api.turn(sessionRef.current, { transcript })
+          const r = await runTurn(sessionRef.current, { transcript })
           applySession(r.session)
           if (r.session.log?.length) setLog(r.session.log)
           markFresh(r.updates.map((u) => u.questionId))
@@ -824,7 +911,7 @@ export function Interview({
           .join('\n')
         if (transcript) {
           try {
-            const r = await api.turn(sessionRef.current, { transcript })
+            const r = await runTurn(sessionRef.current, { transcript })
             applySession(r.session)
             if (r.session.log?.length) setLog(r.session.log)
             markFresh(r.updates.map((u) => u.questionId))
@@ -858,6 +945,11 @@ export function Interview({
   // 2. Then it reads back the first few answers and listens: "haan" saves, a correction fills and is read
   //    back again, a bare "no" asks those questions again. Two read-backs at most; Save always works.
   const [voiceStep, setVoiceStep] = useState<'reading' | 'listening' | null>(null)
+  const listeningNow = !demo && !speech && ((mode === 'listen' && !paused && (!guided || asking?.phase === 'listening')) || voiceStep === 'listening')
+  useEffect(() => {
+    if (listeningNow) announce(['Listening'])
+    else if (paused && mode === 'listen' && !demo) announce(['Paused'])
+  }, [listeningNow, paused, mode, demo])
   const followedUp = useRef(false)
   const readBacks = useRef(0)
   const reviewToken = useRef(0)
@@ -879,6 +971,7 @@ export function Interview({
   // One reply: a clip for the speech-to-text server, else Chrome's words. Null on silence or cancel.
   const hearOnce = async (): Promise<{ audio?: Blob; transcript?: string } | null> => {
     hearing.current()
+    await sleep(earcon('listen')) // the tone ends before the mic opens
     if (sttReady.current) {
       const rec = await AnswerRecorder.open(setLevel, () => {}, listener.current?.mic)
       if (!rec) return null
@@ -964,7 +1057,7 @@ export function Interview({
     setFilling({ done: 0, total: parts.length })
     for (let i = 0; i < parts.length; i++) {
       try {
-        const r = await withRetry(() => api.turn(sessionRef.current, parts[i]))
+        const r = await withRetry(() => runTurn(sessionRef.current, parts[i]))
         r.command = null
         addTurn(r)
       } catch {
@@ -986,6 +1079,7 @@ export function Interview({
   const save = async () => {
     stopVoiceReview()
     const done = await api.confirm(session).catch(() => ({ ...session, status: 'confirmed' as const }))
+    announce(['Saved']) // the announcer outlives this screen, so it's still heard on the next one
     onDone(done)
   }
 
@@ -998,7 +1092,7 @@ export function Interview({
   }
 
   const jumpTo = (id: string) => {
-    requestAnimationFrame(() => document.getElementById(`f-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
+    requestAnimationFrame(() => document.getElementById(`f-${id}`)?.scrollIntoView({ block: 'center', behavior: smooth() }))
     markFresh([id])
   }
 
@@ -1010,10 +1104,15 @@ export function Interview({
   const problems = missing.length + found.length + unsure.length
   const qLabel = (id: string) => L(form.questions.find((q) => q.id === id)?.label)
   const who = [session.respondent, langName(respLang)].filter(Boolean).join(' · ')
+  // "Q7 of 12": the question being asked (or the first unanswered one), counting only visible questions.
+  const at = asking ? qs.findIndex((q) => q.id === asking.id) : qs.findIndex((q) => !session.answers[q.id])
+  const caption = speech
+    ? { who: speech.role === 'interviewer' ? 'Interviewer' : speech.role === 'respondent' ? 'Respondent' : 'App', text: speech.text, lang: speech.lang }
+    : liveWords && { who: 'Heard', text: liveWords.text, lang: liveWords.lang ?? respLang }
 
   return (
     <>
-      <Header backTo="/" title={demo ? 'Demo interview' : L(form.title)} actions={who ? <span className="iv-who">{who}</span> : undefined} />
+      <Header heading backTo="/" title={demo ? 'Demo interview' : L(form.title)} actions={who ? <span className="iv-who">{who}</span> : undefined} />
       <main className={demo ? 'interview interview-demo' : 'interview interview-solo'}>
         {demo && (
           <section className="demo-convo" aria-label="Conversation" ref={convoRef}>
@@ -1059,7 +1158,19 @@ export function Interview({
         <section className="iv-form" aria-label="Survey form">
           <div className="sticky">
             {mode === 'listen' ? (
-              <ListenBar paused={paused} seconds={seconds} level={level} busy={busy > 0} lang={formLang} onToggle={togglePause} onFinish={() => finish()} />
+              <ListenBar
+                paused={paused}
+                // Paused realtime listening still records the whole-interview file: say so.
+                recording={!demo && (!paused || listener.current instanceof RealtimeListener)}
+                speaking={!!speech}
+                backup={backup}
+                seconds={seconds}
+                level={level}
+                busy={busy > 0}
+                lang={formLang}
+                onToggle={micTap}
+                onFinish={() => finish()}
+              />
             ) : (
               <div className="finish-panel" role="region" aria-label="Before you finish">
                 <div className="finish-head">
@@ -1069,9 +1180,9 @@ export function Interview({
                   </button>
                 </div>
                 {voiceStep && (
-                  <p className="finish-voice" aria-live="polite">
-                    <Icon name={voiceStep === 'reading' ? 'speaker' : 'mic'} size={16} />
-                    {voiceStep === 'reading' ? `The app is speaking to the respondent in ${langName(respLang)}` : 'Listening: “haan” saves, or they say what to change'}
+                  <p className="finish-voice">
+                    {voiceStep === 'reading' ? <Icon name="speaker" size={16} /> : <span className="live-dot" aria-hidden />}
+                    {voiceStep === 'reading' ? `The app is speaking to the respondent in ${langName(respLang)}` : 'Recording: “haan” saves, or they say what to change'}
                   </p>
                 )}
                 {failedCount > 0 && (
@@ -1145,29 +1256,36 @@ export function Interview({
                 </div>
               </div>
             )}
+            {/* Captions. The app's own sentence is hidden from screen readers: the announcer already says it. */}
+            <div className="caption" aria-live="polite" aria-busy={!speech && !!liveWords && !liveWords.final}>
+              {caption && (
+                <p data-kind={speech ? 'speaking' : 'heard'} aria-hidden={speech ? true : undefined}>
+                  <span className="caption-who">{caption.who}</span>
+                  <span lang={caption.lang}>{caption.text}</span>
+                </p>
+              )}
+            </div>
+            <div className="progress">
+              <span className="num">{mode === 'listen' ? `Q${at < 0 ? qs.length : at + 1} of ${qs.length}` : `${answered} of ${qs.length} answered`}</span>
+              <span className="track" aria-hidden>
+                <span className="fill" style={{ display: 'block', transform: `scaleX(${qs.length ? answered / qs.length : 0})` }} />
+              </span>
+              {mode === 'review' ? missing.length > 0 && <b className="num progress-missing">{missing.length} missing</b> : <span className="num">{answered} answered</span>}
+            </div>
           </div>
 
           {mode === 'listen' && stillToAsk.length > 0 && (
-            <div className="still" aria-live="polite">
+            <div className="still">
               <b>Still to ask</b>
               <ul>
                 {stillToAsk.map((id) => (
                   <li key={id}>
-                    <button onClick={() => jumpTo(id)}>{qLabel(id)}</button>
+                    <button onClick={() => jumpTo(id)} lang={formLang}>
+                      {qLabel(id)}
+                    </button>
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-
-          {mode === 'listen' && (
-            <div className="progress">
-              <span className="num">
-                {answered} of {qs.length}
-              </span>
-              <span className="track" aria-hidden>
-                <span className="fill" style={{ display: 'block', transform: `scaleX(${qs.length ? answered / qs.length : 0})` }} />
-              </span>
             </div>
           )}
 
@@ -1218,7 +1336,7 @@ export function Interview({
             const q = form.questions.find((x) => x.id === asking.id)!
             const sp = spoken(q)
             return (
-              <div className="asking" data-phase={asking.phase} aria-live="polite">
+              <div className="asking" data-phase={asking.phase}>
                 <div className="asking-top">
                   <span className="asking-state">
                     <span className="asking-dot" aria-hidden />
@@ -1235,16 +1353,20 @@ export function Interview({
                               : 'Listening for the answer'}
                   </span>
                   <span className="muted num">
-                    {form.questions.indexOf(q) + 1} / {form.questions.length}
+                    {Math.max(1, qs.indexOf(q) + 1)} / {qs.length}
                   </span>
                 </div>
                 <p className="asking-q" lang={sp.translatedLabel ? respLang : formLang}>
                   {sp.translatedLabel ?? L(q.label)}
                 </p>
-                {sp.translatedLabel && sp.translatedLabel !== L(q.label) && <p className="asking-alt">{L(q.label)}</p>}
+                {sp.translatedLabel && sp.translatedLabel !== L(q.label) && (
+                  <p className="asking-alt" lang={formLang}>
+                    {L(q.label)}
+                  </p>
+                )}
                 {asking.heard && !asking.got && (
-                  <p className="asking-alt" lang={respLang}>
-                    Heard: “{asking.heard}”
+                  <p className="asking-alt">
+                    Heard: “<span lang={respLang}>{asking.heard}</span>”
                   </p>
                 )}
                 {asking.got && (
@@ -1271,14 +1393,18 @@ export function Interview({
           {mode === 'listen' && demo && !filling && (
             <p className="later-note">
               <Icon name="mic" size={16} />
-              A recorded Hindi interview. The form stays empty while they talk, and fills from the whole conversation when the interviewer says “बस, खत्म करो” (that’s all).
+              <span>
+                A recorded Hindi interview. The form stays empty while they talk, and fills from the whole conversation when the interviewer says “<span lang="hi">बस, खत्म करो</span>” (that’s all).
+              </span>
             </p>
           )}
 
           {mode === 'listen' && !guided && !demo && next && !stillToAsk.length && (
             <div className="next">
               <b>Next</b>
-              <div className="q grow">{L(next.label)}</div>
+              <div className="q grow" lang={formLang}>
+                {L(next.label)}
+              </div>
               <button className="icon-btn" onClick={() => readAloud(next)} aria-label={`Read “${L(next.label)}” to the respondent in ${langName(respLang)}`}>
                 <Icon name="speaker" size={18} />
               </button>
