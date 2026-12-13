@@ -94,6 +94,7 @@ export type TurnResult = {
   transcript: string
   sttProvider: string | null
   llmProvider: string | null
+  backup?: string[] // providers that answered because a ready one before them failed (shown as "backup")
   updates: Answer[]
   command?: 'next' | 'finish' | 'confirm' | 'undo' | null
   session: Session

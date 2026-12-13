@@ -16,9 +16,25 @@ const HINTS: Record<string, string> = {
   pa: 'ਬੋਲੋ: “ਅਗਲਾ ਸਵਾਲ” · “ਬੱਸ” · “ਗਲਤ”',
 }
 
-/** The one bold element during an interview: live dot, waveform, timer, Pause and Finish. */
+// Provider names as people know them, for the "backup" chip.
+const PROVIDER: Record<string, string> = {
+  rules: 'rules',
+  groq: 'Groq',
+  'groq-whisper': 'Groq Whisper',
+  gemini: 'Gemini',
+  sarvam: 'Sarvam',
+  'local-gpu': 'team GPU',
+  'team-llm': 'team LLM',
+  elevenlabs: 'ElevenLabs',
+  claude: 'Claude',
+}
+
+/** The one bold element during an interview: recording dot, waveform, timer, mic and Finish. */
 export function ListenBar({
   paused,
+  recording,
+  speaking = false,
+  backup,
   seconds,
   level,
   busy,
@@ -27,6 +43,12 @@ export function ListenBar({
   onFinish,
 }: {
   paused: boolean
+  /** The microphone's sound is being captured right now (red dot and "Recording"). */
+  recording: boolean
+  /** The app is talking: the mic button stops it and listens (barge-in). */
+  speaking?: boolean
+  /** Providers that answered the last turn because the first choice failed; shown for a few seconds. */
+  backup?: string[] | null
   seconds: number
   level: number
   busy: boolean
@@ -50,28 +72,39 @@ export function ListenBar({
   const ss = String(seconds % 60).padStart(2, '0')
   return (
     <>
-      <div className="listenbar" data-paused={paused} role="toolbar" aria-label="Interview recording">
+      <div className="listenbar" data-paused={paused} data-recording={recording} role="toolbar" aria-label="Interview recording">
         <span className="live-dot" aria-hidden />
-        <span className="listen-label" aria-live="polite">
-          {paused ? 'Paused' : busy ? 'Listening · filling' : 'Listening'}
+        {/* Not a live region: the interview's one announcer says state changes. */}
+        <span className="listen-label">
+          {paused ? (recording ? 'Paused · still recording' : 'Paused') : recording ? 'Recording' : 'Demo'}
+          {busy && !paused ? ' · filling' : ''}
         </span>
+        {backup?.length ? (
+          <span className="lb-backup" title="The first-choice AI didn’t answer in time, so the next one in line did">
+            via {backup.map((p) => PROVIDER[p] ?? p).join(' + ')} · backup
+          </span>
+        ) : null}
         <span className="wave" aria-hidden>
           {Array.from({ length: BARS }, (_, i) => (
             <i key={i} ref={(el) => void (bars.current[i] = el)} />
           ))}
         </span>
-        <span className="timer num" aria-label={`Elapsed ${mm} minutes ${ss} seconds`}>
+        <span className="timer num" role="timer" aria-label={`Elapsed ${mm} minutes ${ss} seconds`}>
           {mm}:{ss}
         </span>
-        <button className="lb-btn" onClick={onToggle} aria-label={paused ? 'Resume listening' : 'Pause listening'} title="Space">
-          <Icon name={paused ? 'resume' : 'pause'} />
+        <button className="lb-btn" onClick={onToggle} aria-label={speaking ? 'Stop the app speaking and listen' : paused ? 'Resume listening' : 'Pause listening'} title="Space">
+          <Icon name={speaking || paused ? 'mic' : 'pause'} size={24} />
         </button>
         <button className="lb-finish" onClick={onFinish}>
           Finish
         </button>
       </div>
-      <p className="lb-hint" lang={HINTS[lang] ? lang : 'en'}>
-        {HINTS[lang] ?? HINTS.en}
+      <p className="lb-hint">
+        <span lang={HINTS[lang] ? lang : 'en'}>{HINTS[lang] ?? HINTS.en}</span>
+        <span className="lb-keys" lang="en">
+          {' · '}
+          <kbd>Space</kbd>: mic · <kbd>Esc</kbd>: stop speaking
+        </span>
       </p>
     </>
   )

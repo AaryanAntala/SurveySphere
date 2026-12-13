@@ -1,9 +1,26 @@
+import { useSyncExternalStore } from 'react'
 import { speechTag } from './languages'
 import { stopPlayback } from './player'
 
 let serverTts: boolean | null = null // learned on first call
 let current: HTMLAudioElement | null = null
 let generation = 0 // each speak() or stopSpeaking() makes every earlier call stale
+
+// The sentence being said aloud right now (for captions and screen readers), null when silent.
+export type Speech = { text: string; lang: string; role?: 'interviewer' | 'respondent' }
+let saying: Speech | null = null
+const subs = new Set<() => void>()
+const setSaying = (s: Speech | null) => {
+  saying = s
+  subs.forEach((f) => f())
+}
+export const speaking = () => saying
+/** What the app is saying aloud right now; re-renders on change. */
+export const useSpeech = () =>
+  useSyncExternalStore(
+    (f) => (subs.add(f), () => subs.delete(f)),
+    () => saying,
+  )
 
 /**
  * Speak text: server TTS (Sarvam / ElevenLabs) when configured, else the browser's voice.
@@ -30,11 +47,13 @@ export async function speak(text: string, lang: string, role?: 'interviewer' | '
         if (mine !== generation) return // stopped or replaced while downloading
         const url = URL.createObjectURL(blob)
         const audio = (current = new Audio(url))
+        setSaying({ text, lang, role })
         await new Promise<void>((done) => {
           audio.onended = audio.onerror = audio.onpause = () => done()
           audio.play().catch(() => done())
         })
         URL.revokeObjectURL(url)
+        if (mine === generation) setSaying(null)
         return
       }
     }
@@ -47,12 +66,15 @@ export async function speak(text: string, lang: string, role?: 'interviewer' | '
     u.lang = speechTag(lang)
     if (role) u.pitch = role === 'respondent' ? 1.25 : 0.9 // two people, even with one browser voice
     u.onend = u.onerror = () => done()
+    setSaying({ text, lang, role })
     window.speechSynthesis.speak(u)
   })
+  if (mine === generation) setSaying(null)
 }
 
 export function stopSpeaking() {
   generation++
+  if (saying) setSaying(null)
   stopPlayback() // a prompt and a clip never play over each other
   current?.pause()
   current = null

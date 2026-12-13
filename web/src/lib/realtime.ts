@@ -4,6 +4,8 @@
 // The language is always detected, never forced: forcing the respondent's language writes the
 // interviewer's words in the wrong script.
 
+import { setHeard } from './listener'
+
 export type Commit = { text: string; language?: string; audio: Blob; ms: number }
 export type RealtimeEvents = {
   onPartial: (text: string) => void
@@ -125,9 +127,12 @@ export class RealtimeListener {
     const ws = (this.ws = new WebSocket(`wss://api.elevenlabs.io/v1/speech-to-text/realtime?${q}`))
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data)
-      if (m.message_type === 'partial_transcript') this.ev.onPartial(m.text ?? '')
-      else if (m.message_type === 'committed_transcript_with_timestamps') {
+      if (m.message_type === 'partial_transcript') {
+        setHeard(m.text ?? '', false)
+        this.ev.onPartial(m.text ?? '')
+      } else if (m.message_type === 'committed_transcript_with_timestamps') {
         const text = (m.text ?? '').trim()
+        setHeard(text, true, lang2(m.language_code))
         const pcm = this.takeSegment()
         this.ev.onPartial('')
         // Realtime can come back empty when it has latched onto another language: the clip still goes on

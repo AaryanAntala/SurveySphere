@@ -39,6 +39,7 @@ export class AnswerRecorder {
   private total = 0 // samples recorded so far
   private lastSound = performance.now() // when the mic last sent audio
   private paused = false
+  private mutedUntil = 0 // sample position: before it, the app's own tone is playing (see ignore())
   private source?: MediaStreamAudioSourceNode
   private vad?: MicVAD // Silero, once loaded
   private speaking = false
@@ -87,7 +88,8 @@ export class AnswerRecorder {
       let n = 0
       let i = pos
       for (; i < f.length; i += ratio) {
-        const v = Math.max(-1, Math.min(1, f[Math.floor(i)]))
+        // Paused or a tone playing: kept as silence, so it is never in an answer clip.
+        const v = this.paused || this.total + n < this.mutedUntil ? 0 : Math.max(-1, Math.min(1, f[Math.floor(i)]))
         out[n++] = v * 0x7fff
         this.sum += v * v
         if (++this.count >= RATE / 20) this.loudness(Math.sqrt(this.sum / this.count), this.total + n)
@@ -128,7 +130,7 @@ export class AnswerRecorder {
   // Every 50 ms: the level meter, and (until Silero runs) whether someone is speaking by loudness.
   private loudness(rms: number, at: number) {
     this.sum = this.count = 0
-    if (this.paused) return
+    if (this.paused || at < this.mutedUntil) return
     this.onLevel(Math.min(1, rms * 8))
     if (this.vad) return
     const speaking = rms > Math.max(0.012, this.floor * 2.5)
@@ -139,9 +141,15 @@ export class AnswerRecorder {
 
   private reading(speaking: boolean, at: number, ms: number) {
     if (this.paused) return
+    if (at < this.mutedUntil) speaking = false // the app's own tone isn't speech
     this.recent.push({ at, speaking, ms })
     while (this.recent.length > 200) this.recent.shift()
     this.onFrame?.(speaking, at, ms)
+  }
+
+  /** The app is playing a tone for `ms`: record that stretch (plus input delay) as silence, never as speech. */
+  ignore(ms: number) {
+    if (ms > 0) this.mutedUntil = Math.max(this.mutedUntil, this.total + Math.round(((ms + 60) / 1000) * RATE))
   }
 
   /** Where the recording is now, in samples: mark when the app finished asking. */

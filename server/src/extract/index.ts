@@ -20,7 +20,8 @@ export type ExtractInput = {
   context?: { speaker: string; text: string }[] // the last 2 conversation-log entries
 }
 
-export type Extractor = (input: ExtractInput) => Promise<(ExtractResult & { provider: string | null }) | null>
+// backup: true when a ready provider before the one that answered failed or timed out.
+export type Extractor = (input: ExtractInput) => Promise<(ExtractResult & { provider: string | null; backup?: boolean }) | null>
 
 const COMMANDS = ['next', 'finish', 'confirm', 'undo'] as const
 
@@ -336,21 +337,23 @@ function loadRules(): Promise<RulesModule | null> {
 }
 
 export async function extractWith(chain: Llm[], input: ExtractInput, timeoutMs?: number) {
+  let failed = false
   for (const p of chain) {
     if (!p.ready()) continue
     const start = Date.now()
     try {
       const result = toFormTypes(input.survey, await withTimeout((signal) => p.run(input, signal), timeoutMs))
       logProvider('llm', p.name, Date.now() - start)
-      return { ...result, provider: p.name }
+      return { ...result, provider: p.name, ...(failed ? { backup: true } : {}) }
     } catch (e) {
+      failed = true
       logProvider('llm', p.name, Date.now() - start, e)
     }
   }
   const rules = await loadRules()
   if (!rules) return { utterances: [], updates: [], command: null, unrelated: false, provider: null }
   const r = rules.extractRules(input.survey, input.transcript, input.askedQuestionId ?? null)
-  return { ...toFormTypes(input.survey, parseExtraction(r)), provider: 'rules' }
+  return { ...toFormTypes(input.survey, parseExtraction(r)), provider: 'rules', ...(failed ? { backup: true } : {}) }
 }
 
 // A whole interview at once (fill after the interview) needs longer than one answer: +8 ms per character, up to +20 s.

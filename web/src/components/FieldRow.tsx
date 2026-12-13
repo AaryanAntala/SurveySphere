@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { displayValue, parseEdit, type FieldStatus } from '../lib/form'
-import { tr, type Answer, type Question } from '../lib/types'
+import { tr, type Answer, type Question, type Text } from '../lib/types'
 import { Icon } from './Icon'
 import { PlayButton } from './PlayButton'
 
@@ -35,7 +35,7 @@ export function FieldRow({
   const [editing, setEditing] = useState(false)
   const row = useRef<HTMLLIElement>(null)
   useEffect(() => {
-    if (fresh && lead) row.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    if (fresh && lead) row.current?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }, [fresh, lead])
   const [draft, setDraft] = useState('')
   const [picked, setPicked] = useState<string[]>([])
@@ -57,6 +57,9 @@ export function FieldRow({
 
   const label = tr(q.label, lang)
   const value = displayValue(q, answer, lang)
+  // The language each text is actually shown in (tr falls back to English or any language there is).
+  const langOf = (t?: Text) => t && (t[lang] ? lang : t.en ? 'en' : Object.keys(t)[0])
+  const indic = /[\u0900-\u0DFF]/ // Devanagari … Malayalam
   return (
     <li ref={row} id={`f-${q.id}`} className="field" data-status={status} data-fresh={fresh} style={{ scrollMarginTop: 120 }}>
       <span className="badge num" aria-hidden>
@@ -64,7 +67,7 @@ export function FieldRow({
       </span>
       <div>
         <div className="f-label">
-          {label}
+          <span lang={langOf(q.label)}>{label}</span>
           {q.required ? '' : <span className="f-opt"> · optional</span>}
           {onSpeak && (
             <button className="f-speak" onClick={onSpeak} aria-label={`Read “${label}” aloud to the respondent`} title="Read aloud to the respondent">
@@ -72,11 +75,16 @@ export function FieldRow({
             </button>
           )}
         </div>
-        {q.help && <div className="f-alt">{tr(q.help, lang)}</div>}
+        {q.help && (
+          <div className="f-alt" lang={langOf(q.help)}>
+            {tr(q.help, lang)}
+          </div>
+        )}
       </div>
       <button className="f-value f-edit" onClick={() => setEditing((e) => !e)} aria-label={`Edit ${label}`}>
         <Icon name="pencil" size={16} />
-        <span>{value || '—'}</span>
+        {/* Values are in the form's language; a name kept in the respondent's script gets their language. */}
+        <span lang={indic.test(value) && !indic.test(label) ? answer?.language : lang}>{value || '—'}</span>
       </button>
 
       {answer && answer.evidence && (
@@ -85,7 +93,11 @@ export function FieldRow({
             <PlayButton id={`clip-${answer.clipId}`} url={api.clipUrl(answer.clipId!)} label="Play the respondent’s answer" />
           )}
           <q lang={answer.language}>{answer.evidence}</q>
-          {answer.translation && answer.translation !== answer.evidence && <span className="src">· {answer.translation}</span>}
+          {answer.translation && answer.translation !== answer.evidence && (
+            <span className="src" lang={lang}>
+              · {answer.translation}
+            </span>
+          )}
         </div>
       )}
       {answer?.source === 'manual' && <div className="evidence"><span className="src">Edited by interviewer</span></div>}

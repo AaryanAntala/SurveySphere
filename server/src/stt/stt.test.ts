@@ -28,7 +28,7 @@ test('falls back on errors and timeouts', async () => {
     [fake('sarvam', true, async () => Promise.reject(new Error('500'))), fake('groq-whisper', true, hang), fake('gemini', true, async () => 'haan')],
     50,
   )
-  assert.deepEqual(r, { text: 'haan', provider: 'gemini' })
+  assert.deepEqual(r, { text: 'haan', provider: 'gemini', backup: true })
 })
 
 test('silence stops the chain, and no provider at all gives null', async () => {
