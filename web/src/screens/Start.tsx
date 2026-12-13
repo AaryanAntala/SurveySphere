@@ -43,9 +43,9 @@ export function Start({
   const account = user?.username ?? ''
   const [language, setLanguage] = useState(() => prefs.language ?? localStorage.getItem('sb.lang') ?? form.language ?? 'hi')
   // The interviewer is whoever is logged in (by their display name), unless they type another name.
-  const [interviewer, setInterviewer] = useState(() => prefs.displayName || account || localStorage.getItem('sb.interviewer') || '')
+  const [interviewer, setInterviewer] = useState(() => prefs.displayName || user?.username || localStorage.getItem('sb.interviewer') || '')
   // On a share link the respondent's name is required: it is how the form's owner knows whose answers these are.
-  const [respondent, setRespondent] = useState(() => (selfServe ? account : ''))
+  const [respondent, setRespondent] = useState(() => (selfServe ? prefs.displayName || user?.username || '' : ''))
   const needsName = selfServe && !respondent.trim()
   const [consent, setConsent] = useState(false)
   const [ask, setAsk] = useState<'me' | 'app'>(() => prefs.ask ?? (localStorage.getItem('sb.ask') as 'app') ?? 'me')
