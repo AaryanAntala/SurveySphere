@@ -3,7 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Theme before first paint, so there is no flash: the choice saved in Settings (sb.theme), else the system's.
+      // Sets data-theme on <html> (tokens.css swaps colours on it) and the browser bar colour. Re-runs when the
+      // system changes, another tab changes it, or Settings fires 'sb-theme'.
+      ;(function () {
+        var dark = matchMedia('(prefers-color-scheme: dark)')
+        function apply() {
+          var t = null
+          try {
+            t = localStorage.getItem('sb.theme')
+          } catch (e) {}
+          if (t !== 'light' && t !== 'dark') t = dark.matches ? 'dark' : 'light'
+          document.documentElement.setAttribute('data-theme', t)
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#161513' : '#ffffff')
+        }
+        apply()
+        dark.addEventListener('change', apply)
+        addEventListener('storage', apply)
+        addEventListener('sb-theme', apply)
+      })()
+    </script>
     <meta name="description" content="SurveySphere: talk with the respondent in any Indian language and the survey form fills itself, with the respondent's own words and audio as evidence." />
     <meta property="og:title" content="SurveySphere" />
     <meta property="og:description" content="Voice-first field surveys for India. The conversation fills the form." />

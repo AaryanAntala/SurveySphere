@@ -1,19 +1,31 @@
-/* Design tokens: see docs/DESIGN.md. Warm, flat, quiet; one bold black element per screen. */
+/* Design tokens: see docs/DESIGN.md. Warm, flat, quiet; one bold ink element per screen.
+   Every colour in the app comes from here. Dark mode swaps the values, not the rules:
+   index.html sets data-theme on <html> before first paint. Check pairs: node scripts/contrast.mjs */
 :root {
+  color-scheme: light;
   --bg: #ffffff;
+  --raised: #ffffff; /* menus, sheets, toasts: one step above --bg */
+  --thumb: #ffffff; /* the chosen option in a segmented switch */
   --surface: #f5f5f0;
   --surface-2: #ecebe4;
   --ink: #111111;
   --ink-2: #55554f;
-  --ink-3: #6b6b64; /* secondary text: 5.4:1 on white, 4.9:1 on --surface (AA) */
+  --ink-3: #67675f; /* secondary text: 5.7:1 on white, 4.7:1 on --surface-2 (AA) */
   --ink-4: #c9c8c0; /* decorative only: empty badges, dashes */
-  --line: #e4e3dc;
+  --line: #e4e3dc; /* card edges, dividers (decorative) */
+  --field-line: #8c8b83; /* edges that identify a control: >= 3:1 (WCAG 1.4.11) */
+  --wash: rgb(17 17 17 / 5%); /* a tint over whatever is behind: tracks, hovers */
+  --scrim: rgb(17 17 17 / 28%);
+  --shade: 17 17 17; /* shadow colour, as rgb(var(--shade) / alpha) */
   --ok: #1f7a4d;
-  --warn: #9a6514;
+  --ok-bg: #e6f2eb;
+  --ok-on-ink: #b8f0cc; /* "got it" text on an --ink card */
+  --warn: #94610f;
   --warn-bg: #fbf3e4;
   --danger: #b42318;
   --danger-bg: #fbeceb;
   --live: #ff5a4e;
+  --chart-mid: #8f8f87; /* middle series between --ink and --ink-4 */
 
   --radius-card: 20px;
   --radius-row: 14px;
@@ -33,6 +45,34 @@
   --dur-press: 140ms;
   --dur-ui: 200ms;
 
-  --shadow-lift: 0 1px 2px rgb(17 17 17 / 4%), 0 8px 24px -12px rgb(17 17 17 / 18%);
+  --shadow-lift: 0 1px 2px rgb(var(--shade) / 4%), 0 8px 24px -12px rgb(var(--shade) / 18%);
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); /* custom controls drawn with spans */
+}
+
+/* Dark: warm charcoal, not black; ink becomes warm paper, so every "bold ink" element inverts. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #161513;
+  --raised: #24231f;
+  --thumb: #3d3c37;
+  --surface: #1f1e1b;
+  --surface-2: #2b2a26;
+  --ink: #f3f1ea;
+  --ink-2: #c8c6bd;
+  --ink-3: #a8a69c;
+  --ink-4: #6b6a62;
+  --line: #34332e;
+  --field-line: #85837a;
+  --wash: rgb(255 255 255 / 7%);
+  --scrim: rgb(0 0 0 / 60%);
+  --shade: 0 0 0;
+  --ok: #5cc28d;
+  --ok-bg: #18291f;
+  --ok-on-ink: #17673f;
+  --warn: #e3a853;
+  --warn-bg: #2f2617;
+  --danger: #f2857b;
+  --danger-bg: #3a1d1b;
+  --live: #e4483e; /* >= 3:1 on the dark page and on the light listening bar */
+  --chart-mid: #9c9a90;
 }
