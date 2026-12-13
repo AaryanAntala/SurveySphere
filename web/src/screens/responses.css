@@ -51,6 +51,7 @@
   font-weight: 600;
   color: var(--ink);
   text-decoration: none;
+  padding: 4px 0; /* >= 24px tap target (WCAG 2.5.8); inline, so the row keeps its height */
 }
 .resp-name:focus-visible {
   outline: 2px solid var(--ink);

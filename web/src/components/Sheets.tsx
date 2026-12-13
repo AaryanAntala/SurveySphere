@@ -96,6 +96,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [fill, setFill] = usePref<'live' | 'after'>('sb.fill', 'live')
   const [formLang, setFormLang] = usePref<string>('sb.formLang', 'en')
   const [voice, setVoice] = usePref<string>('sb.voice', '')
+  const [theme, setTheme] = usePref<'system' | 'light' | 'dark'>('sb.theme', 'system')
   const [previewing, setPreviewing] = useState(false)
   const sorted = useMemo(() => [...LANGUAGES].sort((x, y) => x.name.localeCompare(y.name)), [])
   const preview = async () => {
@@ -181,6 +182,18 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
               ))}
             </select>
           </label>
+        </section>
+
+        <section>
+          <h3>Appearance</h3>
+          <div className="set-row">
+            <span>
+              <b>Theme</b>
+              <small>System follows this device’s light or dark setting</small>
+            </span>
+            {/* index.html applies it: listens for 'sb-theme' and sets data-theme on <html> */}
+            <Seg value={theme} onChange={(t) => (setTheme(t), dispatchEvent(new Event('sb-theme')))} options={[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]} />
+          </div>
         </section>
       </div>
     </Sheet>

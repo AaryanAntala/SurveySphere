@@ -55,14 +55,14 @@ button {
   background: var(--ink);
   color: var(--bg);
 }
-/* Focus: one crisp 2px ring that follows each element's own shape. Text fields draw their own edge. */
+/* Focus: one crisp 2px ring that follows each element's own shape, keyboard only. --ink on --bg is >= 16:1
+   in both themes; the 2px offset keeps the page colour between ring and element. Text fields draw their own edge. */
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 input:not([type='checkbox'], [type='radio']):focus-visible,
-textarea:focus-visible,
-select:focus-visible {
+textarea:focus-visible {
   outline: none;
 }
 input {
@@ -116,7 +116,7 @@ input {
     background: var(--surface-2);
   }
   .btn-primary:hover:not(:disabled) {
-    background: #2a2a2a;
+    background: color-mix(in srgb, var(--ink) 85%, var(--bg));
   }
 }
 .link {
@@ -149,11 +149,19 @@ input {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-property: opacity, background-color, color !important;
+  }
+  /* A stopped spinner reads as a hang: keep it turning, slowly. */
+  .spinner {
+    animation-duration: 1.6s !important;
+    animation-iteration-count: infinite !important;
   }
 }

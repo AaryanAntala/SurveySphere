@@ -42,8 +42,8 @@ kbd {
   padding: 6px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: var(--bg);
-  box-shadow: 0 2px 6px rgb(17 17 17 / 6%), 0 16px 40px -12px rgb(17 17 17 / 22%);
+  background: var(--raised);
+  box-shadow: 0 2px 6px rgb(var(--shade) / 6%), 0 16px 40px -12px rgb(var(--shade) / 22%);
   transform-origin: top right;
   animation: menu-in 160ms var(--ease-out);
 }
@@ -252,7 +252,7 @@ kbd {
   transform: none;
 }
 .bar-col:hover .bar:not([data-zero='true']) {
-  background: #3a3a36;
+  background: color-mix(in srgb, var(--ink) 80%, var(--bg));
 }
 .chart-empty {
   position: absolute;
@@ -342,6 +342,8 @@ kbd {
 }
 .section-head .link {
   min-height: 0;
+  padding: 6px 0; /* a 33px tap target; the negative margin keeps the head's height */
+  margin: -6px 0;
 }
 .form-rows,
 .recent {
@@ -462,7 +464,7 @@ kbd {
   white-space: nowrap;
 }
 .status-pill[data-status='confirmed'] {
-  background: #e6f2eb;
+  background: var(--ok-bg);
   color: var(--ok);
 }
 .status-pill[data-status='review'] {
@@ -528,7 +530,7 @@ kbd {
 .ed-q[data-open='true'] {
   border-width: 1.5px;
   border-color: var(--ink);
-  box-shadow: 0 1px 2px rgb(17 17 17 / 5%), 0 12px 32px -16px rgb(17 17 17 / 25%);
+  box-shadow: 0 1px 2px rgb(var(--shade) / 5%), 0 12px 32px -16px rgb(var(--shade) / 25%);
   animation: card-open 200ms var(--ease-out);
 }
 @keyframes card-open {
@@ -612,7 +614,7 @@ kbd {
   border-radius: var(--radius-pill);
   background: var(--bg);
   border: 1.5px solid var(--ink);
-  box-shadow: 0 2px 6px rgb(17 17 17 / 6%), 0 18px 40px -18px rgb(17 17 17 / 35%);
+  box-shadow: 0 2px 6px rgb(var(--shade) / 6%), 0 18px 40px -18px rgb(var(--shade) / 35%);
 }
 .composer > svg {
   flex: none;
@@ -637,7 +639,7 @@ kbd {
   color: var(--ink-3);
 }
 .composer:focus-within {
-  box-shadow: 0 0 0 1px var(--ink), 0 18px 40px -18px rgb(17 17 17 / 35%);
+  box-shadow: 0 0 0 1px var(--ink), 0 18px 40px -18px rgb(var(--shade) / 35%);
 }
 .composer .menu-pop {
   min-width: 290px;
@@ -760,7 +762,7 @@ kbd {
   font-size: var(--fs-small);
 }
 .asking-top .muted {
-  color: rgb(255 255 255 / 55%);
+  color: color-mix(in srgb, var(--bg) 62%, var(--ink));
 }
 .asking-state {
   display: inline-flex;
@@ -776,7 +778,7 @@ kbd {
   animation: blink 1.2s ease-in-out infinite;
 }
 .asking[data-phase='speaking'] .asking-dot {
-  background: #fff;
+  background: var(--bg);
 }
 @keyframes blink {
   50% {
@@ -790,7 +792,7 @@ kbd {
   line-height: 1.25;
 }
 .asking-alt {
-  color: rgb(255 255 255 / 60%);
+  color: color-mix(in srgb, var(--bg) 64%, var(--ink));
   font-size: var(--fs-small);
 }
 .asking-actions {
@@ -799,12 +801,12 @@ kbd {
   margin-top: 4px;
 }
 .asking .btn-quiet {
-  background: rgb(255 255 255 / 12%);
+  background: color-mix(in srgb, var(--bg) 12%, transparent);
   color: var(--bg);
 }
 @media (hover: hover) and (pointer: fine) {
   .asking .btn-quiet:hover:not(:disabled) {
-    background: rgb(255 255 255 / 20%);
+    background: color-mix(in srgb, var(--bg) 20%, transparent);
   }
 }
 .asking :focus-visible {
@@ -1133,7 +1135,7 @@ kbd {
   margin-left: auto;
 }
 .t-turn[data-speaker='interviewer'] .play {
-  background: rgb(255 255 255 / 14%);
+  background: color-mix(in srgb, var(--bg) 14%, transparent);
   color: var(--bg);
 }
 .t-tr {
@@ -1188,7 +1190,7 @@ kbd {
 @media (hover: hover) and (pointer: fine) {
   .tpl:hover {
     border-color: var(--ink-4);
-    box-shadow: 0 1px 2px rgb(17 17 17 / 4%), 0 10px 24px -16px rgb(17 17 17 / 25%);
+    box-shadow: 0 1px 2px rgb(var(--shade) / 4%), 0 10px 24px -16px rgb(var(--shade) / 25%);
   }
 }
 .tpl h3 {
@@ -1369,6 +1371,7 @@ textarea.ed-title {
   position: relative;
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
 }
 .an-scope select {
   appearance: none;
@@ -1376,10 +1379,10 @@ textarea.ed-title {
   font-weight: 600;
   font-size: var(--fs-small);
   min-height: 44px;
-  max-width: 340px;
+  max-width: min(340px, 100%);
   padding: 0 40px 0 18px;
   border-radius: var(--radius-pill);
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--field-line);
   background: var(--bg);
   color: var(--ink);
   cursor: pointer;
@@ -1478,7 +1481,7 @@ textarea.ed-title {
 }
 @media (hover: hover) and (pointer: fine) {
   .an-bar-col:hover .an-bar:not([data-zero='true']) {
-    background: #44443f;
+    background: color-mix(in srgb, var(--ink) 75%, var(--bg));
   }
 }
 .an-x {
@@ -1504,7 +1507,7 @@ textarea.ed-title {
 }
 .an-stack [data-k='transcript'],
 .an-legend [data-k='transcript'] {
-  background: #8f8f87;
+  background: var(--chart-mid);
 }
 .an-stack [data-k='typed'],
 .an-legend [data-k='typed'] {
@@ -1731,13 +1734,13 @@ textarea.ed-title {
 .appbar[data-lifted='true'] .topbar {
   height: 56px;
   max-width: 1140px;
-  background: rgb(255 255 255 / 92%);
+  background: color-mix(in srgb, var(--raised) 92%, transparent);
   backdrop-filter: saturate(1.5) blur(16px);
   -webkit-backdrop-filter: saturate(1.5) blur(16px);
-  border-color: rgb(17 17 17 / 6%);
+  border-color: var(--wash);
   box-shadow:
-    0 1px 2px rgb(17 17 17 / 4%),
-    0 12px 32px -14px rgb(17 17 17 / 22%);
+    0 1px 2px rgb(var(--shade) / 4%),
+    0 12px 32px -14px rgb(var(--shade) / 22%);
 }
 .appbar .topbar-left {
   gap: 6px;
@@ -1754,7 +1757,7 @@ textarea.ed-title {
   padding: 3px;
   margin-right: 6px;
   border-radius: var(--radius-pill);
-  background: rgb(17 17 17 / 5%);
+  background: var(--wash);
 }
 .appnav-link {
   display: inline-flex;
@@ -1778,16 +1781,16 @@ textarea.ed-title {
   }
 }
 .appnav-link[aria-current='page'] {
-  background: var(--bg);
+  background: var(--thumb);
   color: var(--ink);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgb(17 17 17 / 8%), 0 1px 1px rgb(17 17 17 / 4%);
+  box-shadow: 0 1px 2px rgb(var(--shade) / 8%), 0 1px 1px rgb(var(--shade) / 4%);
 }
 .appnav-link[aria-current='page'] svg {
   color: var(--ink);
 }
 .appbar .icon-btn:hover {
-  background: rgb(17 17 17 / 5%);
+  background: var(--wash);
 }
 /* What sticks below the bar (the interview's listening bar) sits under the capsule, not behind it */
 .appbar ~ main .sticky {
@@ -1827,7 +1830,24 @@ textarea.ed-title {
   }
 }
 .appbar .btn-quiet {
-  background: var(--bg);
+  background: var(--thumb);
+}
+/* 320px phones: the logo, three sections, settings and the avatar still fit on one line */
+@media (max-width: 380px) {
+  .appbar .topbar {
+    padding: 0 4px 0 8px;
+  }
+  .appbar .topbar-actions,
+  .appbar .topbar-left {
+    gap: 0;
+  }
+  .appnav {
+    margin-right: 0;
+  }
+  .appnav-link {
+    padding: 0 7px;
+    font-size: var(--fs-tiny);
+  }
 }
 .appbar[data-lifted='true'] .btn-quiet {
   background: var(--surface);
@@ -2134,7 +2154,7 @@ textarea.ed-title {
   }
 }
 .ab-end .btn-quiet {
-  background: var(--bg);
+  background: var(--raised);
 }
 
 /* ---------- About v2: dense, shown-not-told ---------- */
@@ -2200,7 +2220,7 @@ textarea.ed-title {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: inset 0 0 0 1px rgb(17 17 17 / 4%);
+  box-shadow: inset 0 0 0 1px rgb(var(--shade) / 4%);
 }
 .scene-talk {
   display: flex;
@@ -2232,7 +2252,7 @@ textarea.ed-title {
   align-self: flex-start;
   background: var(--bg);
   border-bottom-left-radius: 6px;
-  box-shadow: 0 1px 2px rgb(17 17 17 / 6%);
+  box-shadow: 0 1px 2px rgb(var(--shade) / 6%);
 }
 .sb-a b {
   font-weight: 500;
@@ -2270,7 +2290,7 @@ textarea.ed-title {
   background: var(--bg);
   border-radius: 18px;
   padding: 6px 14px;
-  box-shadow: 0 1px 2px rgb(17 17 17 / 6%), 0 16px 32px -20px rgb(17 17 17 / 30%);
+  box-shadow: 0 1px 2px rgb(var(--shade) / 6%), 0 16px 32px -20px rgb(var(--shade) / 30%);
 }
 .sf-head {
   display: flex;
@@ -2332,7 +2352,7 @@ textarea.ed-title {
     background: transparent;
   }
   30% {
-    background: #f0f7f2;
+    background: var(--ok-bg);
   }
 }
 .sf-v {
@@ -2418,13 +2438,13 @@ textarea.ed-title {
 .today .today-us {
   background: var(--ink);
   border-color: var(--ink);
-  color: rgb(255 255 255 / 78%);
+  color: color-mix(in srgb, var(--bg) 78%, var(--ink));
 }
 .today-us h3 {
   color: var(--bg);
 }
 .today-us .today-who {
-  color: rgb(255 255 255 / 55%);
+  color: color-mix(in srgb, var(--bg) 62%, var(--ink));
 }
 /* Bento */
 .bento {
@@ -2467,7 +2487,7 @@ textarea.ed-title {
   background: var(--bg);
   border-radius: 16px;
   padding: 14px;
-  box-shadow: 0 1px 2px rgb(17 17 17 / 5%);
+  box-shadow: 0 1px 2px rgb(var(--shade) / 5%);
 }
 .langs {
   display: flex;
@@ -2558,7 +2578,7 @@ textarea.ed-title {
   color: var(--bg);
 }
 .bx-dark .bx-copy p {
-  color: rgb(255 255 255 / 70%);
+  color: color-mix(in srgb, var(--bg) 70%, var(--ink));
 }
 .drafted svg {
   color: var(--ink-3);
@@ -2734,8 +2754,8 @@ textarea.ed-title {
   align-self: flex-start;
   padding: 6px 12px;
   border-radius: var(--radius-pill);
-  background: rgb(255 255 255 / 12%);
-  color: #b8f0cc;
+  background: color-mix(in srgb, var(--bg) 12%, transparent);
+  color: var(--ok-on-ink);
   font-weight: 600;
   animation: card-in 220ms var(--ease-out);
 }
@@ -2822,7 +2842,7 @@ textarea.ed-title {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #e5484d;
+  background: var(--live);
   animation: live-pulse 1.2s ease-in-out infinite;
 }
 .live-caret {
@@ -2895,7 +2915,7 @@ textarea.ed-title {
   margin-top: 2px;
 }
 .set-status[data-on='true'] svg {
-  color: #1a7f45;
+  color: var(--ok);
 }
 .set-row {
   display: flex;
@@ -2920,7 +2940,7 @@ textarea.ed-title {
   font-size: var(--fs-small);
   padding: 8px 10px;
   border-radius: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   background: var(--bg);
   max-width: 45%;
 }
@@ -2943,10 +2963,10 @@ textarea.ed-title {
   white-space: nowrap;
 }
 .set-seg button[aria-checked='true'] {
-  background: var(--bg);
+  background: var(--thumb);
   color: var(--ink);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  box-shadow: 0 1px 2px rgb(var(--shade) / 8%);
 }
 @media (max-width: 520px) {
   .set-row {
