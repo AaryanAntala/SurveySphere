@@ -179,7 +179,7 @@ export function Dashboard() {
                           <span>{confirmed ? `${confirmed} confirmed` : 'responses'}</span>
                         </Link>
                         <div className="fr-actions">
-                          <Link to={`/forms/${f.id}/start`} className="btn btn-primary btn-sm">
+                          <Link to={`/forms/${f.id}/start`} className="btn btn-primary btn-sm" aria-label={`Interview: ${title}`}>
                             <Icon name="mic" size={16} />
                             Interview
                           </Link>

@@ -76,7 +76,10 @@ export function ResponseDetail({ formId, sessionId }: { formId: string; sessionI
             {session.integrity && (
               <section className="resp-check" data-check={session.integrity.status} aria-labelledby="check-h">
                 <h2 id="check-h">
-                  Interview check: <span className="check-badge" data-check={session.integrity.status}>{session.integrity.status === 'ok' ? 'OK' : 'Back-check'}</span>
+                  Interview check: <span className="check-badge" data-check={session.integrity.status}>
+                    <Icon name={session.integrity.status === 'ok' ? 'check' : 'alert'} size={14} />
+                    {session.integrity.status === 'ok' ? 'OK' : 'Back-check'}
+                  </span>
                 </h2>
                 {session.integrity.status === 'ok' ? (
                   <p className="muted">No signs of a made-up interview in the recording, the conversation or the timings.</p>

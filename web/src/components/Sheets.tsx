@@ -1,17 +1,34 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { LANGUAGES } from '../lib/languages'
 import { speak } from '../lib/speak'
 import { Icon } from './Icon'
 
+/** A modal panel: a native <dialog> opened with showModal(), so Tab stays inside it and the page behind is inert. */
 export function Sheet({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const dialog = useRef<HTMLDialogElement>(null)
+  // Layout effect: its cleanup runs while the dialog is still in the page, so focus can go back to the button that opened it.
+  useLayoutEffect(() => {
+    const d = dialog.current!
+    const opener = document.activeElement as HTMLElement | null
+    d.showModal()
+    return () => {
+      d.close()
+      opener?.focus()
+    }
+  }, [])
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className={`sheet${wide ? ' sheet-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+    // The <dialog> fills the screen as the scrim; a click on it (not on the sheet) closes. Escape fires `cancel`.
+    <dialog
+      ref={dialog}
+      className="scrim"
+      aria-label={title}
+      onClick={onClose}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+    >
+      <div className={`sheet${wide ? ' sheet-wide' : ''}`} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-head">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">
@@ -20,7 +37,7 @@ export function Sheet({ title, onClose, children, wide }: { title: string; onClo
         </div>
         {children}
       </div>
-    </div>
+    </dialog>
   )
 }
 
@@ -41,12 +58,17 @@ export function LanguageSheet({ value, onPick, onClose, title }: { value: string
         <span className="sr-only">Search languages</span>
         <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${LANGUAGES.length} languages`} />
       </label>
-      <ul className="lang-list" role="listbox" aria-label="Languages">
+      <ul className="lang-list" aria-label="Languages">
         {list.map((l) => (
           <li key={l.code}>
-            <button role="option" aria-selected={l.code === value} onClick={() => onPick(l.code)}>
+            <button aria-current={l.code === value || undefined} onClick={() => onPick(l.code)}>
               <span>{l.name}</span>
-              {l.native !== l.name && <span className="native">{l.native}</span>}
+              {l.native !== l.name && (
+                // lang picks the screen reader's voice; "jw" is Whisper's retired code for Javanese.
+                <span className="native" lang={l.code === 'jw' ? 'jv' : l.code}>
+                  {l.native}
+                </span>
+              )}
               {l.code === value && <Icon name="check" size={18} />}
             </button>
           </li>

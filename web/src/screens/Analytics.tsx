@@ -87,24 +87,24 @@ export function Analytics() {
               <div>
                 <dt>Interviews</dt>
                 <dd className="num">{t.interviews}</dd>
-                <p data-trend={trend > 0 ? 'up' : trend < 0 ? 'down' : 'flat'}>
+                <dd className="an-kpi-note" data-trend={trend > 0 ? 'up' : trend < 0 ? 'down' : 'flat'}>
                   {t.thisWeek} this week{trend ? ` · ${trend > 0 ? '+' : '−'}${Math.abs(trend)} vs last` : ''}
-                </p>
+                </dd>
               </div>
               <div>
                 <dt>Confirmed</dt>
                 <dd className="num">{fmt(t.confirmedPct, '%')}</dd>
-                <p>checked and saved by the interviewer</p>
+                <dd className="an-kpi-note">checked and saved by the interviewer</dd>
               </div>
               <div>
                 <dt>Questions answered</dt>
                 <dd className="num">{fmt(t.answeredPct, '%')}</dd>
-                <p>average per interview</p>
+                <dd className="an-kpi-note">average per interview</dd>
               </div>
               <div>
                 <dt>Typical length</dt>
                 <dd className="num">{minutes(t.medianMinutes)}</dd>
-                <p>median interview</p>
+                <dd className="an-kpi-note">median interview</dd>
               </div>
             </dl>
             {t.interviews > 0 && (
@@ -200,7 +200,7 @@ export function Analytics() {
                 <span className="muted">Who collected what, and how complete it is</span>
               </div>
               {data.interviewers.length ? (
-                <div className="an-table-wrap">
+                <div className="an-table-wrap" role="region" aria-label="Interviewers table" tabIndex={0}>
                   <table className="an-table">
                     <thead>
                       <tr>
@@ -247,7 +247,7 @@ export function Analytics() {
                     <h2 id="an-q">Question quality</h2>
                     <span className="muted">Hardest first: these are the ones to reword or ask differently</span>
                   </div>
-                  <div className="an-table-wrap">
+                  <div className="an-table-wrap" role="region" aria-label="Question quality table" tabIndex={0}>
                     <table className="an-table">
                       <thead>
                         <tr>

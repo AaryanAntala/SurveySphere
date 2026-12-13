@@ -198,8 +198,8 @@ export function About() {
                 <p>If they don’t understand the interviewer, the app introduces itself, then reads each question in their language with a native voice, and moves on when they’ve answered.</p>
               </div>
               <div className="bx-vis langs">
-                {['हिन्दी', 'தமிழ்', 'తెలుగు', 'ਪੰਜਾਬੀ', 'বাংলা', 'मराठी', 'ગુજરાતી', 'ಕನ್ನಡ', 'മലയാളം', 'ଓଡ଼ିଆ'].map((l, i) => (
-                  <span key={l} data-on={i === 1}>
+                {[['hi', 'हिन्दी'], ['ta', 'தமிழ்'], ['te', 'తెలుగు'], ['pa', 'ਪੰਜਾਬੀ'], ['bn', 'বাংলা'], ['mr', 'मराठी'], ['gu', 'ગુજરાતી'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം'], ['or', 'ଓଡ଼ିଆ']].map(([code, l], i) => (
+                  <span key={code} lang={code} data-on={i === 1}>
                     {i === 1 && <Icon name="speaker" size={14} />}
                     {l}
                   </span>
@@ -304,11 +304,13 @@ export function About() {
             <div className="ab2-head">
               <h2>Side by side</h2>
             </div>
-            <div className="ab-table-wrap">
+            <div className="ab-table-wrap" role="region" aria-label="SurveySphere compared with typed apps and AI interviews" tabIndex={0}>
               <table className="ab-table cmp2">
                 <thead>
                   <tr>
-                    <th />
+                    <th>
+                      <span className="sr-only">Feature</span>
+                    </th>
                     <th className="ab-us">SurveySphere</th>
                     <th>Typed apps</th>
                     <th>AI interviews</th>

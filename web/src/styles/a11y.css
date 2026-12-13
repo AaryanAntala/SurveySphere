@@ -1,0 +1,52 @@
+/* Accessibility fixes that need styles. Only the theme's custom properties, no colours of their own. */
+
+/* Sheets are native <dialog>s opened with showModal() (Sheets.tsx). Undo the browser's dialog box so
+   the dialog is the full-screen .scrim it replaced; .scrim draws the dimmed backdrop itself. */
+dialog.scrim {
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  overflow: hidden;
+}
+dialog.scrim::backdrop {
+  background: none;
+}
+
+/* The chosen language is marked with aria-current (it was aria-selected inside a listbox). */
+.lang-list [aria-current='true'] {
+  font-weight: 600;
+}
+.lang-list [aria-current='true'] svg {
+  margin-left: auto;
+}
+
+/* The app bar title as the page's <h1> (Header `heading`) looks like the plain title. */
+h1.topbar-title {
+  font-size: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+}
+
+/* Analytics: each tile's note is a <dd> now (a <p> is not allowed in a <dl>); keep the note's look. */
+.an-kpis dd.an-kpi-note {
+  margin: 0;
+  font-size: var(--fs-tiny);
+  font-weight: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  color: var(--ink-3);
+}
+.an-kpis dd.an-kpi-note[data-trend='up'] {
+  color: var(--ok);
+}
+
+/* Interview-check badge: an icon beside the word, so the state doesn't rest on colour alone. */
+.check-badge svg {
+  vertical-align: -2px;
+  margin-right: 4px;
+}
