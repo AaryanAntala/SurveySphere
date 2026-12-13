@@ -1,6 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
-import { randomBytes, timingSafeEqual } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { currentUser, loadUser, mountAuth, readCookie, requireUser } from './auth.js'
@@ -52,13 +52,24 @@ async function readTurn(req: Request): Promise<TurnInput> {
       review: typeof b.review === 'boolean' ? b.review : undefined,
     }
   }
-  if (Number(req.headers['content-length'] ?? 0) > MAX_TURN_BYTES) throw new ApiError(413, 'too_large', 'Audio clip is too long')
-  const form = await new globalThis.Request('http://local/turn', {
-    method: 'POST',
-    headers: { 'content-type': type },
-    body: Readable.toWeb(req) as ReadableStream,
-    duplex: 'half',
-  } as RequestInit).formData()
+  const tooLarge = new ApiError(413, 'too_large', 'Audio clip is too long')
+  if (Number(req.headers['content-length'] ?? 0) > MAX_TURN_BYTES) throw tooLarge
+  // Count the bytes too: a chunked upload has no content-length, and formData() buffers it all in memory.
+  let bytes = 0
+  const body = (Readable.toWeb(req) as ReadableStream<Uint8Array>).pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, ctrl) {
+        bytes += chunk.byteLength
+        if (bytes > MAX_TURN_BYTES) ctrl.error(tooLarge)
+        else ctrl.enqueue(chunk)
+      },
+    }),
+  )
+  const form = await new globalThis.Request('http://local/turn', { method: 'POST', headers: { 'content-type': type }, body, duplex: 'half' } as RequestInit)
+    .formData()
+    .catch(() => {
+      throw bytes > MAX_TURN_BYTES ? tooLarge : new ApiError(400, 'bad_upload', 'Could not read the upload')
+    })
   const audio = form.get('audio')
   const text = (k: string) => {
     const v = form.get(k)
@@ -77,9 +88,51 @@ async function readTurn(req: Request): Promise<TurnInput> {
   }
 }
 
+// Headers on every response. CSP allows only this origin, plus: the inline no-flash theme script in index.html by
+// its sha256 (read from the served file, so editing the script can't silently break it), WebAssembly for the speech
+// detector, and ElevenLabs realtime speech-to-text, which the browser streams to with a single-use token.
+// style-src keeps 'unsafe-inline' for style attributes set by React and animation code.
+export function securityHeaders(webDist: string) {
+  const index = path.join(webDist, 'index.html')
+  const html = existsSync(index) ? readFileSync(index, 'utf8') : ''
+  // The browser hashes the script text after turning CRLF into LF, so do the same (a Windows checkout has CRLF).
+  const hashes = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(
+    (m) => `'sha256-${createHash('sha256').update(m[1].replace(/\r\n?/g, '\n')).digest('base64')}'`,
+  )
+  const csp = [
+    "default-src 'self'",
+    `script-src 'self' 'wasm-unsafe-eval' ${hashes.join(' ')}`.trim(),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ')
+  return (req: Request, res: Response, next: NextFunction) => {
+    res.set({
+      'Content-Security-Policy': csp,
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Permissions-Policy': 'microphone=(self), camera=(), geolocation=(), payment=(), usb=()',
+    })
+    if (req.secure) res.set('Strict-Transport-Security', 'max-age=15552000; includeSubDomains')
+    next()
+  }
+}
+
 export function createApp(opts: AppOptions = {}) {
   const app = express()
-  app.set('trust proxy', true) // behind Render's proxy, so clip links in exports use https
+  app.disable('x-powered-by')
+  // Only a proxy on this machine or private network (Caddy in front of the container) may set X-Forwarded-For/-Proto.
+  // `true` trusted any client's header, so per-IP limits could be dodged and req.secure faked.
+  app.set('trust proxy', 'loopback, linklocal, uniquelocal')
+  const webDist = process.env.WEB_DIST ?? path.resolve(import.meta.dirname, '../../web/dist')
+  app.use(securityHeaders(webDist))
   app.use(express.json({ limit: '1mb' }))
   const surveys = loadSurveys()
   const store = opts.store ?? createStore()
@@ -343,7 +396,6 @@ export function createApp(opts: AppOptions = {}) {
   })
 
   // Serve the built web app (single container). SPA fallback to index.html.
-  const webDist = process.env.WEB_DIST ?? path.resolve(import.meta.dirname, '../../web/dist')
   if (existsSync(webDist)) {
     // The speech detector's files (/vad/: 15 MB of wasm) go out gzipped and cached for a week.
     app.use('/vad', (req, res, next) => {
