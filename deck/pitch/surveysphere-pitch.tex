@@ -195,7 +195,7 @@
   % Source: vikaspedia.in ASHA page, June 2024 (secondary source; federation figure 10,22,265)
   \numcard{684}{236}{212}{136}{10.29 lakh}{ASHA health workers recording home visits (June 2024, secondary source).}
   \fill[card, rounded corners=10pt] (64,88) rectangle (896,40);
-  % Price: ₹1.60 a minute (₹16 per 10-minute interview) against ₹12 API cost today, ~₹8 after the next change (slide 11). Year 1 sizing is an assumption:
+  % Price: ₹1.60 a minute (₹16 per 10-minute interview) against ₹12 API cost (slide 11). Year 1 sizing is an assumption:
   % 500-1,000 interviewers (slide 13) x ~4 interviews a day x 200 field days = 4-8 lakh interviews x ₹16 = ₹0.64-1.28 cr.
   \node[anchor=west, inner sep=0, text width=800pt] at (80,64) {\fs{12.5}{16}\semibold Price: \mdseries ₹1.60 a minute, so ₹16 for a 10-minute interview; pilots free. \semibold Year 1 (assumption): \mdseries 500--1,000 interviewers × 4 interviews a day × 200 days = 4--8 lakh interviews, ₹0.64--1.28 cr.};
 \end{slide}
@@ -386,7 +386,7 @@
 \end{slide}
 
 % =====================================================================================
-% 11. Budget and hardware: what it runs on (left), the cost of one interview today and after the next change (right).
+% 11. Budget and hardware: what it runs on (left), the cost of one interview and our margin (right).
 % Facts from the code: web/src/lib/answer.ts (Silero speech detector; pieces with no speech are never sent),
 % Interview.tsx (mic paused while the app speaks; fill after the interview = one extraction call for the whole
 % conversation), sessions.ts (commands and a read-out question skip the LLM), tts.ts (spoken questions cached),
@@ -400,7 +400,7 @@
 % NOT SHIPPED YET: the after-interview transcript re-transcribes each turn with Sarvam (server/src/transcript.ts
 % retranscribe, ~₹3.7 more). Reusing the live answer text there is the one change this cost needs.
 \begin{slide}
-  \head{Budget and hardware}{About ₹12 of API cost per 10-minute interview today, about ₹8 after our next change. We charge ₹16, so every interview earns a margin. Any Android phone runs it.}
+  \head{Budget and hardware}{About ₹12 of API cost per 10-minute interview. We charge ₹16, so every interview earns a margin. Any Android phone runs it.}
   \node[t, text=soft] at (64,384) {\seclabel{Hardware}};
   \foreach \r/\a/\b in {
       0/{Any Android phone with Chrome and a mic}/{It is a website: nothing to install, no new devices.},
@@ -429,13 +429,13 @@
     \node[anchor=east, inner sep=0] at (880,\ry) {\fs{12.5}{15}\semibold \v};
     \draw[line] (572,\ry-13) -- (880,\ry-13);
   }
-  \node[anchor=west, inner sep=0] at (572,164) {\fs{14}{17}\semibold API cost today};
+  \node[anchor=west, inner sep=0] at (572,164) {\fs{14}{17}\semibold API cost};
   \node[anchor=east, inner sep=0] at (880,164) {\fs{14}{17}\color{muted}₹1.20/min\quad{\fs{20}{22}\extrabold\color{ink}₹12}};
-  \node[anchor=west, inner sep=0] at (572,136) {\fs{14}{17}\semibold After our next change};
-  \node[anchor=east, inner sep=0] at (880,136) {\fs{14}{17}\color{muted}₹0.83/min\quad{\fs{20}{22}\extrabold\color{ink}₹8}};
-  \node[anchor=west, inner sep=0] at (572,108) {\fs{14}{17}\semibold Our price};
-  \node[anchor=east, inner sep=0] at (880,108) {\fs{14}{17}\color{muted}₹1.60/min\quad{\fs{20}{22}\extrabold\color{ink}₹16}};
-  \node[t, text width=308pt, text=soft] at (572,90) {\fs{10}{13}Next change: the transcript reuses the live answer text, dropping the ₹3.7 line. Sarvam Growth-plan rates, Dec 2026; about 9 minutes of speech; an estimate, not a bill.};
+  \node[anchor=west, inner sep=0] at (572,136) {\fs{14}{17}\semibold Our price};
+  \node[anchor=east, inner sep=0] at (880,136) {\fs{14}{17}\color{muted}₹1.60/min\quad{\fs{20}{22}\extrabold\color{ink}₹16}};
+  \node[anchor=west, inner sep=0] at (572,108) {\fs{14}{17}\semibold Our margin};
+  \node[anchor=east, inner sep=0] at (880,108) {\fs{14}{17}\color{muted}₹0.40/min\quad{\fs{20}{22}\extrabold\color{ink}₹4}};
+  \node[t, text width=308pt, text=soft] at (572,90) {\fs{10}{13}Sarvam Growth-plan rates, Dec 2026; about 9 minutes of speech; an estimate, not a bill.};
 \end{slide}
 
 % =====================================================================================
@@ -450,7 +450,7 @@
     \node[t, text=soft] at (\cx,384) {\seclabel{\h}};
   \foreach \r/\a/\b/\c in {
       0/{Accuracy on real field audio}/{Real speech, 8 languages: Sarvam (our first choice) got 25\% of words wrong (Gemini 19\%) but every number right in 19 of 22 sentences. Unsure answers are re-asked.}/{Read speech only; field audio next},
-      1/{API cost}/{About ₹12 per 10-minute interview today against our ₹16 price; about ₹8 after our next change. Fallback: self-hosted Whisper and built-in rules, ₹0 in API fees.}/{In profit: ₹4 margin now},
+      1/{API cost}/{About ₹12 per 10-minute interview today against our ₹16 price. Fallback: self-hosted Whisper and built-in rules, ₹0 in API fees.}/{In profit: ₹4 margin now},
       2/{Consent and DPDP law}/{The consent line, read in her language, names the AI services her audio goes to; withdrawing deletes every clip. Stored on AWS Mumbai.}/{Unknown: no DPDP legal review yet},
       3/{Respondent says no to recording}/{Nothing records without consent. That interview is done on the team's usual typed form.}/{Open: a typed-only mode in the app},
       4/{Offline and poor network}/{Needs a network today. Offline recording that syncs later is written and in review; it comes before any district pilot.}/{In review},
@@ -485,7 +485,7 @@
   }
   \fill[card, rounded corners=10pt] (64,86) rectangle (896,40);
   % Adoption estimate. ASSUMPTIONS: ~5 interviewers per team and 0.5% year-1 uptake are ours, not measured.
-  % 1--2 lakh private enumerators: theindiaforum.in (single estimate, see slide 4). API spend: 1,000 x ₹8 = ₹8,000.
+  % 1--2 lakh private enumerators: theindiaforum.in (single estimate, see slide 4). API spend: 1,000 x ₹12 = ₹12,000.
   \node[anchor=west, inner sep=0, text width=800pt] at (80,63) {\fs{12.5}{16}\semibold Adoption estimate (assumption): \mdseries by month 6, 30 teams (25 research projects + 5 NGO pilots) × about 5 interviewers = 150 interviewers, 1,000 real interviews. Year 1: 0.5\% of India's 1--2 lakh private enumerators = 500--1,000.};
 \end{slide}
 
@@ -516,7 +516,7 @@
       1/{Problem}/{Surveys are typed by hand, translated on the spot, easy to fake, and reach one home at a time.},
       % Sources: back-checks dimewiki.worldbank.org/Back_Checks; enumerators theindiaforum.in (single estimate)
       2/{Buyer}/{Agencies, NGOs and research teams that re-check 10--20\% of interviews; 1--2 lakh enumerators (one estimate).},
-      3/{Cost and price}/{About ₹12 of API cost per 10-minute interview today, ₹8 after our next change; we charge ₹16 (₹1.60 a minute).},
+      3/{Cost and price}/{About ₹12 of API cost per 10-minute interview; we charge ₹16 (₹1.60 a minute), a ₹4 margin.},
       4/{Interview check}/{Each interview gets OK or Back-check from its own recording, in plain code with no AI calls.},
       5/{Proof}/{Sarvam on real speech, 8 languages: every number right in 19 of 22 sentences, 25\% of words wrong (Gemini 19\%).},
       6/{Launch}/{Researchers, field workers and NGOs from day one, via direct outreach and social media; then government.},
