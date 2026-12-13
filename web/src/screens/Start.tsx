@@ -6,6 +6,7 @@ import { Choice } from '../components/Choice'
 import { Icon } from '../components/Icon'
 import { LanguageSheet } from '../components/Sheets'
 import { LANGUAGES, langName } from '../lib/languages'
+import { useOnline } from '../lib/offline'
 import { speak, stopSpeaking } from '../lib/speak'
 import { tr, type Form, type Health } from '../lib/types'
 
@@ -16,8 +17,23 @@ const CONSENT = {
 
 export type StartInput = { language: string; interviewer?: string; respondent?: string; ask: 'me' | 'app'; fill: 'live' | 'after' }
 
-/** `selfServe`: the share link, where the respondent answers alone and the app asks the questions. */
-export function Start({ form, health, onStart, selfServe = false }: { form: Form; health: Health | null; onStart: (i: StartInput) => Promise<void>; selfServe?: boolean }) {
+/**
+ * `selfServe`: the share link, where the respondent answers alone and the app asks the questions.
+ * `onOffline`: no network: the whole interview is recorded on this phone and uploads later (not on the share link: it needs an account).
+ */
+export function Start({
+  form,
+  health,
+  onStart,
+  onOffline,
+  selfServe = false,
+}: {
+  form: Form
+  health: Health | null
+  onStart: (i: StartInput) => Promise<void>
+  onOffline?: (i: StartInput) => Promise<void>
+  selfServe?: boolean
+}) {
   const title = tr(form.title, form.language)
   useTitle(title)
   // Defaults saved on the profile come first (they follow the account to any device), then this browser's last choice.
@@ -33,6 +49,9 @@ export function Start({ form, health, onStart, selfServe = false }: { form: Form
   const [fill, setFill] = useState<'live' | 'after'>(() => prefs.fill ?? (localStorage.getItem('sb.fill') as 'after') ?? 'live')
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
+  const online = useOnline()
+  const [unreachable, setUnreachable] = useState(false) // the phone says online, but the session couldn't be made
+  const offline = !!onOffline && (!online || unreachable)
   const lang = LANGUAGES.find((l) => l.code === language)
   const serverStt = health?.providers.stt.some((p) => p.ready)
   const survey = form
@@ -54,9 +73,12 @@ export function Start({ form, health, onStart, selfServe = false }: { form: Form
     localStorage.setItem('sb.interviewer', interviewer.trim())
     localStorage.setItem('sb.ask', ask)
     localStorage.setItem('sb.fill', fill)
-    await onStart({ language, interviewer: interviewer.trim() || undefined, respondent: respondent.trim() || undefined, ask, fill }).catch((e) => {
-      alert(e.message)
+    const input = { language, interviewer: interviewer.trim() || undefined, respondent: respondent.trim() || undefined, ask, fill }
+    await (offline ? onOffline : onStart)(input).catch((e) => {
       setBusy(false)
+      // fetch fails with a TypeError (no HTTP status) when there's no network: offer recording offline.
+      if (onOffline && !offline && e instanceof TypeError && (e as { status?: number }).status === undefined) setUnreachable(true)
+      else alert(e.message)
     })
   }
 
@@ -66,7 +88,9 @@ export function Start({ form, health, onStart, selfServe = false }: { form: Form
     <main className="start start-v2">
         <div className="start-title start-head">
           <h1>{title}</h1>
-          <p className="start-meta">{visible} questions · {selfServe ? 'the app reads each question aloud; just answer by speaking' : 'answers fill in as you talk'}</p>
+          <p className="start-meta">
+            {visible} questions · {selfServe ? 'the app reads each question aloud; just answer by speaking' : offline ? 'recorded on this phone, filled after it uploads' : 'answers fill in as you talk'}
+          </p>
         </div>
       <section className="start-left side-panel" aria-label="Interview details">
         <h2 className="side-title">Interview</h2>
@@ -120,21 +144,32 @@ export function Start({ form, health, onStart, selfServe = false }: { form: Form
       </section>
 
       <section className="start-mid" aria-label="Start">
+        {offline && (
+          <p className="banner start-offline" role="status">
+            {online ? 'Can’t reach the server.' : 'No network.'} Record the whole interview on this phone; it uploads when the network is back and the form fills from the recording.
+          </p>
+        )}
         <div className="mic-wrap">
           <button className="mic" disabled={!consent || !survey || busy} onClick={start} aria-describedby="mic-hint">
             <Icon name="mic" size={40} />
-            <span className="sr-only">Start interview</span>
+            <span className="sr-only">{offline ? 'Record offline' : 'Start interview'}</span>
           </button>
           <span className="mic-label" aria-hidden>
-            Start interview
+            {offline ? 'Record offline' : 'Start interview'}
           </span>
           <span className="mic-hint" id="mic-hint">
-            {!consent ? 'Tick consent first' : serverStt ? 'The mic stays on until you pause or finish' : 'No speech key set: using Chrome’s built-in speech recognition'}
+            {!consent
+              ? 'Tick consent first'
+              : offline
+                ? 'Saved on this phone · will sync'
+                : serverStt
+                  ? 'The mic stays on until you pause or finish'
+                  : 'No speech key set: using Chrome’s built-in speech recognition'}
           </span>
         </div>
       </section>
 
-      {!selfServe && <section className="start-right side-panel" aria-label="How the interview runs">
+      {!selfServe && <section className="start-right side-panel" aria-label="How the interview runs" hidden={offline}>
         <h2 className="side-title">How it runs</h2>
         <Choice
           legend="Who asks the questions?"

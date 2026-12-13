@@ -41,6 +41,7 @@ Every API key is optional. Without keys the app uses its built-in rule extractor
 - Pick the respondent's language, record consent, tap the mic once and talk.
 - **Who asks:** the interviewer, or the **app reads each question aloud in the respondent's language**, listens, and moves on once the answer is in.
 - **When it fills:** live while you talk, or after the interview from the full recording.
+- **No network:** the app opens offline with the forms it has seen. Start offers **Record offline**: consent is still required, the whole interview is saved on the phone (a reload loses nothing), and the outbox uploads it once the network is back. Each interview is uploaded once, even if the connection drops mid-upload, and the form fills from the recording as it does after the interview.
 - Answers in any language are stored in the form's language; each value quotes the words it came from, with ▶ to replay that clip.
 - Before finishing, the app lists what's missing or contradictory, so it can be asked while you're still with the respondent.
 - **Hands-free finish:** when the app asks, it re-asks missing, contradictory or unsure answers aloud in the respondent's language, reads back the key answers and asks "sahi hai?". "Haan" saves; saying a correction fixes that field.

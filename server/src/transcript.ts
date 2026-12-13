@@ -26,6 +26,7 @@ export type Recording = {
   clipId: string
   status: 'processing' | 'ready' | 'failed'
   createdAt: string
+  key?: string // the uploader's Idempotency-Key, so a retried upload isn't stored twice
   turns?: TranscriptTurn[]
   error?: string
 }

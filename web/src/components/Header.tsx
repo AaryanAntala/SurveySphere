@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { signOut, useAuth } from '../lib/auth'
+import { useOutbox } from '../lib/offline'
 import { back, Link, navigate, usePath } from '../lib/router'
 import type { User } from '../lib/types'
 import { Icon } from './Icon'
@@ -66,6 +67,21 @@ function Account() {
   )
 }
 
+// Interviews recorded offline that haven't uploaded yet (or "1/2" while syncing): opens the outbox.
+function OutboxBadge() {
+  const auth = useAuth()
+  const { items, syncing } = useOutbox()
+  const uid = auth.status === 'in' ? auth.user.id : null
+  const n = items.filter((p) => p.userId === uid).length
+  if (!n && !syncing) return null
+  return (
+    <Link to="/outbox" className="outbox-badge" data-syncing={!!syncing} aria-label={syncing ? `Outbox: syncing ${syncing.at} of ${syncing.of}` : `Outbox: ${n} waiting to upload`}>
+      <Icon name="upload" size={16} />
+      <span>{syncing ? `${syncing.at}/${syncing.of}` : n}</span>
+    </Link>
+  )
+}
+
 /**
  * The app bar: a soft rounded capsule that floats at the top and lifts as the page scrolls. Main pages
  * (no `backTo`) show the logo, then on the right the sections, settings and account; inner pages show a
@@ -105,6 +121,7 @@ export function Header({ title, backTo, actions, heading }: { title?: string; ba
           )}
         </div>
         <div className="topbar-actions">
+          <OutboxBadge />
           {actions}
           {backTo === undefined && !signedIn && (
             // Visitors (e.g. on About) see what they can open without an account, and a way in.

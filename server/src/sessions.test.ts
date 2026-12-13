@@ -222,3 +222,34 @@ test('a hesitation sound fills nothing, except as a yes/no answer', async () => 
   for (const t of ['अम्म...', 'Umm', 'ம்ம்...', 'ਹੰਮ...', 'hmm, um']) assert.equal(onlyFiller(t), true, t)
   for (const t of ['मेरा नाम सुनीता है', 'umm, six people', 'हम छह लोग हैं']) assert.equal(onlyFiller(t), false, t)
 })
+
+test('an offline interview synced twice makes one session and keeps each recording once', async () => {
+  const id = '6f1c2a9e-4b7d-4c3e-9a51-2d8e7f0b1c34'
+  const startedAt = '2026-12-01T05:30:00.000Z'
+  const body = { id, surveyId: 'health_household_v1', language: 'hi', consent: true, startedAt }
+  const first = await json('POST', '/sessions', body)
+  assert.equal(first.status, 201)
+  assert.equal(first.body.id, id, 'the phone’s id becomes the session id')
+  assert.equal(first.body.createdAt, startedAt, 'the interview keeps the time it was recorded')
+  const again = await json('POST', '/sessions', body) // the reply was lost, so the phone sends it again
+  assert.equal(again.body.id, id)
+  assert.equal(store.all().filter((s) => s.id === id).length, 1)
+  assert.equal((await json('POST', '/sessions', { ...body, surveyId: 'ration_pds_check_v1' })).status, 409, 'an id is never reused for another form')
+  assert.equal((await json('POST', '/sessions', { ...body, consent: false })).status, 400, 'consent is still required')
+  const future = await json('POST', '/sessions', { surveyId: 'health_household_v1', consent: true, startedAt: '2999-01-01T00:00:00.000Z' })
+  assert.ok(Date.parse(future.body.createdAt) <= Date.now(), 'a start time in the future is ignored')
+
+  const upload = (key: string) => {
+    const rec = new FormData()
+    rec.set('audio', new Blob([Buffer.from('fake-opus')], { type: 'audio/webm' }), 'interview.webm')
+    return fetch(`${base}/sessions/${id}/recording`, { method: 'POST', body: rec, headers: { 'idempotency-key': key } })
+  }
+  const [a, b] = await Promise.all([upload(`${id}:0`), upload(`${id}:0`)]) // a retry while the first is still in flight
+  assert.deepEqual([a.status, b.status], [202, 202])
+  assert.equal((await upload(`${id}:1`)).status, 202, 'a second recording stretch is a new key')
+  const s = (await json('GET', `/sessions/${id}`)).body
+  assert.deepEqual(s.recordings.map((r: any) => r.key), [`${id}:0`, `${id}:1`])
+  assert.equal(store.clipIdsOf(id).length, 2, 'the repeated upload saved no second clip')
+  // let the background transcript jobs finish before the store closes
+  for (let i = 0; i < 100 && (await json('GET', `/sessions/${id}`)).body.recordings.some((r: any) => r.status === 'processing'); i++) await new Promise((r) => setTimeout(r, 50))
+})
