@@ -81,7 +81,9 @@ function assert(ok: boolean, what: string) { if (!ok) throw new Error(what) }
 
 // One sequential loop per provider and noise level, all loops at once. A failed call is retried on the next run;
 // a clip that fails 3 times stops that loop, so a used-up daily quota is not hammered.
-const jobs = live.flatMap((p) => (Object.keys(LEVELS) as Level[]).map((level) => ({ p, level })))
+// CLEAN_ONLY=1 skips the noisy copies (to spend a provider's credits on clean audio only).
+const levels = (Object.keys(LEVELS) as Level[]).filter((l) => l === 'clean' || !process.env.CLEAN_ONLY)
+const jobs = live.flatMap((p) => levels.map((level) => ({ p, level })))
 await Promise.all(
   jobs.map(async ({ p, level }) => {
     for (const c of clips) {
@@ -89,8 +91,8 @@ await Promise.all(
       const key = `${c.lang}/${c.id}.${level}`
       if (cache[p.name][key]) continue
       const audio = readFileSync(path.join(AUDIO, c.lang, `${c.id}.${level}.webm`))
-      let ok = false
-      for (let attempt = 1; attempt <= 3 && !ok; attempt++) {
+      let ok = false, badClip = false
+      for (let attempt = 1; attempt <= 3 && !ok && !badClip; attempt++) {
         await pace(p.name)
         const t0 = performance.now()
         try {
@@ -101,11 +103,12 @@ await Promise.all(
         } catch (e) {
           const msg = redact((e as Error).message)
           console.error(p.name, key, `attempt ${attempt}:`, msg)
-          if (attempt === 3) (failures[p.name] ??= []).push(`${key}: ${msg}`)
+          badClip = /failed: 400$/.test(msg) // refused for this clip only (Sarvam: audio over 30 s), so skip it and go on
+          if (attempt === 3 || badClip) (failures[p.name] ??= []).push(`${key}: ${msg}`)
           else await sleep(attempt * 10_000)
         }
       }
-      if (!ok) { (failures[p.name] ??= []).push(`stopped its ${level} loop after this clip`); break }
+      if (!ok && !badClip) { (failures[p.name] ??= []).push(`stopped its ${level} loop after this clip`); break }
     }
   }),
 )

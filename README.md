@@ -78,7 +78,7 @@ Text test set (40 answers in Hindi, Hinglish, Kannada and Tamil, at three noise 
 
 The test voices are synthetic, so real field recordings will score lower. Low-confidence values aren't counted as filled; the app asks again.
 
-On real human speech (Google FLEURS, 15 read sentences × 8 Indian languages, 26 minutes), speech-to-text word error rate was 19% with Gemini (10–36% by language) and 62% with Groq Whisper; Sarvam and ElevenLabs Scribe, the app's first choices, were not measured because their keys lack the credits. This is read speech, not field interviews or Hinglish. See [`eval/real`](eval/real).
+On real human speech (Google FLEURS, 15 read sentences × 8 Indian languages, 26 minutes), speech-to-text word error rate was 25% with Sarvam Saaras, the app's first choice for Indian languages (16–40% by language; it writes foreign names in Latin script, which counts as wrong), 19% with Gemini (10–36%) and 62% with Groq Whisper; ElevenLabs Scribe was not measured because its key lacks the credits. This is read speech, not field interviews or Hinglish. See [`eval/real`](eval/real).
 
 ## Privacy
 
