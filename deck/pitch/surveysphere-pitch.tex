@@ -129,16 +129,19 @@
 \end{slide}
 
 % =====================================================================================
-% 2. The problem: who has it (numbers, left) and what goes wrong (numbered 2 x 2 grid, right)
+% 2. The problem: how often (numbers, left) and what goes wrong (numbered 2 x 2 grid, right)
+% Sources: 80-minute survey, World Bank CAPI vs paper trial, Tanzania, 1,840 households
+%   (blogs.worldbank.org/en/impactevaluations/paper-v-plastic-part-i-the-survey-revolution-is-in-progress);
+% back-checks 10-20%: dimewiki.worldbank.org/Back_Checks, data.poverty-action.org/data-quality/backchecks.html;
+% ₹900-1,100 a day: theindiaforum.in (see slide 4); 291 million: KoboToolbox 2025 figure (already in the deck).
 \begin{slide}
-  \head{The problem}{Our user, the field interviewer, types every answer by hand: slow, tiring, unrecorded.}
-  % PLACEHOLDER: no field-user evidence yet. The team fills this from mentor/field conversations before submitting.
-  \card{64}{384}{300}{210}{Heard from the field}{[TEAM: 1--2 quotes from people who run field surveys, with their role. Fill before submitting.]}
-  \draw[ink, dashed, line width=1pt, rounded corners=10pt] (64,384) rectangle ++(300,-210);
+  \head{The problem}{Our user is the field interviewer at a survey agency, NGO or research project. In every interview they type every answer by hand, and the team pays again to check it.}
+  \numcard{64}{384}{300}{100}{80 minutes}{one household interview, typed answer by answer (World Bank field trial, 1,840 households).}
+  \numcard{64}{274}{300}{100}{10--20\%}{of interviews are done again as back-checks, just to confirm they happened (World Bank DIME, IPA).}
   \numcard{64}{164}{300}{100}{291 million}{surveys were typed into just one app, KoboToolbox, in 2025.}
   \ncard{384}{384}{251}{150}{1}{Slow and tiring}{The interviewer asks, listens, translates and types every answer, while the respondent waits.}
-  \ncard{645}{384}{251}{150}{2}{Double work}{Paper forms are often typed into a computer again later, by someone who never heard the answer.}
-  \ncard{384}{224}{251}{160}{3}{No record}{Only the final value is kept. Nobody can check what the respondent actually said.}
+  \ncard{645}{384}{251}{150}{2}{Double work}{Paper forms are typed into a computer again later, by someone who never heard the answer.}
+  \ncard{384}{224}{251}{160}{3}{Paid twice to check}{Only the final value is kept, so teams send people back to 10--20\% of homes, at ₹900--1,100 per enumerator a day.}
   \ncard{645}{224}{251}{160}{4}{Inconsistent data}{Each interviewer shortens, rounds and translates differently, and mistakes are found after leaving.}
 \end{slide}
 
@@ -178,8 +181,9 @@
   % Source: vikaspedia.in ASHA page, June 2024 (secondary source; federation figure 10,22,265)
   \numcard{684}{236}{212}{136}{10.29 lakh}{ASHA health workers recording home visits (June 2024, secondary source).}
   \fill[card, rounded corners=10pt] (64,88) rectangle (896,40);
-  % TODO (team): replace the pricing placeholder once the first NGO pilot agrees a price
-  \node[anchor=west, inner sep=0, text width=800pt] at (80,64) {\fs{12.5}{16}\semibold First customers: \mdseries survey agencies, NGOs and research teams that run back-checks. \semibold Pilot pricing: \mdseries per interview, TBD with first NGO; free for students, annual plans for government.};
+  % Price: ₹20 per interview against ~₹14 API cost (slide 11). Year 1 sizing is an assumption: 500-1,000 interviewers
+  % (slide 12) x ~4 interviews a day x 200 field days = 4-8 lakh interviews x ₹20 = ₹0.8-1.6 cr.
+  \node[anchor=west, inner sep=0, text width=800pt] at (80,64) {\fs{12.5}{16}\semibold Price: \mdseries ₹20 per interview, pay as you go; pilots free. \semibold Year 1 (assumption): \mdseries 500--1,000 interviewers × 4 interviews a day × 200 days = 4--8 lakh interviews, ₹0.8--1.6 cr.};
 \end{slide}
 
 % =====================================================================================
@@ -291,7 +295,7 @@
 
 % =====================================================================================
 % 9. Competition. Sources: market-rivals.md section 3 (surveycto.com/plans; Kobo and CommCare prices from
-% aggregators, marked unverified; Edesy price is the vendor's claim). Our language count: README Accuracy section.
+% the vendors' pages, read 13 Dec 2026; Edesy price is the vendor's claim). Our language count: README Accuracy section.
 \begin{slide}
   \head{Competition}{Others transcribe after the interview or make robot calls. None we found fills the form live, in person.}
   \foreach \cx/\cw/\h in {80/104/{Tool}, 196/190/{Fills form live, in person?}, 398/136/{Indian languages}, 546/180/{Audio and quote per answer}, 738/158/{Price}}
@@ -299,12 +303,12 @@
   \fill[card, rounded corners=10pt] (64,142) rectangle (896,92);
   \foreach \r in {0,...,4} \draw[line] (64,362-\r*44) -- (896,362-\r*44);
   \crow{354}{ODK}{No. A typed form; it can record audio}{Form text in any script}{Audio only, no transcript}{Free, open source}
-  \crow{310}{KoboToolbox}{No. Transcribes audio after collection}{Partly, through Google speech}{Audio and transcript, added after}{Free tier; \$159--289/mo (unverified)}
+  \crow{310}{KoboToolbox}{No. Transcribes audio after collection}{Partly, through Google speech}{Audio and transcript, added after}{Free tier; \$25--289/mo}
   \crow{266}{SurveyCTO}{No. AI transcription after collection}{Through a cloud provider}{Audio audits and transcript after, paid credits}{\$225--630/mo, billed yearly}
-  \crow{222}{CommCare}{No. No voice product found}{Yes, in the app text}{No}{Free tier; \$120--1,200/mo (unverified)}
+  \crow{222}{CommCare}{No. No voice product found}{Yes, in the app text}{No}{Free tier; \$100--1,000/mo, billed yearly}
   \crow{178}{Edesy}{No. Robot phone calls, no interviewer}{11+ Indian languages}{Not found}{From \$0.04/min (vendor claim)}
-  % TODO (team): replace "price TBD" once the first NGO pilot agrees a price
-  \crow{134}{SurveySphere}{\semibold Yes. Fills the form as people talk}{\semibold 11 Indian languages and Hinglish}{\semibold A clip and exact quote per answer}{\semibold Pilot: per interview, price TBD}
+  % Kobo: kobotoolbox.org/pricing (Starter $25/mo, Teams $289/mo). CommCare: commcare.dimagi.com/pricing (Standard $100 to Advanced $1,000/mo, annual).
+  \crow{134}{SurveySphere}{\semibold Yes. Fills the form as people talk}{\semibold 11 Indian languages and Hinglish}{\semibold A clip and exact quote per answer}{\semibold ₹20 per interview}
   % Defensibility: distribution = launch plan (slide 12); trust = consent + per-answer proof (slides 5, 8); data = clips stored per answer.
   \fill[card, rounded corners=10pt] (64,82) rectangle (896,40);
   \node[anchor=west, inner sep=0, text width=800pt] at (80,61) {\fs{12}{16}\semibold Why it sticks. Distribution: \mdseries each research project or NGO brings its whole field team. \semibold Trust: \mdseries consent, quote and clip behind every answer. \semibold Data: \mdseries consented Indian-language interview audio, matched to each answer.};
@@ -345,52 +349,89 @@
     \bi Interview check: OK or Back-check on every interview
     \bi Keyless rule extractor for Indian languages: 94\% of fields};
   \node[t, text width=400pt] at (488,184) {\fs{12}{16.5}\color{muted}\leavevmode\llap{\textbullet\enspace}Fallback chains: 5 speech-to-text, 4 form-filling, 3 voices
-    \bi Read-back and re-ask of gaps and unsure answers, by voice
+    \bi Knows when an answer ends (speech detector on the phone)
     \bi Voice commands in 9 languages, matched with no AI
     \bi Consent before recording; withdrawing deletes every clip};
-  % API cost per 10-minute interview, default path (app asks the questions, form fills live, Hindi respondent).
-  % Prices from the providers' own pages, read 13 Dec 2026:
-  %   Sarvam speech-to-text ₹0.49/min excl. GST; Bulbul v3 ₹3.00 per 1,000 chars (sarvam.ai/api-pricing)
-  %   ElevenLabs Scribe v3 $0.20/h + $0.05/h keyterms; Scribe v3 Live $0.22/h (elevenlabs.io/pricing/api)
-  %   Claude Haiku 5.5 $0.10 per M input, $0.50 per M output tokens (platform.claude.com/docs/en/about-claude/pricing)
-  % Arithmetic (usage from server/src/stt/index.ts, transcript.ts, sessions.ts, extract/index.ts, tts.ts):
-  %   Sarvam: ~9 min of speech live + ~9 min re-transcribed turn by turn after = 18 min x ₹0.49 = ₹8.82
-  %   Scribe Live 0.15 h x $0.22 = $0.033; Scribe on the whole recording 0.167 h x $0.25 = $0.042
-  %   Claude: ~35 per-answer calls x ~$0.00027 + 1 labelling call + 1 catch-up call = ~$0.015
-  %     (assumes ~2,500-token prompt, Hindi ~3 tokens/word; not measured; thinking tokens not counted)
-  %   Voice: review summary read aloud, ~150 chars x ₹3/1,000 = ₹0.45 (reading every question aloud adds ~₹8)
-  %   Total: ₹8.82 + ₹0.45 + $0.090 x ₹93/$ (est. rate) = ₹17.6, about US$0.19. Rounded to ₹18. Estimate, not a bill.
+  % API cost per 10-minute interview: arithmetic and sources in the comment on slide 11.
   \fill[card, rounded corners=10pt] (64,88) rectangle (896,40);
-  \node[anchor=west, inner sep=0, text width=800pt] at (80,64) {\fs{12.5}{16}\semibold API cost: \mdseries about ₹18 (US\$0.19) per 10-minute interview, estimated from list prices. \semibold Fallback: \mdseries self-hosted Whisper, built-in rules and browser speech cost ₹0 in API fees.};
+  \node[anchor=west, inner sep=0, text width=800pt] at (80,64) {\fs{12.5}{16}\semibold API cost: \mdseries about ₹14 per 10-minute interview, from list prices (next slide). \semibold Fallback: \mdseries self-hosted Whisper, built-in rules and browser speech cost ₹0 in API fees.};
 \end{slide}
 
 % =====================================================================================
-% 11. Risks. Speaker-label row: signals 1-2 in server/src/integrity.ts use speakers; flip via PATCH log entry (web/src/lib/api.ts).
+% 11. Efficient by design: what keeps the paid models' use small, and the cost of one interview.
+% Facts from the code: web/src/lib/answer.ts (Silero speech detector; pieces with no speech are never sent),
+% Interview.tsx (mic paused while the app speaks; fill after the interview = one extraction call for the whole
+% conversation), sessions.ts (commands and a read-out question skip the LLM), tts.ts (spoken questions cached),
+% extract/rules.ts (keyless extractor, 94%: eval/results.md), transcript.ts (Scribe diarisation, one labelling call).
+% Prices read 13 Dec 2026: Sarvam STT ₹0.49/min (sarvam.ai/api-pricing); Scribe v3 $0.20/h + $0.05/h keyterms
+% (elevenlabs.io/pricing/api); Claude Haiku 5.5 $0.10/M input, $0.50/M output (platform.claude.com pricing); ₹93/$.
+% Arithmetic, 10-minute interview, ~9 min of speech: Sarvam 9 x ₹0.49 = ₹4.4 (answers) + ₹4.4 (transcript turns);
+% Scribe 0.167 h x $0.25 = $0.042 = ₹3.9; Claude fill ~6K in + ~1K out = $0.0011 = ₹0.1; labelling ~5K in + ~4K out
+% = $0.0025 = ₹0.2; read-back ~150 chars x ₹3/1,000 = ₹0.5. Total ₹13.5, about ₹14. Estimate, not a bill.
+\begin{slide}
+  \head{Efficient by design}{We call paid models only when nothing cheaper can do the job: about ₹14 of API cost per 10-minute interview.}
+  \foreach \r/\a/\b in {
+      0/{Only speech is sent}/{A speech detector on the phone cuts out silence, and the mic pauses while the app speaks. Speech-to-text is billed per second.},
+      1/{One AI call fills the form}/{After the interview, one Claude Haiku call fills every field from the whole conversation, not one call per answer.},
+      2/{No AI where code works}/{Voice commands, the interviewer reading a question out, skip logic, checks and the interview verdict are plain code.},
+      3/{Voices made once}/{Each question is spoken once per language, then replayed from the cache at no cost.},
+      4/{A free path}/{With no key or network budget, built-in rules still fill 94\% of fields, at ₹0.}} {
+    \pgfmathsetmacro{\ry}{384 - \r*64}
+    \fill[ink] (78,\ry-10) circle (10);
+    \pgfmathtruncatemacro{\k}{\r+1}
+    \node[text=white, inner sep=0] at (78,\ry-10) {\fs{11}{11}\extrabold \k};
+    \node[t, text width=420pt] at (100,\ry-2) {{\fs{14}{18}\semibold \a}\par\vspace{3pt}{\fs{12}{16}\color{muted}\b}};
+  }
+  \fill[card, rounded corners=10pt] (556,384) rectangle (896,60);
+  \node[t] at (572,368) {\fs{14}{18}\semibold One 10-minute interview};
+  \foreach \r/\a/\v in {
+      0/{Answers to text (Sarvam)}/{₹4.4},
+      1/{Who said what (ElevenLabs)}/{₹3.9},
+      2/{Transcript, turn by turn (Sarvam)}/{₹4.4},
+      3/{Fill the form: 1 Claude Haiku call}/{₹0.1},
+      4/{Label the transcript: 1 call}/{₹0.2},
+      5/{Read-back voice (Sarvam)}/{₹0.5}} {
+    \pgfmathsetmacro{\ry}{326 - \r*30}
+    \node[anchor=west, inner sep=0] at (572,\ry) {\fs{12.5}{15}\a};
+    \node[anchor=east, inner sep=0] at (880,\ry) {\fs{12.5}{15}\semibold \v};
+    \draw[line] (572,\ry-14) -- (880,\ry-14);
+  }
+  \node[anchor=west, inner sep=0] at (572,132) {\fs{14}{17}\semibold API cost};
+  \node[anchor=east, inner sep=0] at (880,132) {\fs{20}{22}\extrabold ₹14};
+  \node[anchor=west, inner sep=0] at (572,100) {\fs{14}{17}\semibold Our price};
+  \node[anchor=east, inner sep=0] at (880,100) {\fs{20}{22}\extrabold ₹20};
+  \node[t, text width=308pt, text=soft] at (572,80) {\fs{10}{13}List prices, Dec 2026; about 9 minutes of speech.};
+\end{slide}
+
+% =====================================================================================
+% 12. Risks. Speaker-label row: signals 1-2 in server/src/integrity.ts use speakers; flip via PATCH log entry (web/src/lib/api.ts).
 % Facts from the code: LOW_CONFIDENCE re-ask (server/src/rules/engine.ts), quote check
 % (server/src/sessions.ts), providers (README "How it works"), self-hosted Whisper (gpu-stt/app.py).
 \begin{slide}
   % Consent: sessions.ts (consent must be true before recording), withdraw.test.ts (withdrawing deletes the interview and every clip).
-  % API cost: arithmetic in the comment on slide 10.
-  \head{Risks}{Six things that could stop us, our fallback for each, and what is still unknown.}
+  % API cost: arithmetic in the comment on slide 11.
+  \head{Risks}{Six things that could stop us, our fallback for each, and what we don't know yet.}
   \foreach \cx/\h in {64/{Risk}, 290/{What we do, and the fallback}, 776/{Status}}
     \node[t, text=soft] at (\cx,384) {\seclabel{\h}};
   \foreach \r/\a/\b/\c in {
       0/{Accuracy on real field audio}/{Hindi, Hinglish, Kannada and Tamil work in our tests, but the test voices are synthetic. Unsure answers are re-asked; a value not quoted in the transcript is dropped.}/{Unknown: real field audio next},
-      1/{API cost}/{About ₹18 (US\$0.19) per 10-minute interview (est.); every step has backups. Fallback: self-hosted Whisper, built-in rules and browser speech, ₹0 in API fees.}/{Built: ₹0 path, lower accuracy},
+      1/{API cost}/{About ₹14 per 10-minute interview (est.), under our ₹20 price; every step has backups. Fallback: self-hosted Whisper, built-in rules and browser speech, ₹0 in API fees.}/{Built: ₹0 path, lower accuracy},
       2/{Consent and DPDP law}/{Consent is recorded before anything is captured; withdrawing deletes the interview and every clip. Storage is on AWS Mumbai; self-hosted Whisper keeps audio in-house.}/{Unknown: no DPDP legal review yet},
-      3/{Offline and poor network}/{Needs a network today. Recording offline and filling when back online is on the roadmap, before any district pilot.}/{Open},
-      4/{Incumbents add transcription}/{Kobo and SurveyCTO transcribe after the interview. Our edge is the workflow: evidence per field, skip logic, contradiction checks, interview check, live.}/{Next: import ODK and Kobo forms},
-      5/{Interview check needs speaker labels}/{Two of its four signals need to know who spoke. The interviewer can flip a wrong speaker label; the speed and typed-answer signals need no labels.}/{Built}} {
-    \pgfmathsetmacro{\ry}{360 - \r*54}
+      3/{Respondent says no to recording}/{Nothing records without consent. That interview is done on the team's usual typed form.}/{Open: a typed-only mode in the app},
+      4/{Offline and poor network}/{Needs a network today. Recording offline and filling when back online is on the roadmap, before any district pilot.}/{Open},
+      5/{Incumbents add transcription}/{Kobo and SurveyCTO transcribe after the interview. Our edge is the workflow: evidence per field, skip logic, contradiction checks, interview check, live.}/{Next: import ODK and Kobo forms}} {
+    \pgfmathsetmacro{\ry}{360 - \r*48}
     \draw[line] (64,\ry+10) -- (896,\ry+10);
     \node[t, text width=200pt] at (64,\ry) {\fs{14}{18}\semibold \a};
     \node[t, text width=470pt] at (290,\ry) {\fs{12}{16.5}\color{muted}\b};
     \node[t, text width=120pt] at (776,\ry) {\fs{12}{16.5}\semibold \c};
   }
+  \fill[card, rounded corners=10pt] (64,70) rectangle (896,40);
+  \node[anchor=west, inner sep=0, text width=800pt] at (80,55) {\fs{12}{15}\semibold What we don't know yet: \mdseries whether teams will pay ₹20 per interview, accuracy on real field audio, and how respondents feel about being recorded.};
 \end{slide}
 
 % =====================================================================================
-% 12. Launch plan: who first, how we reach them, and why it works
+% 13. Launch plan: who first, how we reach them, and why it works
 \begin{slide}
   \head{Launch plan}{Go straight to the people who run field surveys, prove the time saved, then scale through institutions.}
   \foreach \cx/\h in {64/{When}, 176/{Who}, 340/{How we reach them}, 676/{Why it works}}
@@ -409,14 +450,14 @@
   }
   \fill[card, rounded corners=10pt] (64,86) rectangle (896,40);
   % Adoption estimate. ASSUMPTIONS: ~5 interviewers per team and 0.5% year-1 uptake are ours, not measured.
-  % 1--2 lakh private enumerators: theindiaforum.in (single estimate, see slide 4). API spend: 1,000 x ₹18 = ₹18,000.
+  % 1--2 lakh private enumerators: theindiaforum.in (single estimate, see slide 4). API spend: 1,000 x ₹14 = ₹14,000.
   \node[anchor=west, inner sep=0, text width=800pt] at (80,63) {\fs{12.5}{16}\semibold Adoption estimate (assumption): \mdseries by month 6, 30 teams (25 research projects + 5 NGO pilots) × about 5 interviewers = 150 interviewers, 1,000 real interviews. Year 1: 0.5\% of India's 1--2 lakh private enumerators = 500--1,000.};
 \end{slide}
 
 
 
 % =====================================================================================
-% 13. Moonshot. Sources (market-rivals.md): Census 2027 business-standard.com/india-news/census-2027-cabinet-announcement-budget-dates-125121200772_1.html ;
+% 14. Moonshot. Sources (market-rivals.md): Census 2027 business-standard.com/india-news/census-2027-cabinet-announcement-budget-dates-125121200772_1.html ;
 % NFHS-6 theprint.in/india/national-family-health-survey-6-a-comprehensive-snapshot-of-indias-health-and-well-being/1603330 ;
 % PLFS mospi.gov.in/sites/default/files/press_release/Press_note_changes_sample_design_Final.pdf ; back-checks dimewiki.worldbank.org/Back_Checks
 \begin{slide}
@@ -432,7 +473,7 @@
 \end{slide}
 
 % =====================================================================================
-% 14. At a glance
+% 15. At a glance
 \begin{slide}
   \head{At a glance}{SurveySphere in eight lines, by Aaryan Antala, Nirbhay Sharma and Kanav Bhardwaj, IIIT-Bangalore.}
   \foreach \r/\a/\b in {
@@ -440,7 +481,7 @@
       1/{Problem}/{Surveys across India are filled in by hand: slow, tiring, and with no record of what was said.},
       % Sources: back-checks dimewiki.worldbank.org/Back_Checks; enumerators theindiaforum.in (single estimate)
       2/{Buyer}/{Agencies, NGOs and research teams that re-check 10--20\% of interviews; 1--2 lakh enumerators (one estimate).},
-      3/{Depends on}/{Sarvam AI, ElevenLabs Scribe and Claude Haiku 5.5: about ₹18 per 10-minute interview (est.), ₹0 on the fallback.},
+      3/{Cost and price}/{Sarvam AI, ElevenLabs and one Claude Haiku call: about ₹14 per 10-minute interview; we charge ₹20.},
       4/{Interview check}/{Each interview gets OK or Back-check from its own recording, in plain code with no AI calls.},
       5/{Proof}/{0.3 s per answer to text, the whole form in 2 s, 98\% of fields right in heavy noise (synthetic test audio).},
       6/{Launch}/{Researchers, field workers and NGOs from day one, via direct outreach and social media; then government.},
@@ -453,7 +494,7 @@
 \end{slide}
 
 % =====================================================================================
-% 15. Thank you: centred, like the opening slide
+% 16. Thank you: centred, like the opening slide
 \begin{slide}
   \pgfmathsetmacro{\gx}{480 - (36 + 12 + \wordmark/1pt)/2}
   \brandmark{\gx+18,420}{18}
