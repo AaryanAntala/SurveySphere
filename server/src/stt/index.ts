@@ -190,11 +190,14 @@ export const providers: Stt[] = [
  * Provider order for a respondent language. Indian languages and English: Sarvam first. In our audit
  * (11 languages, two voice engines) Saaras v4 named the language and script right 11/11 in ~0.2 s, while
  * Scribe heard Punjabi and Gujarati as Hindi. Other languages: Scribe first (99 languages).
+ * Indian languages other than English put Groq Whisper last, after Gemini: on real speech (FLEURS, 8 Indian
+ * languages, 120 clips) Gemini's word error rate was 18.8% vs Groq's 62.4%, numbers kept 15/22 vs 5/22.
  */
 export function chainFor(respondentLanguage?: string, chain = providers): Stt[] {
   const lang = respondentLanguage && base(respondentLanguage)
   if (!lang || !SARVAM_LANGS.has(lang) && lang !== 'or') return chain
-  return [...chain.filter((p) => p.name === 'sarvam'), ...chain.filter((p) => p.name !== 'sarvam')]
+  const rank = (p: Stt) => (p.name === 'sarvam' ? 0 : p.name === 'groq-whisper' && lang !== 'en' ? 2 : 1)
+  return [...chain].sort((a, b) => rank(a) - rank(b)) // stable: the rest keep their order
 }
 
 // A provider that answers with an empty transcript heard silence: we stop there rather than

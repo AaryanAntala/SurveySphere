@@ -83,6 +83,7 @@ export function Interview({
   logRef.current = log
   const [fresh, setFresh] = useState<Set<string>>(new Set())
   const [toasts, setToasts] = useState<Toast[]>([])
+  const [micBlocked, setMicBlocked] = useState(false)
   const [checklist, setChecklist] = useState<string[]>([]) // missed questions, after "Continue interview"
   const [translated, setTranslated] = useState<Translated | null>(null)
   const listener = useRef<Listener | RealtimeListener | null>(null)
@@ -121,6 +122,14 @@ export function Interview({
     setToasts((t) => [...t.slice(-1), { id, text }])
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5200)
   }, [])
+  // No mic: stop "listening" and keep the message up until the interviewer allows it and taps Resume (togglePause retries).
+  const blockMic = () => {
+    askingRef.current = null
+    setAsking(null)
+    setMicBlocked(true)
+    setPaused(true)
+    setLevel(0)
+  }
 
   const markFresh = (ids: string[]) => {
     setFresh(new Set(ids))
@@ -320,7 +329,7 @@ export function Interview({
       if (q) return q
     }
     const open = visibleQuestions(form, s.answers).filter((q) => !s.answers[q.id] && !skipped.current.has(q.id))
-    return open.find((q) => q.required) ?? open[0]
+    return open[0] // form order: skip rules and the respondent expect the questions in sequence
   }
   const introText = (name?: string) =>
     `Namaste. ${name ? `I am ${name}. ` : ''}This app will ask you the questions on my behalf, in ${langName(respLang)}, so that it is easy for you to answer. Please answer after each question.`
@@ -381,6 +390,7 @@ export function Interview({
     listener.current?.pause() // don't record our own voice
     // The app asks with a speech-to-text server: one recording runs from the first question to the end.
     if (sttReady.current && !answerRec.current) answerRec.current = await AnswerRecorder.open(setLevel, micStalled, listener.current?.mic)
+    if (sttReady.current && !answerRec.current) return blockMic()
     await translation.current
     if (!introduced.current) {
       // Once, before the first question: who is asking and why the app speaks.
@@ -639,7 +649,7 @@ export function Interview({
 
   // ElevenLabs realtime first (words appear as they're spoken); else clips per pause; else Chrome speech.
   const startListening = useCallback(async () => {
-    const onError = (k: string) => toast(k === 'denied' ? 'Microphone blocked. Allow it in the browser’s site settings, then press resume.' : 'Couldn’t start the microphone.')
+    const onError = (k: string) => (k === 'denied' ? blockMic() : toast('Couldn’t start the microphone.'))
     // On a reload the app may not know the providers yet: ask the server rather than guess.
     const h = health ?? (await api.health().catch(() => null))
     sttReady.current = !!h?.providers.stt.some((p) => p.ready)
@@ -711,6 +721,13 @@ export function Interview({
   }, [paused, mode])
 
   const togglePause = useCallback(() => {
+    if (micBlocked) {
+      setMicBlocked(false)
+      setPaused(false)
+      listener.current?.stop()
+      startListening().then(() => void (guidedRef.current && askQuestion(nextToAsk())))
+      return
+    }
     setPaused((p) => {
       answerRec.current?.pause(!p)
       if (p) {
@@ -718,7 +735,8 @@ export function Interview({
       } else listener.current?.pause()
       return !p
     })
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [micBlocked, startListening])
   // The mic button and Space. Barge-in: while the app talks, it stops it (an app-asked question then
   // listens) and resumes listening if paused. Tones are never recorded: the stop tone plays after the
   // mic has paused, and the mic resumes only once the start tone has played.
@@ -809,6 +827,7 @@ export function Interview({
   // byHand: the Finish button also stops a running demo; a spoken "khatam karo" lets it play on to "haan".
   const finish = async (byHand = true) => {
     if (byHand) demoStopped.current = true
+    if (byHand) followedUp.current = true // the interviewer chose to stop: review lists what's missing, nothing is re-asked
     askingRef.current = null
     listeningFor.current = null
     answerRec.current?.close()
@@ -819,6 +838,7 @@ export function Interview({
     listener.current?.stop()
     listener.current = null
     setPaused(false)
+    setMicBlocked(false)
     setLevel(0)
     window.scrollTo({ top: 0, behavior: smooth() })
     // Answers still being processed aren't missing: wait for them (the screen says the form is filling).
@@ -1064,8 +1084,10 @@ export function Interview({
   }
 
   onCommand.current = (c) => {
-    if (c === 'finish' && mode === 'listen') finish(false)
-    else if (c === 'confirm' && mode === 'review') save()
+    if (c === 'finish' && mode === 'listen') {
+      followedUp.current = true // "khatam karo" stops like Finish (but lets a demo play on)
+      finish(false)
+    } else if (c === 'confirm' && mode === 'review') save()
     else if (c === 'next' && mode === 'listen' && askingRef.current && listeningFor.current === askingRef.current) goNext(askingRef.current)
   }
 
@@ -1410,6 +1432,12 @@ export function Interview({
 
 
         <div className="toasts" aria-live="polite">
+          {micBlocked && mode === 'listen' && (
+            <div className="toast" data-kind="conflict" role="alert">
+              <Icon name="mic" size={18} />
+              <span>Microphone is blocked — allow it in the browser bar, then tap Resume.</span>
+            </div>
+          )}
           {toasts.map((t) => (
             <div key={t.id} className="toast" data-kind="info" role="status">
               <Icon name="mic" size={18} />

@@ -78,4 +78,6 @@ test('Indian languages try Sarvam first; other languages keep Scribe first', asy
   assert.equal(chainFor('fr')[0].name, 'elevenlabs')
   assert.equal(chainFor(undefined)[0].name, 'elevenlabs')
   assert.equal(chainFor('ta').length, providers.length)
+  assert.deepEqual(chainFor('hi').map((p) => p.name), ['sarvam', 'elevenlabs', 'local-gpu', 'gemini', 'groq-whisper'])
+  assert.deepEqual(chainFor('en').map((p) => p.name), ['sarvam', 'elevenlabs', 'local-gpu', 'groq-whisper', 'gemini'])
 })

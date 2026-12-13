@@ -14,6 +14,7 @@ const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
 export function ago(iso: string | null): string {
   if (!iso) return 'No responses yet'
   const s = (new Date(iso).getTime() - Date.now()) / 1000
+  if (s > -5) return 'just now' // the server's clock can run a little ahead: never "in 1 second"
   const steps: [number, Intl.RelativeTimeFormatUnit][] = [[60, 'second'], [60, 'minute'], [24, 'hour'], [7, 'day'], [4.35, 'week'], [12, 'month']]
   let v = s
   for (const [n, unit] of steps) {

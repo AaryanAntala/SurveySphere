@@ -8,7 +8,7 @@
    │  → each segment POSTed as a turn (Opus clip, or Web Speech transcript when no STT key)
    ▼
  Node server (Express, TS)  ── same container serves the built web app + /api
-   ├─ STT chain:   Indian languages: Sarvam Saaras first; then ElevenLabs Scribe → self-hosted Whisper (LOCAL_STT_URL) → Groq Whisper → Gemini (audio) → browser speech
+   ├─ STT chain:   Indian languages: Sarvam Saaras → ElevenLabs Scribe → self-hosted Whisper (LOCAL_STT_URL) → Gemini (audio) → Groq Whisper → browser speech; English: Sarvam first, then Groq Whisper before Gemini; other languages: Scribe first
    ├─ Extraction:  Claude claude-haiku-5-5 → Groq LLM → Gemini → rule extractor (no key)
    ├─ Rules:       required / range / consistency / skip  (plain code, no AI)
    ├─ TTS:         Indian languages: Sarvam Bulbul → ElevenLabs; other languages: ElevenLabs → (client falls back to speechSynthesis)
