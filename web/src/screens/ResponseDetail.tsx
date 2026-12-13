@@ -73,6 +73,41 @@ export function ResponseDetail({ formId, sessionId }: { formId: string; sessionI
               </button>
             </div>
 
+            {session.integrity && (
+              <section className="resp-check" data-check={session.integrity.status} aria-labelledby="check-h">
+                <h2 id="check-h">
+                  Interview check: <span className="check-badge" data-check={session.integrity.status}>{session.integrity.status === 'ok' ? 'OK' : 'Back-check'}</span>
+                </h2>
+                {session.integrity.status === 'ok' ? (
+                  <p className="muted">No signs of a made-up interview in the recording, the conversation or the timings.</p>
+                ) : (
+                  <>
+                    <p className="muted">Call or visit the respondent to confirm a few answers before using this response.</p>
+                    <ul>
+                      {session.integrity.reasons.map((r) => (
+                        <li key={r.code}>
+                          <p>{r.text}</p>
+                          {r.questionIds.map((id) => {
+                            const q = form.questions.find((q) => q.id === id)
+                            const a = session.answers[id]
+                            if (!q || !a) return null
+                            return (
+                              <p key={id} className="evidence">
+                                {a.clipId && <PlayButton id={`clip-${a.clipId}`} url={api.clipUrl(a.clipId)} size={14} label={`Play the answer to “${tr(q.label, lang)}”`} />}
+                                <span>
+                                  <b>{tr(q.label, lang)}:</b> {a.evidence ? <q>{a.evidence}</q> : displayValue(q, a, lang)}
+                                </span>
+                              </p>
+                            )
+                          })}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </section>
+            )}
+
             <div className="resp-detail">
               <section aria-labelledby="answers-h">
                 <h2 id="answers-h">Answers</h2>

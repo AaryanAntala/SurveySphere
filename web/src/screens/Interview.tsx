@@ -111,6 +111,7 @@ export function Interview({
   const askingRef = useRef<string | null>(null)
   const listeningFor = useRef<string | null>(null) // the asked question, once the app has finished saying it
   const skipped = useRef(new Set<string>())
+  const followUps = useRef<string[]>([]) // question ids the app asks again before anything else
 
   // System problems only (mic, network). Never spoken.
   const toast = useCallback((text: string) => {
@@ -240,7 +241,7 @@ export function Interview({
       try {
         // Realtime drafts aren't sent as text: the server transcribes the clip (right language and script).
         const input = seg.draft !== undefined ? { audio: seg.audio } : { audio: seg.audio, transcript: seg.transcript }
-        const turnInput = { ...input, askedQuestionId, speaker: fromApp ? ('respondent' as const) : undefined }
+        const turnInput = { ...input, askedQuestionId, speaker: fromApp ? ('respondent' as const) : undefined, review: false }
         const r = await withRetry(() => api.turn(sessionRef.current, turnInput)).catch((e) => {
           // Three tries failed: keep it so Finish can retry it, instead of losing the answer.
           if (!(e instanceof PipelineUnavailable) && (e as { status?: number }).status !== 422) failed.current.push(turnInput)
@@ -280,6 +281,12 @@ export function Interview({
   // ---- The app asks: speak a question, listen for the answer, move on ----
   const nextToAsk = (): Question | undefined => {
     const s = sessionRef.current
+    // After Finish: missing, conflicting and unsure answers (and read-back corrections), asked again first.
+    while (followUps.current.length) {
+      const id = followUps.current.shift()
+      const q = visibleQuestions(form, s.answers).find((x) => x.id === id)
+      if (q) return q
+    }
     const open = visibleQuestions(form, s.answers).filter((q) => !s.answers[q.id] && !skipped.current.has(q.id))
     return open.find((q) => q.required) ?? open[0]
   }
@@ -436,12 +443,13 @@ export function Interview({
   // One answer clip → the server fills the asked question. Returns that question's answer, if caught.
   const fillFrom = async (q: Question, audio: Blob): Promise<{ answer?: Answer; transcript?: string }> => {
     setBusy((b) => b + 1)
-    const input = { audio, askedQuestionId: q.id, speaker: 'respondent' as const }
+    const input = { audio, askedQuestionId: q.id, speaker: 'respondent' as const, review: false }
     try {
       const r = await withRetry(() => api.turn(sessionRef.current, input))
       applySession(r.session)
       if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
       if (r.log?.length) setLog((l) => [...l, ...r.log!])
+      if (r.command === 'finish') onCommand.current(r.command)
       return { answer: r.session.answers[q.id], transcript: r.transcript }
     } catch (e) {
       // 422: nothing intelligible in the clip; the caller keeps listening.
@@ -567,8 +575,10 @@ export function Interview({
           await sleep(6000) // time to read the review before the respondent's "haan"
         } else {
           try {
-            const r = await api.turn(sessionRef.current, { transcript: t.text })
+            // A closing turn with a questionId re-answers that question (settling a flagged contradiction).
+            const r = await api.turn(sessionRef.current, { transcript: t.text, askedQuestionId: t.questionId })
             applySession(r.session)
+            if (r.updates.length) markFresh(r.updates.map((u) => u.questionId))
             onCommand.current(r.command)
           } catch {
             toast('Demo turn failed: is the server running?')
@@ -743,6 +753,7 @@ export function Interview({
       }
       setFilling(null)
     }
+    await Promise.all(fills.current.splice(0)) // app-asked answers still filling aren't missing
     if (inFlight.current.size) {
       setFilling({ done: 0, total: inFlight.current.size })
       let done = 0
@@ -817,9 +828,115 @@ export function Interview({
     }
     if (announced.current || filling) return
     announced.current = true
+    if (guidedRef.current && !demo && !sessionRef.current.id.startsWith('local-')) return void afterFinish()
     speak(summary() || 'All questions are answered. Check the answers, then save.', formLang)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, filling])
+
+  // ---- After Finish, when the app asks: spoken follow-ups, then a spoken read-back and "sahi hai?" ----
+  // 1. Missing, conflicting or unsure answers: the app says so and asks those questions again (once).
+  // 2. Then it reads back the first few answers and listens: "haan" saves, a correction fills and is read
+  //    back again, a bare "no" asks those questions again. Two read-backs at most; Save always works.
+  const [voiceStep, setVoiceStep] = useState<'reading' | 'listening' | null>(null)
+  const followedUp = useRef(false)
+  const readBacks = useRef(0)
+  const reviewToken = useRef(0)
+  const hearing = useRef<() => void>(() => {})
+  const stopVoiceReview = () => {
+    reviewToken.current++
+    hearing.current()
+    setVoiceStep(null)
+    stopSpeaking()
+  }
+  useEffect(
+    () => () => {
+      reviewToken.current++ // leaving: nothing more is said or heard
+      hearing.current()
+    },
+    [],
+  )
+
+  // One reply: a clip for the speech-to-text server, else Chrome's words. Null on silence or cancel.
+  const hearOnce = async (): Promise<{ audio?: Blob; transcript?: string } | null> => {
+    hearing.current()
+    if (sttReady.current) {
+      const rec = await AnswerRecorder.open(setLevel, () => {}, listener.current?.mic)
+      if (!rec) return null
+      hearing.current = () => rec.cancel()
+      const ans = await rec.listen({ from: rec.now(), endSilenceMs: 2000, quietMs: 15000 }) // a reply to the read-back
+      hearing.current = () => {}
+      rec.close()
+      setLevel(0)
+      return ans?.spoke ? { audio: ans.audio } : null
+    }
+    if (!Listener.browserSpeechAvailable()) return null
+    return new Promise((resolve) => {
+      let over = false
+      const end = (v: { transcript: string } | null) => {
+        if (over) return
+        over = true
+        clearTimeout(timer)
+        hearing.current = () => {}
+        l.stop()
+        setLevel(0)
+        resolve(v)
+      }
+      const l = new Listener('browser', sessionRef.current.language, {
+        onLevel: setLevel,
+        onSegment: (seg) => seg.transcript && end({ transcript: seg.transcript }),
+        onError: () => end(null),
+      })
+      const timer = setTimeout(() => end(null), 15000)
+      hearing.current = () => end(null)
+      l.start()
+    })
+  }
+
+  const afterFinish = async (): Promise<void> => {
+    const token = ++reviewToken.current
+    const live = () => reviewToken.current === token
+    const recheck = [...new Set([...missing.map((q) => q.id), ...found.map((c) => c.questionIds[0]), ...unsure.map((q) => q.id)])]
+    if (recheck.length && !followedUp.current) {
+      followedUp.current = true
+      setVoiceStep('reading')
+      await say('A few answers need checking. Let me ask those again.')
+      if (!live()) return
+      continueInterview()
+      followUps.current = recheck // after continueInterview, which clears the voice review
+      return
+    }
+    if (readBacks.current >= 2) return setVoiceStep(null)
+    readBacks.current++
+    const s = sessionRef.current
+    const items = visibleQuestions(form, s.answers)
+      .filter((q) => s.answers[q.id])
+      .slice(0, 4) // short: the first few answers, not the whole form
+    if (!items.length) return setVoiceStep(null)
+    setVoiceStep('reading')
+    const lines = items.map((q) => `${L(q.label).replace(/[?？]\s*$/, '')}: ${displayValue(q, s.answers[q.id], formLang)}`)
+    await say(`Let me read back your answers. ${lines.join('. ')}. Is this correct? Say yes to save, or tell me what to change.`)
+    if (!live()) return
+    setVoiceStep('listening')
+    const reply = await hearOnce()
+    if (!live()) return
+    setVoiceStep(null)
+    if (!reply) return // silence: the interviewer taps Save
+    let r: TurnResult
+    try {
+      r = await api.turn(sessionRef.current, { ...reply, speaker: 'respondent', review: true })
+    } catch {
+      return toast('Couldn’t hear the reply. Tap Save interview, or Continue interview to fix an answer.')
+    }
+    if (!live()) return
+    addTurn(r) // "haan" → confirm → save()
+    if (r.command) return
+    if (r.updates.length) return afterFinish() // corrected: read back again
+    // A bare "no": ask those answers again.
+    await say('Okay, let me ask those again.')
+    if (!live()) return
+    continueInterview()
+    followUps.current = items.map((q) => q.id)
+  }
 
   const retryFailed = async () => {
     const parts = failed.current.splice(0)
@@ -840,12 +957,14 @@ export function Interview({
   }
 
   const continueInterview = () => {
+    stopVoiceReview()
     setChecklist([...missing.map((q) => q.id), ...unsure.map((q) => q.id)])
     skipped.current.clear()
     setMode('listen')
   }
 
   const save = async () => {
+    stopVoiceReview()
     const done = await api.confirm(session).catch(() => ({ ...session, status: 'confirmed' as const }))
     onDone(done)
   }
@@ -853,6 +972,7 @@ export function Interview({
   onCommand.current = (c) => {
     if (c === 'finish' && mode === 'listen') finish(false)
     else if (c === 'confirm' && mode === 'review') save()
+    else if (c === 'next' && mode === 'listen' && askingRef.current && listeningFor.current === askingRef.current) goNext(askingRef.current)
   }
 
   const jumpTo = (id: string) => {
@@ -917,7 +1037,7 @@ export function Interview({
         <section className="iv-form" aria-label="Survey form">
           <div className="sticky">
             {mode === 'listen' ? (
-              <ListenBar paused={paused} seconds={seconds} level={level} busy={busy > 0} onToggle={togglePause} onFinish={() => finish()} />
+              <ListenBar paused={paused} seconds={seconds} level={level} busy={busy > 0} lang={formLang} onToggle={togglePause} onFinish={() => finish()} />
             ) : (
               <div className="finish-panel" role="region" aria-label="Before you finish">
                 <div className="finish-head">
@@ -926,6 +1046,12 @@ export function Interview({
                     <Icon name="speaker" />
                   </button>
                 </div>
+                {voiceStep && (
+                  <p className="finish-voice" aria-live="polite">
+                    <Icon name={voiceStep === 'reading' ? 'speaker' : 'mic'} size={16} />
+                    {voiceStep === 'reading' ? `The app is speaking to the respondent in ${langName(respLang)}` : 'Listening: “haan” saves, or they say what to change'}
+                  </p>
+                )}
                 {failedCount > 0 && (
                   <div className="finish-group" data-kind="unsure">
                     <h3>Couldn’t process · {failedCount}</h3>

@@ -78,6 +78,7 @@ export function Responses({ formId }: { formId: string }) {
                 <th scope="col">Respondent</th>
                 <th scope="col">Interviewer</th>
                 <th scope="col">Status</th>
+                <th scope="col">Check</th>
                 <th scope="col">Answered</th>
                 <th scope="col">Language</th>
                 <th scope="col">Date</th>
@@ -99,6 +100,13 @@ export function Responses({ formId }: { formId: string }) {
                       <span className="status-pill" data-status={r.status}>
                         {STATUS[r.status]}
                       </span>
+                    </td>
+                    <td data-label="Check">
+                      {r.integrity && (
+                        <span className="check-badge" data-check={r.integrity.status} title={r.integrity.reasons.map((x) => x.text).join('\n') || undefined}>
+                          {r.integrity.status === 'ok' ? 'OK' : `Back-check · ${r.integrity.reasons.length}`}
+                        </span>
+                      )}
                     </td>
                     <td data-label="Answered">
                       <span className="resp-count">

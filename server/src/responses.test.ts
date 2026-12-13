@@ -100,6 +100,11 @@ test('responses list, CSV and ZIP for the owner; 404 for others; 401 without log
     { answered: 3, total: 3, interviewer: 'Asha', respondent: 'Ravi', status: 'active' },
   )
   assert.equal(list[0].answered, 0)
+  // Interview check: 3 answers within milliseconds is too fast; an empty interview is not judged.
+  assert.deepEqual(list[1].integrity.reasons.map((r: { code: string }) => r.code), ['too_fast'])
+  assert.equal(list[1].integrity.status, 'review')
+  assert.deepEqual(list[0].integrity, { status: 'ok', reasons: [] })
+  assert.equal((await (await a.call('GET', `/sessions/${s1.id}`)).json()).integrity.status, 'review', 'session JSON has the check too')
   const summary = (await (await a.call('GET', '/forms')).json()).find((x: { id: string }) => x.id === f.id)
   assert.equal(summary.responseCount, 2)
   assert.equal(summary.lastResponseAt, s2.createdAt)
@@ -110,7 +115,8 @@ test('responses list, CSV and ZIP for the owner; 404 for others; 401 without log
   const lines = (await csvRes.text()).replace(/^﻿/, '').trim().split('\r\n')
   const cols = lines[0].split(',')
   assert.deepEqual(cols.slice(0, 6), ['session_id', 'created_at', 'status', 'language', 'interviewer', 'respondent'])
-  assert.deepEqual(cols.slice(6), ['patient', 'patient__original', 'patient__clip', 'symptoms', 'symptoms__original', 'symptoms__clip', 'insured', 'insured__original', 'insured__clip'])
+  assert.deepEqual(cols.slice(-2), ['interview_check', 'interview_check_reasons'])
+  assert.deepEqual(cols.slice(6, -2), ['patient', 'patient__original', 'patient__clip', 'symptoms', 'symptoms__original', 'symptoms__clip', 'insured', 'insured__original', 'insured__clip'])
   const row = lines.find((l) => l.startsWith(s1.id))!.split(',')
   const get = (c: string) => row[cols.indexOf(c)]
   assert.equal(get('patient'), 'Ravi')
@@ -119,6 +125,9 @@ test('responses list, CSV and ZIP for the owner; 404 for others; 401 without log
   assert.equal(get('symptoms'), 'Cough', 'choice codes become labels in the form language')
   assert.equal(get('insured'), 'yes')
   assert.equal(get('interviewer'), 'Asha')
+  assert.equal(get('interview_check'), 'review')
+  assert.match(get('interview_check_reasons'), /^3 answers in 0 s/)
+  assert.equal(lines.find((l) => l.startsWith(s2.id))!.split(',')[cols.indexOf('interview_check')], 'ok')
 
   // ZIP: responses.csv + conversations.json + every clip of every response
   const zipRes = await a.call('GET', `/forms/${f.id}/export.zip`)

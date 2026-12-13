@@ -90,7 +90,9 @@ export async function loadForm(id: string): Promise<Form> {
   try {
     return await api.form(id)
   } catch (e) {
-    if ((e as { status?: number }).status === 404 && id === 'health_household_v1') return api.survey(id)
+    // Built-in surveys (the public demo, the sample) are served without a login; account forms are not.
+    const status = (e as { status?: number }).status
+    if (status === 404 || status === 401) return api.survey(id).catch(() => Promise.reject(e))
     throw e
   }
 }
@@ -157,8 +159,8 @@ function SessionRoute({ sid, health, view }: { sid: string; health: Health | nul
   )
 }
 
-// The public demo: a student's hostel complaint, in Hindi (survey/demo_script.json).
-export const DEMO_SURVEY = 'hostel_grievance_v1'
+// The public demo: a field worker's ration (PDS) check with a household, in Hindi (survey/demo_script.json).
+export const DEMO_SURVEY = 'ration_pds_check_v1'
 
 function DemoRoute({ health }: { health: Health | null }) {
   useTitle('Demo interview')

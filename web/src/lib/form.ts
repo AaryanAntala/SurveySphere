@@ -22,15 +22,25 @@ function lex(src: string): Tok[] {
 
 type Val = number | string | boolean | undefined
 const MISSING = Symbol('missing')
+// A missing number answer whose question has a `min` (same rule as server/src/rules/expr.ts).
+class AtLeast {
+  readonly lo: number
+  constructor(lo: number) {
+    this.lo = lo
+  }
+}
+const lo = (v: unknown) => (v instanceof AtLeast ? v.lo : Number(v))
+const hi = (v: unknown) => (v instanceof AtLeast ? Infinity : Number(v))
 
-/** Evaluates `expr`. Returns undefined when any referenced answer is missing (rule can't fire yet). */
-export function evaluate(expr: string, answers: Record<string, Answer>): boolean | undefined {
+/** Evaluates `expr`. Returns undefined when any referenced answer is missing (rule can't fire yet),
+ *  except that a missing number in `mins` counts as "at least min" through `+` and < <= > >=. */
+export function evaluate(expr: string, answers: Record<string, Answer>, mins: Record<string, number> = {}): boolean | undefined {
   const toks = lex(expr)
   let p = 0
   const peek = () => toks[p]?.v
   const eat = () => toks[p++]
   const prec: Record<string, number> = { '||': 1, '&&': 2, '==': 3, '!=': 3, '>': 4, '<': 4, '>=': 4, '<=': 4, '+': 5, '-': 5, '*': 6, '/': 6 }
-  function primary(): Val | typeof MISSING {
+  function primary(): Val | AtLeast | typeof MISSING {
     const k = eat()
     if (!k) throw new Error('Unexpected end')
     if (k.v === '(') {
@@ -43,17 +53,22 @@ export function evaluate(expr: string, answers: Record<string, Answer>): boolean
     if (k.t === 'bool') return k.v === 'true'
     if (k.t === 'id') {
       const a = answers[k.v]
-      return a ? (a.code ?? (Array.isArray(a.value) ? a.value.join(",") : a.value)) : MISSING
+      return a ? (a.code ?? (Array.isArray(a.value) ? a.value.join(",") : a.value)) : mins[k.v] !== undefined ? new AtLeast(mins[k.v]) : MISSING
     }
     throw new Error(`Unexpected ${k.v}`)
   }
-  function binary(min: number): Val | typeof MISSING {
+  function binary(min: number): Val | AtLeast | typeof MISSING {
     let left = primary()
     while (peek() && prec[peek()!] !== undefined && prec[peek()!] >= min) {
       const op = eat().v
       const right = binary(prec[op] + 1)
       if (left === MISSING || right === MISSING) {
         left = MISSING
+        continue
+      }
+      if (left instanceof AtLeast || right instanceof AtLeast) {
+        const proven = ({ '>': lo(left) > hi(right), '>=': lo(left) >= hi(right), '<': hi(left) < lo(right), '<=': hi(left) <= lo(right) } as Record<string, boolean>)[op]
+        left = op === '+' && !Number.isNaN(lo(left) + lo(right)) ? new AtLeast(lo(left) + lo(right)) : proven ? true : MISSING
         continue
       }
       const l = left as any
@@ -67,7 +82,7 @@ export function evaluate(expr: string, answers: Record<string, Answer>): boolean
     return left
   }
   const v = binary(0)
-  return v === MISSING ? undefined : Boolean(v)
+  return v === MISSING || v instanceof AtLeast ? undefined : Boolean(v)
 }
 
 // ---- Form state derived from survey + session ----
@@ -79,8 +94,9 @@ export function visibleQuestions(survey: Survey, answers: Record<string, Answer>
 }
 
 export function conflicts(survey: Survey, answers: Record<string, Answer>) {
+  const mins = Object.fromEntries(survey.questions.filter((q) => (q.type === 'int' || q.type === 'number') && q.min !== undefined).map((q) => [q.id, q.min!]))
   return survey.consistency
-    .filter((c) => evaluate(c.when, answers) === true)
+    .filter((c) => evaluate(c.when, answers, mins) === true)
     .map((c) => ({ ...c, questionIds: [...c.when.matchAll(/answers\.([a-z0-9_]+)/g)].map((m) => m[1]) }))
 }
 

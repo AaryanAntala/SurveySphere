@@ -5,7 +5,7 @@
   --surface-2: #ecebe4;
   --ink: #111111;
   --ink-2: #55554f;
-  --ink-3: #8f8f87; /* AA-safe for 14px+ secondary text on white */
+  --ink-3: #6b6b64; /* secondary text: 5.4:1 on white, 4.9:1 on --surface (AA) */
   --ink-4: #c9c8c0; /* decorative only: empty badges, dashes */
   --line: #e4e3dc;
   --ok: #1f7a4d;

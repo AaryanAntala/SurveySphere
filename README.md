@@ -25,8 +25,8 @@ docker compose up --build
 
 Open **http://localhost:3000**.
 
-- **Watch a demo interview** (no account): a student reports a hostel problem in Hindi, played through the real pipeline with both voices and a live transcript. When she finishes, the form fills from the whole conversation: one answer picks two problem categories, "since last night" becomes a date, and the interviewer confirms by voice.
-- **Create an account** to build your own forms. Every account starts with a sample health survey.
+- **Watch a demo interview** (no account): a field worker checks a household's ration (PDS) entitlement in Hindi, played through the real pipeline with both voices and a live transcript. When the conversation ends, the form fills from all of it: one answer picks two problem categories, "pichhle hafte" (last week) becomes a date, "paanch kilo kam" becomes 5 kg short, the app flags that this contradicts "yes, full ration", the interviewer settles it by voice, and confirms by voice.
+- **Create an account** to build your own forms. Every account starts with civic forms: the ration (PDS) check, a household health survey, an ASHA newborn visit and an NGO follow-up.
 
 Every API key is optional. Without keys the app uses its built-in rule extractor and the browser's speech recognition, and Settings (gear icon) shows "Key not set" for each cloud provider. To use the cloud models, copy `.env.example` to `.env` and fill in any keys.
 
@@ -43,9 +43,13 @@ Every API key is optional. Without keys the app uses its built-in rule extractor
 - **When it fills:** live while you talk, or after the interview from the full recording.
 - Answers in any language are stored in the form's language; each value quotes the words it came from, with ▶ to replay that clip.
 - Before finishing, the app lists what's missing or contradictory, so it can be asked while you're still with the respondent.
+- **Hands-free finish:** when the app asks, it re-asks missing, contradictory or unsure answers aloud in the respondent's language, reads back the key answers and asks "sahi hai?". "Haan" saves; saying a correction fixes that field.
+- Voice commands (next, finish, undo, confirm) work in Hindi, English, Tamil, Telugu, Bengali, Marathi, Kannada, Gujarati and Punjabi; the screen shows what you can say.
+- "Pata nahi", "shayad" and "not sure" leave the answer blank so it gets asked again, never guessed.
 
 **Review and share**
 - Each response shows the full conversation (who said what, in their own script, with translations), the filled form and every clip.
+- **Interview check:** every response is marked OK or Back-check from its own recording, with the reasons: the respondent barely spoke, answers came from the interviewer's own words, answers came too fast, or answers were typed with nothing to replay. Plain code, no AI. Survey agencies re-visit 10-20% of respondents to catch made-up interviews; this checks every interview from the desk.
 - Analytics: interviews per day, completion, languages spoken and interviewer stats.
 - Export a CSV (one row per interview, with the exact words and a clip link per answer) or a ZIP with every conversation and audio clip.
 

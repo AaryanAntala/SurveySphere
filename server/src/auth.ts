@@ -82,7 +82,9 @@ const DUMMY_HASH = hashPassword(randomUUID())
 type Wrap = (fn: (req: Request, res: Response) => unknown) => (req: Request, res: Response, next: NextFunction) => void
 
 export function mountAuth(app: Express, store: Store, wrap: Wrap, onSignup: (user: User) => void) {
-  const limit = rateLimit('auth', { perIp: Number(process.env.RATE_AUTH_PER_IP) || 20, global: Number(process.env.RATE_AUTH_GLOBAL) || 200 })
+  // 60 per IP: a room of ~20-30 people signing up at once behind one venue IP, with typos. The global cap
+  // and the slow password hash still guard against guessing.
+  const limit = rateLimit('auth', { perIp: Number(process.env.RATE_AUTH_PER_IP) || 60, global: Number(process.env.RATE_AUTH_GLOBAL) || 200 })
 
   const startSession = (req: Request, res: Response, user: User) => {
     const token = randomBytes(32).toString('base64url')

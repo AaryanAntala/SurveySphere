@@ -105,7 +105,8 @@ Rules:
 - "value" is always a string:
   - int: digits only ("34"). number: digits, with a decimal point if said ("2.5"). Convert number words in any language ("chauntis", "चौंतीस", "thirty four" → "34").
     "12 hazaar" = "12000", "dedh lakh" = "150000". A range ("8-10 hazaar") becomes the midpoint ("9000").
-  - yes_no: "true" or "false" (haan/ji/hai → true, nahi/na → false).
+  - yes_no: "true" or "false" (haan/ji/hai → true, nahi/na → false). "pata nahi", "maalum nahi", "shayad",
+    "don't know", "not sure", "maybe" mean the respondent is unsure: give no update for that field.
   - choice: the choice code only (for example "farming"), matched by meaning or alias.
   - multi_choice: every code that applies, comma-separated ("lpg,wood").
   - date: "YYYY-MM-DD". Work relative dates out from today's date (given below): "yesterday", "kal" about the

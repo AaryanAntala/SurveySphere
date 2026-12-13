@@ -70,7 +70,7 @@ export const api = {
 
   async turn(
     session: Session,
-    input: { audio?: Blob; transcript?: string; askedQuestionId?: string; language?: string; speaker?: 'interviewer' | 'respondent' },
+    input: { audio?: Blob; transcript?: string; askedQuestionId?: string; language?: string; speaker?: 'interviewer' | 'respondent'; review?: boolean },
   ): Promise<TurnResult> {
     if (session.id.startsWith('local-')) throw new PipelineUnavailable()
     const form = new FormData()
@@ -79,6 +79,7 @@ export const api = {
     if (input.askedQuestionId) form.append('askedQuestionId', input.askedQuestionId)
     if (input.language) form.append('language', input.language)
     if (input.speaker) form.append('speaker', input.speaker)
+    if (input.review !== undefined) form.append('review', String(input.review)) // which screen: "haan" confirms only on Review
     const res = await fetch(`/api/sessions/${session.id}/turns`, { method: 'POST', body: form })
     if (res.status === 404) throw new PipelineUnavailable()
     return json<TurnResult>(res)

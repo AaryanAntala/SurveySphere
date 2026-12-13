@@ -39,3 +39,11 @@ test('analytics: totals, interviewers, question quality and answer breakdown', (
   assert.deepEqual(kg.numbers, { n: 2, median: 15, min: 10, max: 20 })
   assert.equal(kg.unsurePct, 50)
 })
+
+test('analytics: counts interviews the interview check flagged for review', () => {
+  const typed = (value: unknown) => a(value, { evidence: '', source: 'manual' }) // nothing to replay
+  const flagged = { id: '4', createdAt: new Date().toISOString(), status: 'confirmed', language: 'hi', answers: { card: typed(true), kg: typed(5), type: typed('phh') }, log: [] }
+  assert.equal((analytics([form], () => sessions) as any).totals.review, 0)
+  assert.equal((analytics([form], () => [...sessions, flagged]) as any).totals.review, 1)
+  assert.equal((analytics([form], () => [...sessions, flagged], 'f') as any).totals.review, 1)
+})

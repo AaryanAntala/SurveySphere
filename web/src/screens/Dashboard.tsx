@@ -116,13 +116,15 @@ export function Dashboard() {
             <p className="page-sub">
               {hasData
                 ? `${stats.week} interview${stats.week === 1 ? '' : 's'} this week across ${data!.forms.length} form${data!.forms.length === 1 ? '' : 's'}.`
-                : 'Build a form, start talking, and the answers fill themselves.'}
+                : data?.forms.length
+                  ? 'Tap Interview on a form to start talking. The answers fill in as you speak.'
+                  : 'Build a form, start talking, and the answers fill themselves.'}
             </p>
           </div>
           <div className="dash-hero-actions">
             <button className="btn btn-quiet" onClick={() => setPicking(true)}>
               <Icon name="copy" size={16} />
-              Start from a template
+              Templates
             </button>
             <Link to="/forms/new" className="btn btn-primary">
               <Icon name="plus" size={18} />

@@ -86,6 +86,7 @@ export type Session = {
   respondent?: string
   log?: LogEntry[]
   recordings?: Recording[]
+  integrity?: Integrity // on GET /api/sessions/:id only
 }
 export type TurnResult = {
   transcript: string
@@ -115,7 +116,10 @@ export type ResponseSummary = {
   language: string
   answered: number
   total: number
+  integrity?: Integrity
 }
+// The interview check (server/src/integrity.ts): signs an interview should be back-checked.
+export type Integrity = { status: 'ok' | 'review'; reasons: { code: string; text: string; questionIds: string[] }[] }
 export type Provider = { name: string; ready: boolean; reason?: 'no-key' | 'unreachable' }
 export type Health = { ok: boolean; providers: Record<'stt' | 'llm' | 'tts', Provider[]> }
 

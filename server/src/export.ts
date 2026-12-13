@@ -1,5 +1,6 @@
 import type { Answer, Form, Question, Session, Survey } from './types.js'
 import { textIn } from './forms.js'
+import { checkInterview } from './integrity.js'
 
 // CSV export: one row per session. For each question: the value (code for choices),
 // its English label, the evidence words, confidence, source and a link to the audio clip.
@@ -68,12 +69,14 @@ function formValue(q: Question, a: Answer, lang: string): string {
 export function formCsvColumns(form: Form): string[] {
   const cols = ['session_id', 'created_at', 'status', 'language', 'interviewer', 'respondent']
   for (const q of form.questions) cols.push(q.id, `${q.id}__original`, `${q.id}__clip`)
-  return cols
+  return [...cols, 'interview_check', 'interview_check_reasons'] // last, so column positions from before stay put
 }
 
 export function formCsv(form: Form, sessions: Session[], clipUrl: (clipId: string) => string): string {
   const rows = [formCsvColumns(form).join(',')]
   for (const s of sessions) {
+    const check = checkInterview(form, s)
+    const reasons = check.reasons.map((r) => (r.questionIds.length ? `${r.text} (${r.questionIds.join(', ')})` : r.text)).join(' | ')
     const row: unknown[] = [s.id, s.createdAt, s.status, s.language, s.interviewer ?? '', s.respondent ?? '']
     for (const q of form.questions) {
       const a = s.answers[q.id]
@@ -84,6 +87,7 @@ export function formCsv(form: Form, sessions: Session[], clipUrl: (clipId: strin
       const original = a.evidence || (typeof a.value === 'string' ? a.value : '')
       row.push(formValue(q, a, form.language), original, a.clipId ? clipUrl(a.clipId) : '')
     }
+    row.push(check.status, reasons)
     rows.push(row.map(cell).join(','))
   }
   return '﻿' + rows.join('\r\n') + '\r\n'

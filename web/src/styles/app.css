@@ -248,6 +248,11 @@
 .listen-label {
   font-weight: 600;
 }
+.lb-hint {
+  margin: 6px 20px 0;
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+}
 .wave {
   flex: 1;
   min-width: 40px;

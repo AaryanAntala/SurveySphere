@@ -3,7 +3,9 @@
 // * / %, + -, < <= > >=, == != (=== !==), &&, ||.
 //
 // Missing answers are `undefined`, and anything computed from `undefined` stays `undefined`,
-// so a rule only fires once every answer it mentions is known.
+// so a rule only fires once every answer it mentions is known. One exception, for consistency rules:
+// a missing number whose question has a `min` is "at least min", carried through `+` and the order
+// comparisons, so `a + b >= c` fires once a alone reaches c. Nothing else (no `-`, no `==`) guesses.
 
 type Node =
   | { t: 'lit'; v: unknown }
@@ -67,31 +69,44 @@ function parse(src: string): Node {
   return n
 }
 
-function run(n: Node, answers: Record<string, unknown>): unknown {
+class AtLeast {
+  constructor(readonly lo: number) {}
+}
+const known = (v: unknown) => (v instanceof AtLeast ? undefined : v)
+const lo = (v: unknown) => (v instanceof AtLeast ? v.lo : Number(v))
+const hi = (v: unknown) => (v instanceof AtLeast ? Infinity : Number(v))
+
+function run(n: Node, answers: Record<string, unknown>, mins: Record<string, number>): unknown {
   switch (n.t) {
     case 'lit':
       return n.v
     case 'ref':
-      return answers[n.id]
+      return answers[n.id] !== undefined || mins[n.id] === undefined ? answers[n.id] : new AtLeast(mins[n.id])
     case 'un': {
-      const a = run(n.a, answers)
+      const a = known(run(n.a, answers, mins))
       if (a === undefined) return undefined
       return n.op === '!' ? !a : -Number(a)
     }
     case 'bin': {
-      const a = run(n.a, answers)
+      const a = run(n.a, answers, mins)
       if (n.op === '&&') {
         if (a === false) return false
-        const b = run(n.b, answers)
-        return b === false ? false : a === undefined || b === undefined ? undefined : Boolean(a) && Boolean(b)
+        const b = known(run(n.b, answers, mins))
+        return b === false ? false : known(a) === undefined || b === undefined ? undefined : Boolean(a) && Boolean(b)
       }
       if (n.op === '||') {
         if (a === true) return true
-        const b = run(n.b, answers)
-        return b === true ? true : a === undefined || b === undefined ? undefined : Boolean(a) || Boolean(b)
+        const b = known(run(n.b, answers, mins))
+        return b === true ? true : known(a) === undefined || b === undefined ? undefined : Boolean(a) || Boolean(b)
       }
-      const b = run(n.b, answers)
+      const b = run(n.b, answers, mins)
       if (a === undefined || b === undefined) return undefined
+      if (a instanceof AtLeast || b instanceof AtLeast) {
+        // Only what holds for every value the missing answer could take; otherwise "not known yet".
+        const proven = { '>': lo(a) > hi(b), '>=': lo(a) >= hi(b), '<': hi(a) < lo(b), '<=': hi(a) <= lo(b) }[n.op]
+        if (n.op === '+') return Number.isNaN(lo(a) + lo(b)) ? undefined : new AtLeast(lo(a) + lo(b))
+        return proven ? true : undefined
+      }
       const x = a as any
       const y = b as any
       switch (n.op) {
@@ -137,7 +152,8 @@ export function compile(src: string): Node {
 }
 
 // Returns true, false, or undefined (not enough answers to decide).
-export function test(src: string, answers: Record<string, unknown>): boolean | undefined {
-  const v = run(compile(src), answers)
+// `mins`: the lowest value each number question allows, used only for answers still missing.
+export function test(src: string, answers: Record<string, unknown>, mins: Record<string, number> = {}): boolean | undefined {
+  const v = known(run(compile(src), answers, mins))
   return v === undefined ? undefined : Boolean(v)
 }

@@ -3,12 +3,13 @@ import { Header, useTitle } from '../components/Header'
 import { Icon } from '../components/Icon'
 import { api } from '../lib/api'
 import { LANGUAGES, langName } from '../lib/languages'
+import { Link } from '../lib/router'
 import { ago } from './Dashboard'
 
 // Numbers a survey lead actually uses: how much was collected, how good it is, who collected it, which
 // questions are hard to answer, and (for one form) the answers themselves. One request: GET /api/analytics.
 
-type Totals = { interviews: number; thisWeek: number; lastWeek: number; confirmedPct: number | null; answeredPct: number | null; medianMinutes: number | null; unsure: number }
+type Totals = { interviews: number; thisWeek: number; lastWeek: number; confirmedPct: number | null; answeredPct: number | null; medianMinutes: number | null; unsure: number; review: number }
 type Person = { name: string; interviews: number; confirmedPct: number | null; answeredPct: number; unsurePerInterview: number; medianMinutes: number | null; last: string }
 type Q = {
   id: string
@@ -106,6 +107,22 @@ export function Analytics() {
                 <p>median interview</p>
               </div>
             </dl>
+            {t.interviews > 0 && (
+              // A line, not a fifth tile: five tiles leave an orphan in both the 4-column and the 2-column (mobile) grid.
+              <p className="an-review" data-warn={t.review > 0}>
+                <b className="num">{t.review}</b> of {t.interviews} {t.interviews === 1 ? 'interview' : 'interviews'} flagged for a back-check by the interview check
+                {t.review > 0 && data.form ? (
+                  <>
+                    {' · '}
+                    <Link to={`/forms/${data.form.id}/responses`}>see why in Responses</Link>
+                  </>
+                ) : t.review > 0 ? (
+                  ' · pick a form, then open its Responses to see why'
+                ) : (
+                  ''
+                )}
+              </p>
+            )}
 
             <div className="an-grid">
               <section className="an-card" aria-labelledby="an-days">

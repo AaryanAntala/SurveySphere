@@ -31,8 +31,10 @@ export function evaluate(survey: Survey, answers: Record<string, Answer>): Promp
   const en = (q: Question) => textIn(q.label, 'en', lang)
   const hi = (q: Question) => textIn(q.label, 'hi', lang)
 
+  // A blank number is at least its question's min, so "5 under-5s in a 4-person home" fires before school is asked.
+  const mins = Object.fromEntries(survey.questions.filter((q) => (q.type === 'int' || q.type === 'number') && q.min !== undefined).map((q) => [q.id, q.min!]))
   for (const rule of survey.consistency ?? []) {
-    if (test(rule.when, v) === true)
+    if (test(rule.when, v, mins) === true)
       prompts.push({ kind: 'contradiction', ruleId: rule.id, text: { en: textIn(rule.message, 'en', lang), hi: textIn(rule.message, 'hi', lang) } })
   }
 
