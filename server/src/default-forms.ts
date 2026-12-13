@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { normalizeForm, sampleCopy, SAMPLE_FORM_ID } from './forms.js'
 import type { Form, Question } from './types.js'
 
-// Ready-made civic forms every account starts with, so a new user can try an interview in their own
+// Ready-made forms every account starts with, so a new user can try an interview in their own
 // field straight away. `seed` marks them. Each account gets them once (users.defaults_added), so deleted
 // ones stay deleted, even all of them. The list shows newest first: the ration check, then the sample
-// household health survey (a `starter` copy, made at signup only), then ASHA, then NGO.
+// household health survey (a `starter` copy, made at signup only), then ASHA, NGO, hostel grievance and AI daily use.
 
 type Q = Partial<Question> & { id: string; type: Question['type'] }
 const q = (id: string, type: Question['type'], en: string, hi: string, extra: Partial<Q> = {}): Q => ({
@@ -17,6 +17,9 @@ const q = (id: string, type: Question['type'], en: string, hi: string, extra: Pa
 })
 const opts = (...c: [code: string, en: string, hi: string, aliases?: string[]][]) =>
   c.map(([code, en, hi, aliases = []]) => ({ code, label: { en, hi }, aliases }))
+// English-only questions (forms built in the app have one language).
+const en = (id: string, type: Question['type'], label: string, extra: Partial<Q> = {}): Q => ({ id, type, required: true, label: { en: label }, ...extra })
+const enOpts = (...c: [code: string, label: string][]) => c.map(([code, label]) => ({ code, label: { en: label }, aliases: [] as string[] }))
 
 // The ration (PDS) check is survey/ration_pds_check_v1.json, the same form the public demo plays.
 const RATION = { file: 'ration_pds_check_v1', seed: 'ration_pds_check' }
@@ -87,6 +90,70 @@ const NGO = {
   ],
 }
 
+// mikal's form, as built in the app.
+const HOSTEL = {
+  seed: 'hostel_grievance',
+  title: { en: 'Hostel and Academic Building Grievance Form', hi: 'छात्रावास और शैक्षणिक भवन शिकायत फ़ॉर्म' },
+  questions: [
+    en('full_name_of_the_complainant', 'text', 'Full name of the complainant'),
+    en('student_or_staff_id_number', 'text', 'Student or staff ID number'),
+    en('contact_phone_number', 'text', 'Contact phone number'),
+    en('which_location_does_the_grievanc', 'choice', 'Which location does the grievance relate to?', {
+      choices: enOpts(['hostel', 'Hostel'], ['academic_building', 'Academic building'], ['mess_or_dining_hall', 'Mess or dining hall'], ['library', 'Library'], ['other_campus_area', 'Other campus area']),
+    }),
+    en('specific_hostel_block_building_n', 'text', 'Specific hostel block, building name, or room number'),
+    en('which_department_should_handle_t', 'choice', 'Which department should handle this grievance?', {
+      choices: enOpts(
+        ['hostel_warden_office', 'Hostel warden office'],
+        ['estate_or_maintenance_department', 'Estate or maintenance department'],
+        ['academic_administration', 'Academic administration'],
+        ['mess_committee', 'Mess committee'],
+        ['security_office', 'Security office'],
+        ['medical_or_health_centre', 'Medical or health centre'],
+        ['other', 'Other'],
+      ),
+    }),
+    en('category_of_the_problem', 'multi_choice', 'Category of the problem', {
+      choices: enOpts(
+        ['electrical', 'Electrical'],
+        ['plumbing_or_water', 'Plumbing or water'],
+        ['cleanliness_and_sanitation', 'Cleanliness and sanitation'],
+        ['furniture_or_fixtures', 'Furniture or fixtures'],
+        ['internet_or_wi_fi', 'Internet or Wi-Fi'],
+        ['food_quality', 'Food quality'],
+        ['safety_or_security', 'Safety or security'],
+        ['harassment_or_misconduct', 'Harassment or misconduct'],
+        ['other', 'Other'],
+      ),
+    }),
+    en('describe_the_problem_in_detail', 'long_text', 'Describe the problem in detail'),
+    en('date_the_problem_first_occurred', 'date', 'Date the problem first occurred'),
+    en('has_this_problem_been_reported_b', 'yes_no', 'Has this problem been reported before?'),
+    en('do_you_have_a_voice_note_describ', 'audio', 'Do you have a voice note describing the problem?', { required: false }),
+  ],
+}
+
+// One options question; the rest are open answers, so the respondent talks in their own words.
+const AI_DAILY = {
+  seed: 'ai_daily_use',
+  title: { en: 'How do you use AI daily?', hi: 'आप रोज़ AI का इस्तेमाल कैसे करते हैं?' },
+  questions: [
+    q('occupation', 'choice', 'What do you do?', 'आप क्या करते हैं?', {
+      choices: opts(
+        ['student', 'Student', 'छात्र', ['student', 'padhai', 'college']],
+        ['professional', 'Working professional', 'नौकरीपेशा', ['job', 'naukri', 'office']],
+        ['researcher', 'Researcher', 'शोधकर्ता', ['research', 'phd']],
+        ['teacher', 'Teacher', 'शिक्षक', ['teacher', 'professor', 'padhata']],
+        ['other', 'Other', 'अन्य', ['other', 'business']],
+      ),
+    }),
+    q('tools', 'long_text', 'Which AI tools do you use, and how often?', 'आप कौन से AI टूल इस्तेमाल करते हैं, और कितनी बार?'),
+    q('main_use', 'long_text', 'What do you mostly use AI for? Walk us through a typical day.', 'आप AI का सबसे ज़्यादा किस काम के लिए इस्तेमाल करते हैं? अपना एक आम दिन बताइए।'),
+    q('helped', 'long_text', 'Tell us about a time AI really helped you.', 'कोई ऐसा समय बताइए जब AI से आपको सच में मदद मिली।'),
+    q('concern', 'long_text', 'What worries you about using AI?', 'AI के इस्तेमाल में आपको किस बात की चिंता है?', { required: false }),
+  ],
+}
+
 /**
  * Gives an account the default forms, once. `withSample` (signup only) also makes the account's copy of
  * the sample health survey, placed second in the list.
@@ -103,7 +170,7 @@ export function addDefaultForms(
   const forms: Form[] = [
     ...(ration ? [normalizeForm({ ...structuredClone(ration), seed: RATION.seed })] : []),
     ...(sample ? [sampleCopy(sample, ownerId)] : []),
-    ...[ASHA, NGO].map((d) => normalizeForm(structuredClone(d))),
+    ...[ASHA, NGO, HOSTEL, AI_DAILY].map((d) => normalizeForm(structuredClone(d))),
   ]
   // Forms list newest first: one millisecond apart, so the order above is the order shown.
   const now = Date.now()
