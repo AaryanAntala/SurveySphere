@@ -3,7 +3,7 @@
 /* Titles: Figtree at display weight, open and confident (not condensed). */
 .display,
 .page-head h1,
-.auth-brand h1,
+.land-title,
 .done h1,
 .start-title h1,
 .empty h1 {
@@ -19,7 +19,6 @@
 .start-title h1 {
   font-size: clamp(1.85rem, 3vw, 2.35rem);
 }
-.auth-brand h1,
 .done h1 {
   font-size: 2rem;
 }
@@ -3033,7 +3032,18 @@ textarea.ed-title {
   margin-top: 4px;
 }
 
-/* Log in: wordmark, what it is, and the demo account, all on one centred axis */
+/* Log in is the landing page. Phones: one column (hero, the login card, the pitch, the story).
+   Desktop: the story on the left (~65%), the login card sticky on the right. The story is Landing.tsx (lazy). */
+.landing {
+  flex: 1;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 32px 20px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
 .auth-mark {
   display: inline-flex;
   align-items: center;
@@ -3042,39 +3052,103 @@ textarea.ed-title {
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-.auth {
-  padding-top: 48px;
-  gap: 20px;
+.land-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }
-.auth-brand {
-  gap: 10px;
-  margin-bottom: 18px; /* + the page's 20px gap = the 38px between the logo and the heading */
+.land-hero .auth-mark {
+  margin-bottom: 36px;
 }
-.auth-brand .auth-mark {
-  margin-bottom: 28px;
+/* Five greetings stacked in one cell; each shows for 2.5 s of the 12.5 s loop */
+.greet {
+  display: grid;
+  font-size: clamp(2rem, 4.2vw, 3.5rem);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--ink-3);
 }
-.auth-brand p {
-  max-width: 44ch;
-  font-size: var(--fs-small);
-  line-height: 1.55;
-  text-wrap: balance;
+.greet > span {
+  grid-area: 1 / 1;
+  opacity: 0;
+  animation: greet 12.5s var(--ease-out) infinite;
+}
+.greet > span:nth-child(2) {
+  animation-delay: 2.5s;
+}
+.greet > span:nth-child(3) {
+  animation-delay: 5s;
+}
+.greet > span:nth-child(4) {
+  animation-delay: 7.5s;
+}
+.greet > span:nth-child(5) {
+  animation-delay: 10s;
+}
+@keyframes greet {
+  0% {
+    opacity: 0;
+    transform: translateY(0.3em);
+    filter: blur(6px);
+  }
+  4%,
+  17% {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+  21%,
+  100% {
+    opacity: 0;
+    transform: translateY(-0.25em);
+    filter: blur(6px);
+  }
+}
+.land-title {
+  font-size: clamp(2.1rem, 4.6vw, 4.25rem);
+  font-weight: 680;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+.land-title span {
+  display: block;
+}
+.land-side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.auth-card h2 {
+  font-size: var(--fs-h3);
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 .auth-demo-login {
   background: var(--bg);
 }
-/* The demo is the fastest way to see what the app does, so it sits under the pitch, before the form */
+.land-lead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.land-lead p {
+  max-width: 52ch;
+  color: var(--ink-2);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+.land-lead .hint {
+  font-size: var(--fs-small);
+}
+/* The demo is the fastest way to see what the app does */
 .auth-cta {
-  margin-top: 10px;
+  margin-top: 8px;
   min-height: 48px;
   padding: 0 22px;
   background: var(--bg);
   box-shadow: inset 0 0 0 1.5px var(--ink);
-}
-.auth-brand .hint {
-  font-size: var(--fs-small);
-}
-.auth-brand h1 {
-  text-wrap: balance;
 }
 .auth-links {
   display: flex;
@@ -3093,6 +3167,50 @@ textarea.ed-title {
   gap: 10px;
   font-size: var(--fs-small);
   color: var(--ink-2);
+}
+@media (min-width: 1024px) {
+  .landing {
+    max-width: 1440px;
+    display: grid;
+    grid-template-columns: minmax(0, 13fr) minmax(340px, 7fr);
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: 28px clamp(48px, 6vw, 112px);
+    padding: 40px clamp(32px, 5vw, 80px) 96px;
+  }
+  .land-hero,
+  .land-lead,
+  .land-story {
+    grid-column: 1;
+  }
+  .land-side {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin-top: 76px;
+  }
+}
+/* Sticky only where the whole card group fits on screen */
+@media (min-width: 1024px) and (min-height: 640px) {
+  .land-side {
+    position: sticky;
+    top: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .greet {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.4em;
+    font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+  }
+  .greet > span {
+    opacity: 1;
+    animation: none;
+  }
+  .greet > span + span::before {
+    content: '·' / '';
+    margin-right: 0.4em;
+  }
 }
 
 /* Phones: every control at least 44px tall, the touch minimum */
