@@ -10,9 +10,10 @@
   FontFace={m}{n}{*-Medium}, FontFace={sb}{n}{*-SemiBold}, FontFace={eb}{n}{*-ExtraBold},
   Ligatures=NoCommon % plain letters, so extracted text reads "fi", not a ligature glyph
 ]
-\newfontfamily\deva{Kohinoor Devanagari}
-\newfontfamily\kann{Kannada Sangam MN}
-\newfontfamily\tamil{Tamil Sangam MN}
+% macOS system fonts first; on Windows (e.g. Tectonic) Nirmala UI covers all three scripts.
+\IfFontExistsTF{Kohinoor Devanagari}{\newfontfamily\deva{Kohinoor Devanagari}}{\newfontfamily\deva{Nirmala UI}}
+\IfFontExistsTF{Kannada Sangam MN}{\newfontfamily\kann{Kannada Sangam MN}}{\newfontfamily\kann{Nirmala UI}}
+\IfFontExistsTF{Tamil Sangam MN}{\newfontfamily\tamil{Tamil Sangam MN}}{\newfontfamily\tamil{Nirmala UI}}
 \usepackage{tikz}
 \usetikzlibrary{positioning,calc}
 \usepackage{graphicx}
@@ -23,7 +24,9 @@
   pdfsubject={Pitch deck: problem, buyer and market, solution, product, voice as evidence, competition, dependencies, risks, launch plan, moonshot},
   pdfkeywords={SurveySphere, voice-first, survey, India, Sarvam AI, ElevenLabs, Claude Haiku, Groq}
 }
-\XeTeXgenerateactualtext=1 % keeps Indian-script words exact when the PDF text is copied or extracted
+% Keeps Indian-script words exact when the PDF text is copied or extracted. Skipped under Tectonic
+% (it defines \TectonicCodaTokens): its xdvipdfmx writes broken ActualText that blanks pages in some viewers.
+\ifdefined\TectonicCodaTokens\else\XeTeXgenerateactualtext=1\fi
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
 \hyphenpenalty=10000 \exhyphenpenalty=10000 % whole words only
@@ -84,10 +87,10 @@
 % A competition-table row: top y, tool, live in person?, Indian languages, audio + words, price.
 \newcommand{\crow}[6]{%
   \node[t, text width=104pt] at (80,#1) {\fs{14}{17}\semibold #2};
-  \node[t, text width=196pt] at (196,#1) {\fs{12}{15.5}#3};
-  \node[t, text width=140pt] at (404,#1) {\fs{12}{15.5}#4};
-  \node[t, text width=186pt] at (556,#1) {\fs{12}{15.5}#5};
-  \node[t, text width=134pt] at (754,#1) {\fs{12}{15.5}#6};
+  \node[t, text width=190pt] at (196,#1) {\fs{12}{15.5}#3};
+  \node[t, text width=136pt] at (398,#1) {\fs{12}{15.5}#4};
+  \node[t, text width=180pt] at (546,#1) {\fs{12}{15.5}#5};
+  \node[t, text width=158pt] at (738,#1) {\fs{12}{15.5}#6};
 }
 % The app's mark: circle with five sound bars. #1 centre, #2 radius.
 \newcommand{\brandmark}[2]{%
@@ -128,9 +131,10 @@
 % =====================================================================================
 % 2. The problem: who has it (numbers, left) and what goes wrong (numbered 2 x 2 grid, right)
 \begin{slide}
-  \head{The problem}{Across India, surveys are filled in by hand: slow, tiring, and unrecorded.}
-  \numcard{64}{384}{300}{100}{30 lakh+}{people will collect Census 2027 data, typing every answer into a phone app.}
-  \numcard{64}{274}{300}{100}{6.37 lakh}{households answered one national health survey (NFHS-5), all typed on tablets.}
+  \head{The problem}{Our user, the field interviewer, types every answer by hand: slow, tiring, unrecorded.}
+  % PLACEHOLDER: no field-user evidence yet. The team fills this from mentor/field conversations before submitting.
+  \card{64}{384}{300}{210}{Heard from the field}{[TEAM: 1--2 quotes from people who run field surveys, with their role. Fill before submitting.]}
+  \draw[ink, dashed, line width=1pt, rounded corners=10pt] (64,384) rectangle ++(300,-210);
   \numcard{64}{164}{300}{100}{291 million}{surveys were typed into just one app, KoboToolbox, in 2025.}
   \ncard{384}{384}{251}{150}{1}{Slow and tiring}{The interviewer asks, listens, translates and types every answer, while the respondent waits.}
   \ncard{645}{384}{251}{150}{2}{Double work}{Paper forms are often typed into a computer again later, by someone who never heard the answer.}
@@ -162,7 +166,8 @@
 \begin{slide}
   \head{Who pays}{Survey agencies, NGOs and research teams already pay to re-check interviews. We let a supervisor check them from a desk.}
   % Source: dimewiki.worldbank.org/Back_Checks ; data.poverty-action.org/data-quality/backchecks.html (back-check 10-20%)
-  \card{64}{384}{380}{136}{Today: back-checks}{Standard practice is to re-visit or re-call 10--20\% of respondents, to confirm the interview happened and the answers hold.}
+  % Cost of the pain: enumerator day rate from the theindiaforum.in source below (₹900--1,100 a day).
+  \card{64}{384}{380}{136}{Today: back-checks}{Teams re-visit or re-call 10--20\% of respondents to confirm the interview happened: extra field days, at ₹900--1,100 per enumerator a day.}
   \card{64}{236}{380}{136}{With SurveySphere}{Every answer carries an audio clip and the respondent's exact words, and every interview gets an OK or Back-check verdict, so a supervisor checks from a desk.}
   % Source: socialsamosa.com/report/india-research-insights-industry-growth-size-in-fy2025-10975339 (MRSI, FY25, +10.9%)
   \numcard{464}{384}{212}{136}{₹29,008 cr}{India's market research industry in FY25, growing 10.9\% a year (MRSI).}
@@ -217,7 +222,7 @@
   \head{How it works}{AI only listens and extracts. Plain code checks every value.}
   \foreach \i/\n/\d in {
       0/{1. Voice to text}/{Sarvam AI Saaras for Indian languages; ElevenLabs Scribe tells who said what.},
-      1/{2. Understand}/{One AI call (Claude Haiku) maps the whole conversation onto the form.},
+      1/{2. Understand}/{Claude Haiku maps each answer onto the form as people talk.},
       2/{3. Check}/{Every value must quote words really said; gaps and contradictions are flagged.},
       3/{4. Filled form}/{Each answer: the value, the exact quote and the audio clip.}} {
     \pgfmathsetmacro{\bx}{64 + \i*218.67}
@@ -229,7 +234,8 @@
     \draw[ink, line width=1.5pt, -stealth] (\ax+8,322) -- (\ax+34.67,322);
   }
   \node[t, text width=832pt, text=muted] at (64,244) {\fs{12.5}{17}It can also ask each question aloud in the respondent's language, in Sarvam AI Bulbul's native Indian voices.};
-  \node[t, text=soft] at (64,212) {\seclabel{Measured on our own synthetic test audio, November 2026}};
+  % Hindi, Hinglish, Kannada, Tamil text test set: eval/results.md; 24/24 voice set: README Accuracy, eval/voice.
+  \node[t, text=soft] at (64,212) {\seclabel{Measured on synthetic test voices (Hindi, Hinglish, Kannada, Tamil and more), Nov 2026}};
   \numcard{64}{192}{193}{120}{0.3 s}{to turn a spoken answer into text}
   \numcard{277}{192}{193}{120}{2 s}{to fill the whole form once the interview ends}
   \numcard{490}{192}{193}{120}{98\%}{of fields right, even in heavy background noise}
@@ -259,7 +265,7 @@
 % shown in web/src/screens/ResponseDetail.tsx; unsure answers left blank (server/src/extract/rules.ts UNSURE);
 % quote check (server/src/sessions.ts). The verdict on this slide is an example, worded as the code words it.
 \begin{slide}
-  \head{Voice is the evidence}{The recording is not only how answers go in. It is the proof behind each answer, and it checks the whole interview.}
+  \head{Voice is the evidence}{The recording is the proof behind each answer, and it checks the whole interview.}
   \node[t, text=soft] at (64,384) {\seclabel{One answer, as a supervisor sees it}};
   \fill[card, rounded corners=10pt] (64,362) rectangle (464,200);
   \node[t, text=muted] at (80,346) {\fs{12}{15}Monthly income};
@@ -287,29 +293,32 @@
 % 9. Competition. Sources: market-rivals.md section 3 (surveycto.com/plans; Kobo and CommCare prices from
 % aggregators, marked unverified; Edesy price is the vendor's claim). Our language count: README Accuracy section.
 \begin{slide}
-  \head{Competition}{Kobo and SurveyCTO transcribe audio after the interview; Edesy only makes robot phone calls. We found no other tool that fills the form live, in person, in Indian languages.}
-  \foreach \cx/\cw/\h in {80/104/{Tool}, 196/196/{Fills the form live in an in-person interview?}, 404/140/{Indian languages}, 556/186/{Audio and exact words behind each answer}, 754/134/{Price}}
+  \head{Competition}{Others transcribe after the interview or make robot calls. None we found fills the form live, in person.}
+  \foreach \cx/\cw/\h in {80/104/{Tool}, 196/190/{Fills form live, in person?}, 398/136/{Indian languages}, 546/180/{Audio and quote per answer}, 738/158/{Price}}
     \node[t, text width=\cw pt, text=soft] at (\cx,384) {\fs{12}{15}\semibold \h};
-  \fill[card, rounded corners=10pt] (64,108) rectangle (896,56);
-  \foreach \r in {0,...,4} \draw[line] (64,348-\r*48) -- (896,348-\r*48);
-  \crow{340}{ODK}{No. A typed form; it can record audio}{Form text in any script}{Audio only, no transcript}{Free, open source}
-  \crow{292}{KoboToolbox}{No. Transcribes audio after collection}{Partly, through Google speech}{Audio and transcript, added after}{Free tier; \$159--289/mo (unverified)}
-  \crow{244}{SurveyCTO}{No. AI transcription after collection}{Through a cloud provider}{Audio audits and transcript after, paid credits}{\$225--630/mo, billed yearly}
-  \crow{196}{CommCare}{No. No voice product found}{Yes, in the app text}{No}{Free tier; \$120--1,200/mo (unverified)}
-  \crow{148}{Edesy}{No. Robot phone calls, no interviewer}{11+ Indian languages}{Not found}{From \$0.04/min (vendor claim)}
+  \fill[card, rounded corners=10pt] (64,142) rectangle (896,92);
+  \foreach \r in {0,...,4} \draw[line] (64,362-\r*44) -- (896,362-\r*44);
+  \crow{354}{ODK}{No. A typed form; it can record audio}{Form text in any script}{Audio only, no transcript}{Free, open source}
+  \crow{310}{KoboToolbox}{No. Transcribes audio after collection}{Partly, through Google speech}{Audio and transcript, added after}{Free tier; \$159--289/mo (unverified)}
+  \crow{266}{SurveyCTO}{No. AI transcription after collection}{Through a cloud provider}{Audio audits and transcript after, paid credits}{\$225--630/mo, billed yearly}
+  \crow{222}{CommCare}{No. No voice product found}{Yes, in the app text}{No}{Free tier; \$120--1,200/mo (unverified)}
+  \crow{178}{Edesy}{No. Robot phone calls, no interviewer}{11+ Indian languages}{Not found}{From \$0.04/min (vendor claim)}
   % TODO (team): replace "price TBD" once the first NGO pilot agrees a price
-  \crow{100}{SurveySphere}{\semibold Yes. Fills the form as people talk}{\semibold 11 Indian languages and Hinglish}{\semibold A clip and exact quote per answer}{\semibold Pilot: per interview, price TBD}
+  \crow{134}{SurveySphere}{\semibold Yes. Fills the form as people talk}{\semibold 11 Indian languages and Hinglish}{\semibold A clip and exact quote per answer}{\semibold Pilot: per interview, price TBD}
+  % Defensibility: distribution = launch plan (slide 12); trust = consent + per-answer proof (slides 5, 8); data = clips stored per answer.
+  \fill[card, rounded corners=10pt] (64,82) rectangle (896,40);
+  \node[anchor=west, inner sep=0, text width=800pt] at (80,61) {\fs{12}{16}\semibold Why it sticks. Distribution: \mdseries each research project or NGO brings its whole field team. \semibold Trust: \mdseries consent, quote and clip behind every answer. \semibold Data: \mdseries consented Indian-language interview audio, matched to each answer.};
 \end{slide}
 
 % =====================================================================================
 % 10. What it depends on: the services (top), and the plan if they get costly or stop (bottom)
 \begin{slide}
-  \head{What it depends on}{The voice and AI services we use, and our plan if they get costly or stop working.}
+  \head{What it depends on}{The services we pay for, their backups, and what we built ourselves in plain code.}
   \tikzset{main/.style={fill=ink, text=white, rounded corners=13pt, inner xsep=12pt, inner ysep=7pt, font=\fs{12.5}{15}\semibold},
            alt/.style={fill=card, text=ink, rounded corners=13pt, inner xsep=12pt, inner ysep=7pt, font=\fs{12.5}{15}},
            go/.style={draw=soft, line width=1.2pt, -stealth}}
   \node[t, text=soft] at (64,384) {\seclabel{The services we use, with backups in order}};
-  \foreach \y/\l in {356/{Answers to text}, 322/{Who said what}, 288/{Filling the form}, 254/{Speaking questions}}
+  \foreach \y/\l in {356/{Speech to text}, 322/{Who said what}, 288/{Filling the form}, 254/{Speaking questions}}
     \node[anchor=west, inner sep=0, text width=160pt] at (64,\y) {\fs{14}{17}\semibold \l};
   \node[main, anchor=west] (a0) at (232,356) {Sarvam AI Saaras};
   \node[alt, right=20pt of a0] (a1) {ElevenLabs Scribe}; \draw[go] (a0) -- (a1);
@@ -326,11 +335,33 @@
   \node[alt, right=20pt of d0] (d1) {ElevenLabs v3}; \draw[go] (d0) -- (d1);
   \node[alt, right=20pt of d1] (d2) {Browser voice}; \draw[go] (d1) -- (d2);
   \draw[line] (64,226) -- (896,226);
-  \node[t] at (64,214) {\fs{17}{21}\bfseries If a service gets costly or stops working};
-  \ncard{64}{186}{193}{142}{1}{It switches by itself}{Speech, form filling and voices all have backups. If one is slow or down, the next takes over.}
-  \ncard{277}{186}{193}{142}{2}{Our own GPU}{Open models (Whisper, Qwen) can run on our own GPU, with no cost per use.}
-  \ncard{490}{186}{193}{142}{3}{Very little paid AI}{One AI call per interview; only answers are transcribed; spoken questions are reused.}
-  \ncard{703}{186}{193}{142}{4}{Works with no paid AI}{With no AI key at all, built-in rules still filled 94\% of fields on our own test set.}
+  % Facts from the code: rules/engine.ts (skip logic, contradictions), sessions.ts verifyUpdates (quote check),
+  % integrity.ts (interview check), extract/rules.ts (keyless extractor, 94%: eval/results.md), commands.ts
+  % (Hindi/Hinglish, Tamil, Telugu, Bengali, Marathi, Kannada, Gujarati, Punjabi, English), withdraw.test.ts.
+  \node[t] at (64,214) {\fs{17}{21}\bfseries What we built on top of the APIs: plain code, no AI calls};
+  \newcommand{\bi}{\par\vspace{4pt}\leavevmode\llap{\textbullet\enspace}}
+  \node[t, text width=400pt] at (76,184) {\fs{12}{16.5}\color{muted}\leavevmode\llap{\textbullet\enspace}Rules engine: skip logic and contradiction checks
+    \bi Evidence check: drops any value not quoted in the transcript
+    \bi Interview check: OK or Back-check on every interview
+    \bi Keyless rule extractor for Indian languages: 94\% of fields};
+  \node[t, text width=400pt] at (488,184) {\fs{12}{16.5}\color{muted}\leavevmode\llap{\textbullet\enspace}Fallback chains: 5 speech-to-text, 4 form-filling, 3 voices
+    \bi Read-back and re-ask of gaps and unsure answers, by voice
+    \bi Voice commands in 9 languages, matched with no AI
+    \bi Consent before recording; withdrawing deletes every clip};
+  % API cost per 10-minute interview, default path (app asks the questions, form fills live, Hindi respondent).
+  % Prices from the providers' own pages, read 13 Dec 2026:
+  %   Sarvam speech-to-text ₹0.49/min excl. GST; Bulbul v3 ₹3.00 per 1,000 chars (sarvam.ai/api-pricing)
+  %   ElevenLabs Scribe v3 $0.20/h + $0.05/h keyterms; Scribe v3 Live $0.22/h (elevenlabs.io/pricing/api)
+  %   Claude Haiku 5.5 $0.10 per M input, $0.50 per M output tokens (platform.claude.com/docs/en/about-claude/pricing)
+  % Arithmetic (usage from server/src/stt/index.ts, transcript.ts, sessions.ts, extract/index.ts, tts.ts):
+  %   Sarvam: ~9 min of speech live + ~9 min re-transcribed turn by turn after = 18 min x ₹0.49 = ₹8.82
+  %   Scribe Live 0.15 h x $0.22 = $0.033; Scribe on the whole recording 0.167 h x $0.25 = $0.042
+  %   Claude: ~35 per-answer calls x ~$0.00027 + 1 labelling call + 1 catch-up call = ~$0.015
+  %     (assumes ~2,500-token prompt, Hindi ~3 tokens/word; not measured; thinking tokens not counted)
+  %   Voice: review summary read aloud, ~150 chars x ₹3/1,000 = ₹0.45 (reading every question aloud adds ~₹8)
+  %   Total: ₹8.82 + ₹0.45 + $0.090 x ₹93/$ (est. rate) = ₹17.6, about US$0.19. Rounded to ₹18. Estimate, not a bill.
+  \fill[card, rounded corners=10pt] (64,88) rectangle (896,40);
+  \node[anchor=west, inner sep=0, text width=800pt] at (80,64) {\fs{12.5}{16}\semibold API cost: \mdseries about ₹18 (US\$0.19) per 10-minute interview, estimated from list prices. \semibold Fallback: \mdseries self-hosted Whisper, built-in rules and browser speech cost ₹0 in API fees.};
 \end{slide}
 
 % =====================================================================================
@@ -338,16 +369,18 @@
 % Facts from the code: LOW_CONFIDENCE re-ask (server/src/rules/engine.ts), quote check
 % (server/src/sessions.ts), providers (README "How it works"), self-hosted Whisper (gpu-stt/app.py).
 \begin{slide}
-  \head{Risks}{Six things that could stop us, what we already do about each, and what is still open.}
-  \foreach \cx/\h in {64/{Risk}, 290/{What we do about it}, 776/{Status}}
+  % Consent: sessions.ts (consent must be true before recording), withdraw.test.ts (withdrawing deletes the interview and every clip).
+  % API cost: arithmetic in the comment on slide 10.
+  \head{Risks}{Six things that could stop us, our fallback for each, and what is still unknown.}
+  \foreach \cx/\h in {64/{Risk}, 290/{What we do, and the fallback}, 776/{Status}}
     \node[t, text=soft] at (\cx,384) {\seclabel{\h}};
   \foreach \r/\a/\b/\c in {
-      0/{Accuracy on real field audio}/{Test audio is synthetic so far. Unsure answers are left blank and asked again; the interviewer confirms; a value that does not quote the transcript is dropped.}/{Open: real field audio next},
-      1/{Data residency and DPDP law}/{App and storage run on AWS Mumbai; speech and AI calls go to Sarvam, ElevenLabs, Anthropic, Groq and Gemini. Self-hosted Whisper keeps audio in-house.}/{Partly built: self-hosted Whisper},
-      2/{Offline and poor network}/{Needs a network today. Recording offline and filling when back online is on the roadmap, before any district pilot.}/{Open},
-      3/{Incumbents add transcription}/{Kobo and SurveyCTO transcribe after the interview. Our edge is the workflow: evidence per field, skip logic, contradiction checks, interview check, live.}/{Next: import ODK and Kobo forms},
-      4/{Interview check needs speaker labels}/{Two of its four signals need to know who spoke. The interviewer can flip a wrong speaker label; the speed and typed-answer signals need no labels.}/{Built},
-      5/{Depending on providers}/{Every step has backups in order (previous slide), down to built-in rules with no AI key and the browser's own speech.}/{Built}} {
+      0/{Accuracy on real field audio}/{Hindi, Hinglish, Kannada and Tamil work in our tests, but the test voices are synthetic. Unsure answers are re-asked; a value not quoted in the transcript is dropped.}/{Unknown: real field audio next},
+      1/{API cost}/{About ₹18 (US\$0.19) per 10-minute interview (est.); every step has backups. Fallback: self-hosted Whisper, built-in rules and browser speech, ₹0 in API fees.}/{Built: ₹0 path, lower accuracy},
+      2/{Consent and DPDP law}/{Consent is recorded before anything is captured; withdrawing deletes the interview and every clip. Storage is on AWS Mumbai; self-hosted Whisper keeps audio in-house.}/{Unknown: no DPDP legal review yet},
+      3/{Offline and poor network}/{Needs a network today. Recording offline and filling when back online is on the roadmap, before any district pilot.}/{Open},
+      4/{Incumbents add transcription}/{Kobo and SurveyCTO transcribe after the interview. Our edge is the workflow: evidence per field, skip logic, contradiction checks, interview check, live.}/{Next: import ODK and Kobo forms},
+      5/{Interview check needs speaker labels}/{Two of its four signals need to know who spoke. The interviewer can flip a wrong speaker label; the speed and typed-answer signals need no labels.}/{Built}} {
     \pgfmathsetmacro{\ry}{360 - \r*54}
     \draw[line] (64,\ry+10) -- (896,\ry+10);
     \node[t, text width=200pt] at (64,\ry) {\fs{14}{18}\semibold \a};
@@ -366,7 +399,7 @@
       0/{From day one}/{Research scholars and professors}/{We personally onboard 25 field research projects, from IIIT-Bangalore outwards. Consent and audio proof suit ethics review; exports go to Excel, R or Stata.}/{Every project brings a whole field team of interviewers with it.},
       1/{From day one}/{NGOs and field workers}/{We find NGOs running baselines and home visits through LinkedIn, NGO networks and CSR teams, and run free pilots against their typed forms.}/{Their surveyors already interview in local languages; we remove only the typing.},
       2/{Month 3 to 6}/{Health and government programmes}/{District pilots for health visits and welfare surveys, run with an implementing NGO and backed by our pilot results.}/{It runs in the phone's browser: no new devices, nothing to install.},
-      3/{Month 6 to 12}/{Institutions at scale}/{Universities, survey agencies and state departments. Before scaling we add offline recording and self-hosted speech, so audio stays in-house.}/{Consent is on record. App and storage run on AWS Mumbai; speech and AI calls go to outside providers unless self-hosted.}} {
+      3/{Month 6 to 12}/{Institutions at scale}/{Universities, survey agencies and state departments. Before scaling we add offline recording and self-hosted speech, so audio stays in-house.}/{Consent is on record, and self-hosted speech keeps audio in-house.}} {
     \pgfmathsetmacro{\ry}{360 - \r*70}
     \draw[line] (64,\ry+10) -- (896,\ry+10);
     \node[t, text width=100pt] at (64,\ry) {\fs{12.5}{16}\semibold\color{soft}\w};
@@ -375,7 +408,9 @@
     \node[t, text width=220pt] at (676,\ry) {\fs{12}{16.5}\color{muted}\c};
   }
   \fill[card, rounded corners=10pt] (64,86) rectangle (896,40);
-  \node[anchor=west, inner sep=0, text width=800pt] at (80,63) {\fs{12.5}{16}\semibold Goals for 6 months: \mdseries 25 research projects, 5 NGO pilots, 2 district pilots and 1,000 real interviews, each measured on minutes per interview against typed forms.};
+  % Adoption estimate. ASSUMPTIONS: ~5 interviewers per team and 0.5% year-1 uptake are ours, not measured.
+  % 1--2 lakh private enumerators: theindiaforum.in (single estimate, see slide 4). API spend: 1,000 x ₹18 = ₹18,000.
+  \node[anchor=west, inner sep=0, text width=800pt] at (80,63) {\fs{12.5}{16}\semibold Adoption estimate (assumption): \mdseries by month 6, 30 teams (25 research projects + 5 NGO pilots) × about 5 interviewers = 150 interviewers, 1,000 real interviews. Year 1: 0.5\% of India's 1--2 lakh private enumerators = 500--1,000.};
 \end{slide}
 
 
@@ -404,8 +439,8 @@
       0/{Product}/{A voice-first survey app: talk in any Indian language and the form fills itself, with quote and audio proof.},
       1/{Problem}/{Surveys across India are filled in by hand: slow, tiring, and with no record of what was said.},
       % Sources: back-checks dimewiki.worldbank.org/Back_Checks; enumerators theindiaforum.in (single estimate)
-      2/{Buyer}/{Survey agencies, NGOs and research teams that re-check 10--20\% of interviews; 1--2 lakh private enumerators (one estimate).},
-      3/{Depends on}/{Sarvam AI for Indian speech and voices, ElevenLabs Scribe for who said what, Claude Haiku 5.5 to fill the form.},
+      2/{Buyer}/{Agencies, NGOs and research teams that re-check 10--20\% of interviews; 1--2 lakh enumerators (one estimate).},
+      3/{Depends on}/{Sarvam AI, ElevenLabs Scribe and Claude Haiku 5.5: about ₹18 per 10-minute interview (est.), ₹0 on the fallback.},
       4/{Interview check}/{Each interview gets OK or Back-check from its own recording, in plain code with no AI calls.},
       5/{Proof}/{0.3 s per answer to text, the whole form in 2 s, 98\% of fields right in heavy noise (synthetic test audio).},
       6/{Launch}/{Researchers, field workers and NGOs from day one, via direct outreach and social media; then government.},
