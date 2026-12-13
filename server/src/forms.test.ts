@@ -210,7 +210,8 @@ test('a share link lets anyone give an interview, saved to the owner, and only t
   assert.equal(open.id, form.id)
   assert.equal(open.ownerId, undefined, 'the public form hides its owner')
 
-  const r = await post('/sessions', { formId: form.id, shareToken: token, consent: true, language: 'en' })
+  assert.equal((await post('/sessions', { formId: form.id, shareToken: token, consent: true, language: 'en' })).status, 400, 'a share-link interview needs a name')
+  const r = await post('/sessions', { formId: form.id, shareToken: token, consent: true, language: 'en', respondent: 'Meera' })
   assert.equal(r.status, 201)
   const respondent = (r.headers.get('set-cookie') ?? '').split(';')[0]
   const s = await r.json()
@@ -225,5 +226,5 @@ test('a share link lets anyone give an interview, saved to the owner, and only t
 
   assert.equal((await owner.json('DELETE', `/forms/${form.id}/share`)).status, 204)
   assert.equal((await fetch(`${base}/share/${token}`)).status, 404, 'a stopped link stops working')
-  assert.equal((await post('/sessions', { formId: form.id, shareToken: token, consent: true, language: 'en' })).status, 401)
+  assert.equal((await post('/sessions', { formId: form.id, shareToken: token, consent: true, language: 'en', respondent: 'Meera' })).status, 401)
 })

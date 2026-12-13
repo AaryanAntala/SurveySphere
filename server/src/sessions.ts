@@ -245,6 +245,7 @@ export function createSessions({ store, surveys, transcribe = defaultTranscribe,
       const picked = typeof body?.language === 'string' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(body.language)
       const language = picked ? body.language : 'hi'
       const name = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : undefined)
+      if (viaLink && !name(body?.respondent)) throw new ApiError(400, 'name_required', 'Please type your name before starting')
       const session: Session = {
         id: randomUUID(),
         surveyId: survey.id,

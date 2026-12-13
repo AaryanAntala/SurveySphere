@@ -24,7 +24,9 @@ export function Start({ form, health, onStart, selfServe = false }: { form: Form
   const auth = useAuth()
   const account = auth.status === 'in' && auth.user.id !== 'guest' ? auth.user.username : ''
   const [interviewer, setInterviewer] = useState(() => account || localStorage.getItem('sb.interviewer') || '')
-  const [respondent, setRespondent] = useState('')
+  // On a share link the respondent's name is required: it is how the form's owner knows whose answers these are.
+  const [respondent, setRespondent] = useState(() => (selfServe ? account : ''))
+  const needsName = selfServe && !respondent.trim()
   const [consent, setConsent] = useState(false)
   const [ask, setAsk] = useState<'me' | 'app'>(() => (localStorage.getItem('sb.ask') as 'app') ?? 'me')
   const [fill, setFill] = useState<'live' | 'after'>(() => (localStorage.getItem('sb.fill') as 'after') ?? 'live')
@@ -79,7 +81,7 @@ export function Start({ form, health, onStart, selfServe = false }: { form: Form
           <label className="panel-row">
             <span className="grow">
               <span className="k">{selfServe ? 'Your name' : 'Respondent’s name'}</span>
-              <input className="input input-bare" placeholder="Type it, or it’s taken from the interview" value={respondent} onChange={(e) => setRespondent(e.target.value)} autoComplete="off" />
+              <input className="input input-bare" placeholder={selfServe ? 'Your full name (required)' : 'Type it, or it’s taken from the interview'} value={respondent} onChange={(e) => setRespondent(e.target.value)} autoComplete={selfServe ? 'name' : 'off'} required={selfServe} aria-required={selfServe} />
             </span>
           </label>
           <button className="panel-row" onClick={() => setPicking(true)}>
@@ -113,7 +115,7 @@ export function Start({ form, health, onStart, selfServe = false }: { form: Form
 
       <section className="start-mid" aria-label="Start">
         <div className="mic-wrap">
-          <button className="mic" disabled={!consent || !survey || busy} onClick={start} aria-describedby="mic-hint">
+          <button className="mic" disabled={needsName || !consent || !survey || busy} onClick={start} aria-describedby="mic-hint">
             <Icon name="mic" size={40} />
             <span className="sr-only">Start interview</span>
           </button>
@@ -121,7 +123,7 @@ export function Start({ form, health, onStart, selfServe = false }: { form: Form
             Start interview
           </span>
           <span className="mic-hint" id="mic-hint">
-            {!consent ? 'Tick consent first' : serverStt ? 'The mic stays on until you pause or finish' : 'No speech key set: using Chrome’s built-in speech recognition'}
+            {needsName ? 'Type your name first' : !consent ? 'Tick consent first' : serverStt ? 'The mic stays on until you pause or finish' : 'No speech key set: using Chrome’s built-in speech recognition'}
           </span>
         </div>
       </section>
