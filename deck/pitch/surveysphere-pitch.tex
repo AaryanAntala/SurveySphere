@@ -268,21 +268,27 @@
 \end{slide}
 
 % =====================================================================================
-% 7. The product
+% 7. The live version: four screens from the public demo on the live site (13-235-169-251.sslip.io/demo, phone size,
+% 13 Dec 2026), in order. The demo account had no saved interviews that day, so the Back-check verdict is on slide 8.
 \begin{slide}
-  \head{The product}{They talk like in any normal survey. When it ends, the form is already filled, with proof and a recording of every answer.}
-  \begin{scope}
-    \clip[rounded corners=10pt] (64,366) rectangle ++(406,-236);
-    \node[anchor=north west, inner sep=0] at (64,366) {\includegraphics[width=406pt]{img/interview.jpg}};
-  \end{scope}
-  \draw[line, rounded corners=10pt] (64,366) rectangle ++(406,-236);
-  \begin{scope}
-    \clip[rounded corners=10pt] (490,366) rectangle ++(406,-236);
-    \node[anchor=north west, inner sep=0] at (490,366) {\includegraphics[width=406pt]{img/builder.jpg}};
-  \end{scope}
-  \draw[line, rounded corners=10pt] (490,366) rectangle ++(406,-236);
-  \node[t, text width=406pt] at (64,114) {{\fs{12.5}{17}\semibold During the interview.} {\fs{12.5}{17}\color{muted}Left: what each person said, in Hindi with an English translation. Right: the form filling itself, each answer with the respondent's own words.}};
-  \node[t, text width=406pt] at (490,114) {{\fs{12.5}{17}\semibold Make any form.} {\fs{12.5}{17}\color{muted}Type your questions or describe the form out loud. Answers are always saved in the form's language, whatever the respondent speaks.}};
+  \head{The live version}{A ration-check interview in Hindi on the live site, on a phone, from first word to export.}
+  \foreach \i/\f/\a/\b in {
+      0/{live-1-talk}/{1. Talk in Hindi}/{Each line is written down as they speak, with an English translation.},
+      1/{live-2-fill}/{2. The form fills itself}/{Each value shows the words she said; her audio clip is kept with it.},
+      2/{live-3-check}/{3. Contradiction caught}/{``Full ration came'' and ``5 kg short'' are both flagged to check.},
+      3/{live-4-saved}/{4. Saved and exported}/{13 of 13 answered; CSV in one tap. Back-check verdicts: slide 8.}} {
+    \pgfmathsetmacro{\bx}{64 + \i*218.67}
+    \begin{scope}
+      \clip[rounded corners=10pt] (\bx,382) rectangle ++(176,-264);
+      \node[anchor=north west, inner sep=0] at (\bx,382) {\includegraphics[width=176pt]{img/\f.jpg}};
+    \end{scope}
+    \draw[line, rounded corners=10pt] (\bx,382) rectangle ++(176,-264);
+    \node[t, text width=176pt] at (\bx,104) {{\fs{13}{16}\semibold \a}\par\vspace{4pt}{\fs{11.5}{15}\color{muted}\b}};
+  }
+  \foreach \i in {0,1,2} {
+    \pgfmathsetmacro{\ax}{64 + 176 + \i*218.67}
+    \draw[ink, line width=1.5pt, -stealth] (\ax+8,250) -- (\ax+34.67,250);
+  }
 \end{slide}
 
 % =====================================================================================
