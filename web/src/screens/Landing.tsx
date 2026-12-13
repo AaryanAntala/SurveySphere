@@ -1,340 +1,258 @@
-import { AnimatePresence, MotionConfig, motion, useInView, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
+import * as THREE from 'three'
 import { Icon } from '../components/Icon'
-import '../styles/landing.css'
 
-// The story under the login card: a looping mockup of an interview, then five short sections.
-// Loaded lazily by Login.tsx, so `motion` stays out of the login bundle.
+// The login page's graphic: a sphere of points (many respondents, one dataset) that ripples where a voice
+// comes in, with the languages people answer in riding on its surface. Loaded lazily by Login.tsx, so
+// three.js and motion stay out of the login bundle; the form works before this arrives.
 
-const EASE = [0.16, 1, 0.3, 1] as const
+const COUNT = 2600
+// Where the voice enters, in world space: front, a little left and up. Ripples spread from here.
+const MIC = new THREE.Vector3(-0.42, 0.28, 0.86).normalize()
 
-// A short ration check, taken from the real demo (survey/demo_script.json).
-const TURNS = [
-  { who: 'q', lang: 'hi', text: 'राशन कार्ड किसके नाम पर है?', en: 'Whose name is the ration card in?' },
-  { who: 'a', lang: 'hi', text: 'सुनीता देवी', en: 'Sunita Devi' },
-  { who: 'q', lang: 'hi', text: 'कौन सा कार्ड है आपके पास?', en: 'Which card do you have?' },
-  { who: 'a', lang: 'hi-Latn', text: 'Pink card hai ji.', en: 'It’s the pink card.' },
-  { who: 'q', lang: 'hi', text: 'इस महीने पूरा राशन मिला?', en: 'Did you get your full ration this month?' },
-  { who: 'a', lang: 'hi', text: 'हाँ जी, मिल गया।', en: 'Yes, I got it.' },
-  { who: 'q', lang: 'hi', text: 'हक़ से कितना कम मिला?', en: 'How much less than your share?' },
-  { who: 'a', lang: 'hi', text: 'पाँच किलो कम मिला।', en: 'Five kilos short.' },
-] as const
-
-// Field j fills with answer turn 2j+1, which appears at step 2j+2.
-const FIELDS = [
-  { label: 'Card holder', value: 'सुनीता देवी', lang: 'hi', clip: '0:02' },
-  { label: 'Card type', value: 'Priority (PHH)', clip: '0:03' },
-  { label: 'Full ration this month', value: 'Yes', clip: '0:02' },
-  { label: 'Short by', value: '5 kg', clip: '0:03' },
-  { label: 'Price paid', value: '' },
+// Words that ride on the sphere: greetings and real answers from the demo interviews.
+const WORDS = [
+  { t: 'नमस्ते', lang: 'hi', lat: 38, lon: 20 },
+  { t: 'வணக்கம்', lang: 'ta', lat: -12, lon: 70 },
+  { t: 'Pink card hai ji', lang: 'hi-Latn', lat: 8, lon: 150 },
+  { t: 'নমস্কার', lang: 'bn', lat: -40, lon: 205 },
+  { t: 'పాంచ్ మంది', lang: 'te', lat: 52, lon: 250 },
+  { t: 'aath-das hazaar', lang: 'hi-Latn', lat: -28, lon: 300 },
+  { t: 'ನಮಸ್ಕಾರ', lang: 'kn', lat: 20, lon: 340 },
+  { t: 'हाँ, सही है', lang: 'hi', lat: -55, lon: 110 },
 ]
-const FLAG = 9 // "yes, full ration" contradicts "5 kg short"
-const CHECK = 10 // a faked interview slides in
-const LAST = 11 // ...and gets stamped Back-check
-const DUR = [700, 1300, 1700, 1300, 1700, 1300, 1700, 1300, 1900, 2000, 1000, 3200] // ms per step
-const BARS = [5, 9, 14, 8, 12, 18, 11, 7, 15, 10, 6, 13, 9, 16, 8, 12, 5, 10]
 
-export default function Landing() {
-  return (
-    <MotionConfig reducedMotion="user">
-      <div className="land-story">
-        <Mockup />
-        <Problem />
-        <Steps />
-        <Tools />
-        <Why />
-        <Audit />
-      </div>
-    </MotionConfig>
-  )
-}
+// Each value on the form keeps the words it came from and its clip (the product's core promise).
+const EVIDENCE = [
+  { label: 'Card type', value: 'Priority (PHH)', quote: 'Pink card hai ji.', clip: '0:03' },
+  { label: 'Monthly income', value: '₹9,000', quote: '…aath-das hazaar aa jaate hain.', clip: '0:07' },
+  { label: 'People in household', value: '5', quote: 'Ghar mein paanch log hain.', clip: '0:02' },
+]
 
-function Mockup() {
-  const ref = useRef<HTMLDivElement>(null)
-  const inView = useInView(ref, { amount: 0.25 })
-  const still = useReducedMotion() // reduced motion: one static frame, the last one
-  const [step, setStep] = useState(0)
-  const at = still ? LAST : step
+const vertex = /* glsl */ `
+  uniform float uTime;
+  uniform float uSize;
+  uniform vec3 uMic;
+  attribute float aSeed;
+  varying float vFront;
+  varying float vWave;
+  void main() {
+    vec3 n = normalize(mat3(modelMatrix) * position);
+    float d = distance(n, uMic);
+    float wave = sin(d * 10.0 - uTime * 2.6) * exp(-d * 1.6);
+    vec3 p = position * (1.0 + wave * 0.045 + 0.01 * sin(uTime * 1.1 + aSeed * 6.2831));
+    vec4 mv = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * mv;
+    gl_PointSize = uSize * (0.8 + max(wave, 0.0) * 0.9) / -mv.z;
+    vFront = n.z;
+    vWave = max(wave, 0.0);
+  }
+`
+const fragment = /* glsl */ `
+  uniform vec3 uColor;
+  varying float vFront;
+  varying float vWave;
+  void main() {
+    vec2 c = gl_PointCoord - 0.5;
+    if (dot(c, c) > 0.25) discard;
+    float a = mix(0.10, 0.92, smoothstep(-0.9, 0.9, vFront)) + vWave * 0.25;
+    gl_FragColor = vec4(uColor, min(a, 1.0));
+  }
+`
+
+const ink = () => getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#111111'
+
+export default function Sphere() {
+  const host = useRef<HTMLDivElement>(null)
+  const labels = useRef<(HTMLSpanElement | null)[]>([])
+  const mic = useRef<HTMLDivElement>(null)
+  const still = useReducedMotion()
 
   useEffect(() => {
-    if (still || !inView) return // the loop only runs while it can be seen
-    const t = setTimeout(() => setStep((s) => (s === LAST ? 0 : s + 1)), DUR[step])
-    return () => clearTimeout(t)
-  }, [step, inView, still])
+    const el = host.current
+    if (!el) return
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+    el.prepend(renderer.domElement)
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20)
+    camera.position.z = 4.1
 
-  const turns = TURNS.map((t, i) => ({ ...t, i }))
-    .slice(0, at)
-    .slice(-4)
-  const filled = FIELDS.filter((f, j) => f.value && at >= 2 * j + 2).length
+    // Points spread evenly over the sphere (Fibonacci lattice).
+    const pos = new Float32Array(COUNT * 3)
+    const seed = new Float32Array(COUNT)
+    for (let i = 0; i < COUNT; i++) {
+      const y = 1 - (i / (COUNT - 1)) * 2
+      const r = Math.sqrt(1 - y * y)
+      const t = i * 2.399963
+      pos.set([Math.cos(t) * r, y, Math.sin(t) * r], i * 3)
+      seed[i] = Math.random()
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1))
+    const uniforms = {
+      uTime: { value: 0 },
+      uSize: { value: 0 },
+      uMic: { value: MIC },
+      uColor: { value: new THREE.Color(ink()) },
+    }
+    const mat = new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms, transparent: true, depthWrite: false })
+    const globe = new THREE.Group()
+    globe.add(new THREE.Points(geo, mat))
+    globe.rotation.x = 0.18
+    scene.add(globe)
+
+    // Anchors for the floating words, on the sphere's surface.
+    const anchors = WORDS.map(({ lat, lon }) => {
+      const a = THREE.MathUtils.degToRad(lat)
+      const b = THREE.MathUtils.degToRad(lon)
+      return new THREE.Vector3(Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)).multiplyScalar(1.06)
+    })
+
+    let w = 0
+    let h = 0
+    const resize = () => {
+      w = el.clientWidth
+      h = el.clientHeight
+      renderer.setSize(w, h, false)
+      camera.aspect = w / h
+      camera.updateProjectionMatrix()
+      uniforms.uSize.value = Math.min(w, h) * 0.024 * renderer.getPixelRatio()
+      // The "listening" pill sits where the ripples start; the mic point is fixed in world space.
+      const m = MIC.clone().multiplyScalar(1.02).project(camera)
+      if (mic.current) mic.current.style.transform = `translate(${((m.x + 1) / 2) * w}px, ${((1 - m.y) / 2) * h}px) translate(-50%, -50%)`
+    }
+    const ro = new ResizeObserver(resize)
+    ro.observe(el)
+    resize()
+
+    // The theme can change while the page is open (Theme switch, system setting).
+    const recolor = () => uniforms.uColor.value.set(ink())
+    const mo = new MutationObserver(recolor)
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    const mq = matchMedia('(prefers-color-scheme: dark)')
+    mq.addEventListener('change', recolor)
+
+    // Pointer tilt, eased.
+    const tilt = { x: 0, y: 0, tx: 0, ty: 0 }
+    const onMove = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect()
+      tilt.ty = ((e.clientX - r.left) / r.width - 0.5) * 0.6
+      tilt.tx = ((e.clientY - r.top) / r.height - 0.5) * 0.4
+    }
+    const onLeave = () => ((tilt.tx = 0), (tilt.ty = 0))
+    el.addEventListener('pointermove', onMove)
+    el.addEventListener('pointerleave', onLeave)
+
+    const v = new THREE.Vector3()
+    const frame = (t: number) => {
+      if (!still) {
+        uniforms.uTime.value = t / 1000
+        globe.rotation.y = t / 9000 + tilt.y
+        tilt.x += (tilt.tx - tilt.x) * 0.06
+        tilt.y += (tilt.ty - tilt.y) * 0.06
+        globe.rotation.x = 0.18 + tilt.x
+      }
+      renderer.render(scene, camera)
+      globe.updateMatrixWorld()
+      anchors.forEach((a, i) => {
+        const s = labels.current[i]
+        if (!s) return
+        v.copy(a).applyMatrix4(globe.matrixWorld)
+        const front = v.z // -1 back … 1 front
+        v.project(camera)
+        s.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -50%) scale(${0.86 + front * 0.14})`
+        s.style.opacity = String(Math.max(0, Math.min(1, (front - 0.15) * 3)))
+      })
+    }
+
+    let raf = 0
+    let visible = true
+    const loop = (t: number) => {
+      frame(t)
+      raf = visible && !still ? requestAnimationFrame(loop) : 0
+    }
+    // Only animate while on screen and the tab is visible.
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting && !document.hidden
+      if (visible && !raf) raf = requestAnimationFrame(loop)
+    })
+    io.observe(el)
+    const onVis = () => {
+      visible = !document.hidden
+      if (visible && !raf) raf = requestAnimationFrame(loop)
+    }
+    document.addEventListener('visibilitychange', onVis)
+    raf = requestAnimationFrame(loop)
+
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+      mo.disconnect()
+      io.disconnect()
+      mq.removeEventListener('change', recolor)
+      document.removeEventListener('visibilitychange', onVis)
+      el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointerleave', onLeave)
+      geo.dispose()
+      mat.dispose()
+      renderer.dispose()
+      renderer.domElement.remove()
+    }
+  }, [still])
 
   return (
-    <div
-      ref={ref}
-      className={'mock' + (still ? ' is-still' : '')}
-      role="img"
-      aria-label="Animated example: a Hindi conversation fills a ration form field by field, each answer keeps a voice clip, a contradiction is flagged, and a faked interview is stamped Back-check."
-    >
-      <div className="mock-talk">
-        <ol className="mock-bubbles">
-          <AnimatePresence initial={false} mode="popLayout">
-            {turns.map((t) => (
-              <motion.li
-                key={t.i}
-                layout
-                className={'bubble bubble-' + t.who}
-                initial={{ opacity: 0, y: 16, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -12, transition: { duration: 0.2 } }}
-                transition={{ duration: 0.5, ease: EASE }}
-              >
-                <span className="bubble-who">{t.who === 'q' ? 'Interviewer' : 'Respondent'}</span>
-                <span className="bubble-text" lang={t.lang}>
-                  {t.text}
-                </span>
-                <span className="bubble-en">{t.en}</span>
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </ol>
-        <div className="mock-listen">
-          <span className="mock-dot" />
-          Listening · <span lang="hi">हिन्दी</span>
-          <span className="wave">
-            {BARS.map((h, i) => (
-              <i key={i} style={{ height: h, animationDelay: `${(i % 6) * -0.13}s` }} />
-            ))}
-          </span>
-        </div>
+    <div className="lp-sphere" ref={host} aria-hidden="true">
+      {WORDS.map((wd, i) => (
+        <span key={wd.t} lang={wd.lang} className="lp-word" ref={(n) => void (labels.current[i] = n)}>
+          {wd.t}
+        </span>
+      ))}
+      <div className="lp-mic" ref={mic}>
+        <span className="lp-mic-dot" />
+        Listening
       </div>
-
-      <div className="mock-phone">
-        <div className="mock-screen">
-          <div className="mock-head">
-            <b>Ration check</b>
-            <span>{filled} of 13</span>
-          </div>
-          <div className="mock-progress">
-            <motion.span initial={false} animate={{ scaleX: filled / 13 }} transition={{ duration: 0.6, ease: EASE }} />
-          </div>
-          <ul className="mock-fields">
-            {FIELDS.map((f, j) => {
-              const on = !!f.value && at >= 2 * j + 2
-              const flagged = j === 2 && at >= FLAG
-              return (
-                <li key={f.label} className={'mock-field' + (flagged ? ' is-flagged' : '')}>
-                  <span className="mock-label">
-                    {f.label}
-                    <AnimatePresence>
-                      {flagged && (
-                        <motion.span className="mock-flag" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}>
-                          <Icon name="alert" size={11} />
-                          Contradiction
-                        </motion.span>
-                      )}
-                    </AnimatePresence>
-                  </span>
-                  <span className="mock-value">
-                    {on ? (
-                      <>
-                        <motion.span
-                          key="v"
-                          lang={f.lang}
-                          initial={{ opacity: 0, y: 6, filter: 'blur(4px)' }}
-                          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                          transition={{ duration: 0.45, delay: 0.5, ease: EASE }}
-                        >
-                          {f.value}
-                        </motion.span>
-                        <motion.span
-                          className="clip"
-                          initial={{ opacity: 0, scale: 0.6 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          transition={{ delay: 0.8, type: 'spring', stiffness: 500, damping: 26 }}
-                        >
-                          <Icon name="play" size={9} />
-                          {f.clip}
-                        </motion.span>
-                      </>
-                    ) : (
-                      <span className="mock-empty">—</span>
-                    )}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      </div>
-
-      <div className="mock-check-slot">
-        <AnimatePresence>
-          {at >= CHECK && (
-            <motion.div
-              className="mock-check"
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, transition: { duration: 0.25 } }}
-              transition={{ duration: 0.5, ease: EASE }}
-            >
-              <b>Interview 14</b>
-              <span className="mock-why">Respondent barely spoke</span>
-              <span className="mock-why">13 answers in 2 min</span>
-              {at >= LAST && (
-                <motion.span
-                  className="stamp"
-                  initial={{ opacity: 0, scale: 2.2, rotate: -18 }}
-                  animate={{ opacity: 1, scale: 1, rotate: -7 }}
-                  transition={{ type: 'spring', stiffness: 520, damping: 19 }}
-                >
-                  Back-check
-                </motion.span>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+      <Evidence still={!!still} />
     </div>
   )
 }
 
-// Each section rises once as it scrolls in; a list inside staggers its rows.
-const rise = {
-  initial: { opacity: 0, y: 20 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: '0px 0px -10% 0px' },
-  transition: { duration: 0.6, ease: EASE },
-} as const
-const row = (i: number) => ({ ...rise, transition: { duration: 0.5, ease: EASE, delay: 0.08 * i } })
-
-function Problem() {
-  const facts = [
-    ['80 minutes', 'per household interview when answers are typed by hand (World Bank field trial, 1,840 households).'],
-    ['121 languages', 'in India (Census 2011), but a form is written in one, so interviewers translate on the spot.'],
-    ['1 in 10', 'interviewers faked interviews in South Africa’s national panel survey (World Bank, 2014).'],
-    ['About 20%', 'of the ration value owed to Jharkhand families never reached them (India Policy Forum, 2021).'],
-  ]
+// A filled field, as the app shows it: the value, the respondent's words, the clip.
+function Evidence({ still }: { still: boolean }) {
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    if (still) return
+    const id = setInterval(() => setI((n) => (n + 1) % EVIDENCE.length), 3600)
+    return () => clearInterval(id)
+  }, [still])
+  const e = EVIDENCE[i]
   return (
-    <section className="land-sec" aria-labelledby="sec-problem">
-      <motion.h2 id="sec-problem" {...rise}>
-        Field surveys still run on typing, translating and trust.
-      </motion.h2>
-      <motion.p className="land-sub" {...rise}>
-        For interviewers at survey agencies, NGOs, research projects and government programmes: ration checks, ASHA and anganwadi visits, the census.
-      </motion.p>
-      <ul className="facts">
-        {facts.map(([n, text], i) => (
-          <motion.li key={n} {...row(i)}>
-            <b>{n}</b> {text}
-          </motion.li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function Steps() {
-  const steps = [
-    ['Talk', 'Speak with the respondent in any Indian language or Hinglish. The app can read each question aloud.'],
-    ['It fills live', 'Answers land in the form as you talk. Unsure ones (“pata nahi, shayad”) stay blank and get asked again.'],
-    ['Voice is the proof', 'Every answer keeps the respondent’s voice clip and exact words. A value that quotes nothing said is dropped.'],
-    ['Back-check', 'Interviews that look faked get flagged: the respondent barely spoke, answers came from the interviewer, too fast, typed with no clip.'],
-  ]
-  return (
-    <section className="land-sec" aria-labelledby="sec-how">
-      <motion.h2 id="sec-how" {...rise}>
-        One conversation, four things happen.
-      </motion.h2>
-      <ol className="steps">
-        {steps.map(([title, text], i) => (
-          <motion.li key={title} {...row(i + 1)}>
-            <span className="steps-n" aria-hidden>
-              {i + 1}
+    <div className="lp-evidence">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={e.label}
+          initial={{ opacity: 0, y: 8, filter: 'blur(4px)' }}
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          exit={{ opacity: 0, y: -6, filter: 'blur(4px)' }}
+          transition={{ duration: 0.38, ease: [0.23, 1, 0.32, 1] }}
+        >
+          <div className="lp-ev-head">
+            <span>{e.label}</span>
+            <span className="lp-ev-ok">
+              <Icon name="check" size={14} /> From their words
             </span>
-            <h3>{title}</h3>
-            <p>{text}</p>
-          </motion.li>
-        ))}
-      </ol>
-    </section>
-  )
-}
-
-function Tools() {
-  const out = ['CSV for Excel and Google Sheets, Indian scripts intact', 'JSON', 'ZIP with one audio clip per answer', 'Share links, sent on WhatsApp']
-  const ai = ['Sarvam', 'ElevenLabs', 'Gemini', 'Groq', 'Claude']
-  return (
-    <section className="land-sec" aria-labelledby="sec-tools">
-      <motion.h2 id="sec-tools" {...rise}>
-        Works with the tools you already use.
-      </motion.h2>
-      <motion.p className="land-sub" {...rise}>
-        Exports open in Excel, Google Sheets, Power BI or any survey system. Speech and form filling run on the providers below, each with a backup.
-      </motion.p>
-      <div className="tools">
-        <h3>Data out</h3>
-        <ul className="chips">
-          {out.map((t, i) => (
-            <motion.li key={t} {...row(i)}>
-              {t}
-            </motion.li>
-          ))}
-        </ul>
-        <h3>Speech and AI</h3>
-        <ul className="chips">
-          {ai.map((t, i) => (
-            <motion.li key={t} {...row(i)}>
-              {t}
-            </motion.li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  )
-}
-
-function Why() {
-  const why = [
-    ['19 of 22', 'sentences with numbers came back with every number right, on real human voices (Sarvam on Google FLEURS clips).'],
-    ['15 Indian languages + Hinglish', 'Interview in the respondent’s language; the app can read each question aloud in it.'],
-    ['Any Android phone', 'It’s a website: Chrome and a mic. An earphone mic helps in noisy places.'],
-    ['₹1.10 a minute', 'About ₹11 for a 10-minute interview.'],
-    ['Offline recording', 'Coming: record with no signal, sync later.'],
-  ]
-  return (
-    <section className="land-sec" aria-labelledby="sec-why">
-      <motion.h2 id="sec-why" {...rise}>
-        Why it will work in the field.
-      </motion.h2>
-      <dl className="why">
-        {why.map(([term, text], i) => (
-          <motion.div key={term} {...row(i)}>
-            <dt>{term}</dt>
-            <dd>{text}</dd>
-          </motion.div>
-        ))}
-      </dl>
-    </section>
-  )
-}
-
-function Audit() {
-  const items = [
-    ['shield', 'API keys never leave the server'],
-    ['swap', 'Every AI chain falls back to a path with no AI'],
-    ['chat', 'An answer must quote words actually said'],
-    ['hash', 'Rate limits per user and IP'],
-  ] as const
-  return (
-    <motion.section className="land-audit" aria-labelledby="sec-audit" {...rise}>
-      <h2 id="sec-audit">Built to be audited</h2>
-      <ul>
-        {items.map(([icon, text]) => (
-          <li key={text}>
-            <Icon name={icon} size={18} />
-            {text}
-          </li>
-        ))}
-      </ul>
-    </motion.section>
+          </div>
+          <div className="lp-ev-value">{e.value}</div>
+          <div className="lp-ev-quote">
+            <span className="lp-ev-play">
+              <Icon name="play" size={12} /> {e.clip}
+            </span>
+            “{e.quote}”
+          </div>
+        </motion.div>
+      </AnimatePresence>
+    </div>
   )
 }
