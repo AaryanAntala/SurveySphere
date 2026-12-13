@@ -101,6 +101,18 @@ test('lines the app read aloud do not count against the respondent', () => {
   assert.equal(checkInterview(form, s).status, 'ok')
 })
 
+test('the app asked: the one voice in the recording is the respondent, even when Scribe labels it the interviewer', () => {
+  // Live run: 13/13 app-asked interview flagged "The respondent said 0% of the words (0 of 71)".
+  const s = interview(honest.flatMap(([speaker, text, filled]) => (speaker === 'interviewer' ? [] : [['respondent', text, filled] as Line])))
+  const recording = (speakerIds: string[]) => [{ clipId: 'r', status: 'ready' as const, createdAt: s.createdAt, turns: speakerIds.map((speakerId, i) => ({ speaker: 'interviewer' as const, speakerId, text: honest[2 * i + 1][1], start: i * 10, end: i * 10 + 4, questionIds: [] })) }]
+  s.recordings = recording(['agent', 'agent', 'agent', 'agent'])
+  assert.match(checkInterview(form, s).reasons[0]?.text ?? '', /0% of the words/, 'without app-asked lines the labels are trusted')
+  s.log = s.log!.flatMap((e, i) => [{ ...e, id: `q${i}`, speaker: 'interviewer' as const, text: honest[2 * i][1], filled: [], byApp: true, questionId: e.filled[0] }, e])
+  assert.deepEqual(checkInterview(form, s), { status: 'ok', reasons: [] })
+  s.recordings = recording(['agent', 'customer', 'agent', 'agent']) // two voices: the labels are trusted again
+  assert.deepEqual(checkInterview(form, s).reasons.map((x) => x.code), ['respondent_quiet'])
+})
+
 test('signal: too fast for the number of answers', () => {
   const r = checkInterview(form, interview(honest, 1)) // 8 lines, 1 s apart: 2 s per answer
   assert.deepEqual(r.reasons.map((x) => x.code), ['too_fast'])

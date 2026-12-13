@@ -57,7 +57,7 @@ Every API key is optional. Without keys the app uses its built-in rule extractor
 
 | Step | Providers, tried in order (each skipped if not configured or slow) |
 |---|---|
-| Speech to text | **Sarvam Saaras** first for Indian languages, **ElevenLabs Scribe** otherwise → self-hosted Whisper (optional) → Groq Whisper → Gemini → browser speech |
+| Speech to text | **Sarvam Saaras** first for Indian languages, **ElevenLabs Scribe** otherwise → self-hosted Whisper (optional) → Gemini → Groq Whisper (Groq before Gemini for English and other languages) → browser speech |
 | Filling the form | **Claude** → Groq → Gemini → built-in rules (no key) |
 | Speaking questions | **Sarvam Bulbul** (native Indian voices) → ElevenLabs v3 (70+ languages) → browser voice |
 
