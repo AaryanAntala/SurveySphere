@@ -31,6 +31,11 @@ export function languageName(code: string): string {
   }
 }
 
+const known = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' })
+/** A language this server can name: one of NAMES, or any code Intl knows (the web app's list includes French, Swahili, …). */
+export const isLanguage = (code: unknown): code is string =>
+  typeof code === 'string' && /^[a-z]{2,3}$/.test(code) && (!!NAMES[code] || !!known.of(code))
+
 // The letters each form language is written in. A free-text answer with none of them (a Tamil-script
 // name in an English form) is shown in the form's script instead (see sessions.ts inFormScript).
 const SCRIPTS: Record<string, RegExp> = {

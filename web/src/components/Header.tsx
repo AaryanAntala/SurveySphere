@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { signOut, useAuth } from '../lib/auth'
 import { back, Link, navigate, usePath } from '../lib/router'
+import type { User } from '../lib/types'
 import { Icon } from './Icon'
 import { Menu } from './Menu'
 import { SettingsSheet } from './Sheets'
@@ -20,6 +21,9 @@ export function useTitle(title: string) {
     document.title = title ? `${title} · SurveySphere` : 'SurveySphere'
   }, [title])
 }
+
+/** The avatar letter: the display name's first letter, else the username's. */
+export const initial = (user: User) => [...(user.prefs?.displayName || user.username)][0]?.toUpperCase() ?? ''
 
 const SECTIONS = [
   { to: '/', label: 'Forms', icon: 'list' as const },
@@ -43,13 +47,16 @@ function Account() {
           label="Account"
           trigger={({ open, toggle, id }) => (
             <button className="avatar" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-controls={id} aria-label={`Account: ${user.username}`}>
-              {user.username.slice(0, 1).toUpperCase()}
+              {initial(user)}
             </button>
           )}
         >
           <p className="menu-who">
             Signed in as <b>{user.username}</b>
           </p>
+          <Link role="menuitem" to="/profile">
+            <Icon name="user" size={18} /> Profile
+          </Link>
           <button role="menuitem" onClick={() => signOut().then(() => navigate('/login', { replace: true }))}>
             <Icon name="logout" size={18} /> Log out
           </button>

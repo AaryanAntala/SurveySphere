@@ -1,9 +1,11 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import type { Express, NextFunction, Request, Response } from 'express'
+import { isDemoUser } from './demo.js'
+import { isLanguage } from './languages.js'
 import { rateLimit } from './ratelimit.js'
 import type { Store } from './store/db.js'
-import { ApiError, type User } from './types.js'
+import { ApiError, type Prefs, type User } from './types.js'
 
 // Accounts: username + password, httpOnly cookie session. Node built-ins only.
 // Passwords: scrypt with a random salt. Login tokens: random 32 bytes in the cookie, only their
@@ -65,15 +67,49 @@ export function requireUser(_req: Request, res: Response, next: NextFunction) {
   next()
 }
 
+function checkPassword(password: string) {
+  if (password.length < 6) throw new ApiError(400, 'bad_password', 'Password: at least 6 characters')
+  if (password.length > 200) throw new ApiError(400, 'bad_password', 'Password: at most 200 characters')
+}
+
 type Credentials = { username: string; password: string }
 function readCredentials(body: any): Credentials {
   const username = typeof body?.username === 'string' ? body.username.trim().toLowerCase() : ''
   const password = typeof body?.password === 'string' ? body.password : ''
   if (!USERNAME.test(username)) throw new ApiError(400, 'bad_username', 'Username: 3–32 characters, a–z, 0–9, _ . -')
-  if (password.length < 6) throw new ApiError(400, 'bad_password', 'Password: at least 6 characters')
-  if (password.length > 200) throw new ApiError(400, 'bad_password', 'Password: at most 200 characters')
+  checkPassword(password)
   return { username, password }
 }
+
+/** The profile fields present in the body, validated. Absent fields are left as they are. */
+function readPrefs(body: any): Prefs {
+  const out: Prefs = {}
+  if (body?.displayName !== undefined) {
+    const name = typeof body.displayName === 'string' ? body.displayName.trim() : ''
+    if (!name || name.length > 60 || /\p{Cc}/u.test(name)) throw new ApiError(400, 'bad_display_name', 'Display name: 1–60 characters, on one line')
+    out.displayName = name
+  }
+  if (body?.language !== undefined) {
+    if (!isLanguage(body.language)) throw new ApiError(400, 'bad_language', 'Pick a language from the list')
+    out.language = body.language
+  }
+  if (body?.ask !== undefined) {
+    if (body.ask !== 'me' && body.ask !== 'app') throw new ApiError(400, 'bad_ask', 'Who asks: "me" or "app"')
+    out.ask = body.ask
+  }
+  if (body?.fill !== undefined) {
+    if (body.fill !== 'live' && body.fill !== 'after') throw new ApiError(400, 'bad_fill', 'When it fills: "live" or "after"')
+    out.fill = body.fill
+  }
+  return out
+}
+
+/** The user as the app gets it: `demo` marks the shared demo account, so the profile page can explain the locks. */
+const view = (user: User) => (isDemoUser(user) ? { ...user, demo: true } : user)
+
+// Many people use the shared demo account at once, so its name and password stay as they are.
+const demoLocked = (what: string) =>
+  new ApiError(403, 'demo_locked', `The shared demo account’s ${what} can’t be changed, because many people use it at once. Create your own account to set one.`)
 
 // A real hash to check against when the username doesn't exist, so a wrong username takes as long as
 // a wrong password (no account enumeration by timing).
@@ -101,7 +137,7 @@ export function mountAuth(app: Express, store: Store, wrap: Wrap, onSignup: (use
       if (!user) throw new ApiError(409, 'username_taken', 'That username is taken')
       onSignup(user)
       startSession(req, res, user)
-      res.status(201).json(user)
+      res.status(201).json(view(user))
     }),
   )
 
@@ -115,7 +151,7 @@ export function mountAuth(app: Express, store: Store, wrap: Wrap, onSignup: (use
       const ok = await verifyPassword(password, found?.passwordHash ?? (await DUMMY_HASH))
       if (!found || !ok) throw new ApiError(401, 'bad_login', 'Wrong username or password')
       startSession(req, res, found.user)
-      res.json(found.user)
+      res.json(view(found.user))
     }),
   )
 
@@ -126,5 +162,31 @@ export function mountAuth(app: Express, store: Store, wrap: Wrap, onSignup: (use
     res.status(204).end()
   })
 
-  app.get('/api/auth/me', requireUser, (_req, res) => res.json(currentUser(res)))
+  app.get('/api/auth/me', requireUser, (_req, res) => res.json(view(currentUser(res)!)))
+
+  app.patch('/api/auth/me', requireUser, (req, res) => {
+    const user = currentUser(res)!
+    const changes = readPrefs(req.body)
+    if (changes.displayName !== undefined && isDemoUser(user)) throw demoLocked('name')
+    const prefs = { ...user.prefs, ...changes }
+    store.setPrefs(user.id, prefs)
+    res.json(view({ ...user, prefs }))
+  })
+
+  app.post(
+    '/api/auth/password',
+    requireUser,
+    limit,
+    wrap(async (req, res) => {
+      const user = currentUser(res)!
+      if (isDemoUser(user)) throw demoLocked('password')
+      const current = typeof req.body?.current === 'string' ? req.body.current.slice(0, 200) : ''
+      const next = typeof req.body?.next === 'string' ? req.body.next : ''
+      checkPassword(next)
+      const found = store.findLogin(user.username)
+      if (!found || !(await verifyPassword(current, found.passwordHash))) throw new ApiError(400, 'wrong_password', 'That isn’t your current password')
+      store.setPassword(user.id, await hashPassword(next), tokenHash(readCookie(req, COOKIE)!))
+      res.status(204).end()
+    }),
+  )
 }

@@ -14,6 +14,7 @@ import { Done } from './screens/Done'
 import { FormEditor } from './screens/FormEditor'
 import { Interview } from './screens/Interview'
 import { Login } from './screens/Login'
+import { Profile } from './screens/Profile'
 import { ResponseDetail } from './screens/ResponseDetail'
 import { Responses } from './screens/Responses'
 import { Start } from './screens/Start'
@@ -74,6 +75,7 @@ function route(path: string, health: Health | null, settings: ReactNode): Page {
   if (match('/', path)) return { el: <Dashboard />, auth: true }
   if (match('/settings', path)) return { el: settings, auth: true }
   if (match('/analytics', path)) return { el: <Analytics />, auth: true }
+  if (match('/profile', path)) return { el: <Profile />, auth: true }
   if (match('/about', path)) return { el: <About /> }
   if (match('/forms/new', path)) return { el: <FormEditor key="new" />, auth: true }
   if ((m = match('/forms/:id/edit', path))) return { el: <FormEditor key={m.id} formId={m.id} />, auth: true }

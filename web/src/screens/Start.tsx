@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Header, useTitle } from '../components/Header'
 import { useAuth } from '../lib/auth'
 import { api } from '../lib/api'
+import { Choice } from '../components/Choice'
 import { Icon } from '../components/Icon'
 import { LanguageSheet } from '../components/Sheets'
 import { LANGUAGES, langName } from '../lib/languages'
@@ -19,17 +20,19 @@ export type StartInput = { language: string; interviewer?: string; respondent?: 
 export function Start({ form, health, onStart, selfServe = false }: { form: Form; health: Health | null; onStart: (i: StartInput) => Promise<void>; selfServe?: boolean }) {
   const title = tr(form.title, form.language)
   useTitle(title)
-  const [language, setLanguage] = useState(() => localStorage.getItem('sb.lang') ?? form.language ?? 'hi')
-  // The interviewer is whoever is logged in, unless they type another name.
+  // Defaults saved on the profile come first (they follow the account to any device), then this browser's last choice.
   const auth = useAuth()
-  const account = auth.status === 'in' && auth.user.id !== 'guest' ? auth.user.username : ''
-  const [interviewer, setInterviewer] = useState(() => account || localStorage.getItem('sb.interviewer') || '')
+  const user = auth.status === 'in' && auth.user.id !== 'guest' ? auth.user : null
+  const prefs = user?.prefs ?? {}
+  const [language, setLanguage] = useState(() => prefs.language ?? localStorage.getItem('sb.lang') ?? form.language ?? 'hi')
+  // The interviewer is whoever is logged in (by their display name), unless they type another name.
+  const [interviewer, setInterviewer] = useState(() => prefs.displayName || user?.username || localStorage.getItem('sb.interviewer') || '')
   // On a share link the respondent's name is required: it is how the form's owner knows whose answers these are.
-  const [respondent, setRespondent] = useState(() => (selfServe ? account : ''))
+  const [respondent, setRespondent] = useState(() => (selfServe ? prefs.displayName || user?.username || '' : ''))
   const needsName = selfServe && !respondent.trim()
   const [consent, setConsent] = useState(false)
-  const [ask, setAsk] = useState<'me' | 'app'>(() => (localStorage.getItem('sb.ask') as 'app') ?? 'me')
-  const [fill, setFill] = useState<'live' | 'after'>(() => (localStorage.getItem('sb.fill') as 'after') ?? 'live')
+  const [ask, setAsk] = useState<'me' | 'app'>(() => prefs.ask ?? (localStorage.getItem('sb.ask') as 'app') ?? 'me')
+  const [fill, setFill] = useState<'live' | 'after'>(() => prefs.fill ?? (localStorage.getItem('sb.fill') as 'after') ?? 'live')
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
   const lang = LANGUAGES.find((l) => l.code === language)
@@ -89,7 +92,12 @@ export function Start({ form, health, onStart, selfServe = false }: { form: Form
               <span className="k">{selfServe ? 'You speak' : 'Respondent speaks'}</span>
               <br />
               <span className="v">
-                {lang?.name} {lang && lang.native !== lang.name && <span style={{ color: 'var(--ink-3)', fontWeight: 400 }}>· {lang.native}</span>}
+                {lang?.name}{' '}
+                {lang && lang.native !== lang.name && (
+                  <span style={{ color: 'var(--ink-3)', fontWeight: 400 }}>
+                    · <span lang={lang.code}>{lang.native}</span>
+                  </span>
+                )}
               </span>
             </span>
             <Icon name="chevron" />
@@ -130,32 +138,28 @@ export function Start({ form, health, onStart, selfServe = false }: { form: Form
 
       {!selfServe && <section className="start-right side-panel" aria-label="How the interview runs">
         <h2 className="side-title">How it runs</h2>
-        <fieldset className="choice-group">
-          <legend>Who asks the questions?</legend>
-          <div className="seg seg-stack" role="radiogroup">
-            <button type="button" role="radio" aria-checked={ask === 'me'} onClick={() => setAsk('me')}>
-              <b>I ask</b>
-              <span>You ask in {langName(form.language)}; the app listens to both of you</span>
-            </button>
-            <button type="button" role="radio" aria-checked={ask === 'app'} onClick={() => setAsk('app')}>
-              <b>The app asks</b>
-              <span>Reads each question aloud in {lang?.name ?? 'their language'} and waits for the answer. You can switch any time.</span>
-            </button>
-          </div>
-        </fieldset>
-        <fieldset className="choice-group">
-          <legend>When does the form fill?</legend>
-          <div className="seg seg-stack" role="radiogroup">
-            <button type="button" role="radio" aria-checked={fill === 'live'} onClick={() => setFill('live')}>
-              <b>Live</b>
-              <span>Answers appear as they’re spoken</span>
-            </button>
-            <button type="button" role="radio" aria-checked={fill === 'after'} onClick={() => setFill('after')}>
-              <b>After the interview</b>
-              <span>Just record; the whole conversation fills the form when you finish</span>
-            </button>
-          </div>
-        </fieldset>
+        <Choice
+          legend="Who asks the questions?"
+          name="ask"
+          value={ask}
+          onChange={setAsk}
+          stack
+          options={[
+            ['me', 'I ask', `You ask in ${langName(form.language)}; the app listens to both of you`],
+            ['app', 'The app asks', `Reads each question aloud in ${lang?.name ?? 'their language'} and waits for the answer. You can switch any time.`],
+          ]}
+        />
+        <Choice
+          legend="When does the form fill?"
+          name="fill"
+          value={fill}
+          onChange={setFill}
+          stack
+          options={[
+            ['live', 'Live', 'Answers appear as they’re spoken'],
+            ['after', 'After the interview', 'Just record; the whole conversation fills the form when you finish'],
+          ]}
+        />
       </section>}
 
       {picking && (

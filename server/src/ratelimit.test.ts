@@ -35,11 +35,12 @@ test('the global cap holds even when callers fake new IPs', async () => {
 })
 
 test('the window resets', async () => {
-  const { hit, close } = await serve(rateLimit('t', { perIp: 1, global: 10, windowMs: 150 }))
+  // 500 ms, not less: the two hits must land in one window even while other test files load the CPU.
+  const { hit, close } = await serve(rateLimit('t', { perIp: 1, global: 10, windowMs: 500 }))
   try {
     assert.equal(await hit('3.3.3.3'), 200)
     assert.equal(await hit('3.3.3.3'), 429)
-    await new Promise((r) => setTimeout(r, 200))
+    await new Promise((r) => setTimeout(r, 600))
     assert.equal(await hit('3.3.3.3'), 200)
   } finally {
     close()
