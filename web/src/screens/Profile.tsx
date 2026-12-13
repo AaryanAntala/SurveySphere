@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Choice } from '../components/Choice'
 import { Header, initial, useTitle } from '../components/Header'
 import { Icon } from '../components/Icon'
+import { ThemeSwitch } from '../components/Sheets'
 import { api, type ApiErr } from '../lib/api'
 import { signedIn, signOut, useAuth } from '../lib/auth'
 import { LANGUAGES, langName } from '../lib/languages'
@@ -50,9 +51,15 @@ export function Profile() {
         <div className="pf-main">
           <Defaults user={user} />
 
-          {/* Placeholder: the theme toggle (System / Light / Dark) moves in here during integration. Keep the id. */}
           <section id="profile-appearance" className="pf-section" aria-labelledby="pf-appearance-h">
             <h2 id="pf-appearance-h">Appearance</h2>
+            <div className="pf-card pf-row">
+              <p>
+                <b>Theme</b>
+                <span className="muted">System follows this device’s light or dark setting. Kept in this browser, not on your account.</span>
+              </p>
+              <ThemeSwitch />
+            </div>
           </section>
 
           <Security user={user} />
@@ -352,7 +359,7 @@ function Security({ user }: { user: User }) {
         </fieldset>
       </form>
 
-      <div className="pf-card pf-logout">
+      <div className="pf-card pf-row">
         <p>
           <b>Log out</b>
           <span className="muted">Ends your session on this device.</span>

@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
     <script>
-      // Theme before first paint, so there is no flash: the choice saved in Settings (sb.theme), else the system's.
+      // Theme before first paint, so there is no flash: the choice saved by ThemeSwitch on Profile or the login page (sb.theme), else the system's.
       // Sets data-theme on <html> (tokens.css swaps colours on it) and the browser bar colour. Re-runs when the
-      // system changes, another tab changes it, or Settings fires 'sb-theme'.
+      // system changes, another tab changes it, or ThemeSwitch fires 'sb-theme'.
       ;(function () {
         var dark = matchMedia('(prefers-color-scheme: dark)')
         function apply() {

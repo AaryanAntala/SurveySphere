@@ -757,7 +757,7 @@ kbd {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 1.5px solid var(--ink-4);
+  border: 1.5px solid var(--field-line);
   transition: border-width var(--dur-ui) var(--ease-out), border-color var(--dur-ui) ease;
 }
 .seg-radio label:has(input:checked) {
@@ -3086,6 +3086,14 @@ textarea.ed-title {
 .auth-links .link {
   color: var(--ink-2);
 }
+.auth-theme {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: var(--fs-small);
+  color: var(--ink-2);
+}
 
 /* Phones: every control at least 44px tall, the touch minimum */
 @media (max-width: 640px), (pointer: coarse) {
@@ -3254,7 +3262,7 @@ textarea.ed-title {
   min-height: 48px;
   padding: 0 44px 0 16px;
   border-radius: var(--radius-pill);
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--field-line);
   background: var(--bg);
   font-weight: 400;
   text-overflow: ellipsis;
@@ -3325,7 +3333,7 @@ textarea.ed-title {
     background: var(--surface-2);
   }
 }
-.pf-logout {
+.pf-row {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
@@ -3333,14 +3341,22 @@ textarea.ed-title {
   gap: 12px 16px;
   padding: 16px 16px 16px 20px;
 }
-.pf-logout p {
+.pf-row p {
   display: flex;
   flex-direction: column;
   gap: 2px;
   font-size: var(--fs-small);
 }
-.pf-logout b {
+.pf-row b {
   font-size: var(--fs-body);
+}
+/* The theme switch sits on a --surface card, so its track steps up one surface */
+.pf-row .set-seg {
+  background: var(--surface-2);
+}
+.pf-row .set-seg button {
+  min-height: 44px;
+  padding: 0 16px;
 }
 /* Your work */
 .panel-row.pf-stats {

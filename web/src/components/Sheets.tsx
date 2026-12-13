@@ -65,17 +65,23 @@ function usePref<T extends string>(key: string, fallback: T) {
   return [v, (x: T) => (localStorage.setItem(key, x), setV(x))] as const
 }
 
-/** A small segmented switch (kept exported for settings such as the theme toggle). */
-export function Seg<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string][] }) {
+function Seg<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: [T, string][]; label?: string }) {
   return (
-    <div className="set-seg" role="radiogroup">
-      {options.map(([k, label]) => (
+    <div className="set-seg" role="radiogroup" aria-label={label}>
+      {options.map(([k, text]) => (
         <button key={k} type="button" role="radio" aria-checked={value === k} onClick={() => onChange(k)}>
-          {label}
+          {text}
         </button>
       ))}
     </div>
   )
+}
+
+/** System / Light / Dark, kept in this browser (sb.theme). On the Profile page, and on the login page for logged-out visitors. */
+export function ThemeSwitch() {
+  const [theme, setTheme] = usePref<'system' | 'light' | 'dark'>('sb.theme', 'system')
+  // index.html applies it: listens for 'sb-theme' and sets data-theme on <html>
+  return <Seg label="Theme" value={theme} onChange={(t) => (setTheme(t), dispatchEvent(new Event('sb-theme')))} options={[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]} />
 }
 
 // Sarvam voices the app can ask questions in (Indian languages; others use the default voice).
@@ -98,7 +104,6 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const lang = (auth.status === 'in' && auth.user.prefs?.language) || localStorage.getItem('sb.lang') || 'hi'
   const [formLang, setFormLang] = usePref<string>('sb.formLang', 'en')
   const [voice, setVoice] = usePref<string>('sb.voice', '')
-  const [theme, setTheme] = usePref<'system' | 'light' | 'dark'>('sb.theme', 'system')
   const [previewing, setPreviewing] = useState(false)
   const sorted = useMemo(() => [...LANGUAGES].sort((x, y) => x.name.localeCompare(y.name)), [])
   const preview = async () => {
@@ -167,18 +172,6 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
               ))}
             </select>
           </label>
-        </section>
-
-        <section>
-          <h3>Appearance</h3>
-          <div className="set-row">
-            <span>
-              <b>Theme</b>
-              <small>System follows this device’s light or dark setting</small>
-            </span>
-            {/* index.html applies it: listens for 'sb-theme' and sets data-theme on <html> */}
-            <Seg value={theme} onChange={(t) => (setTheme(t), dispatchEvent(new Event('sb-theme')))} options={[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]} />
-          </div>
         </section>
       </div>
     </Sheet>
