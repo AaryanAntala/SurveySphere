@@ -158,11 +158,15 @@ export const onlyFiller = (text: string) => {
 export function verifyUpdates(survey: Survey, transcript: string, updates: ExtractUpdate[]) {
   const said = norm(transcript)
   const out: (Omit<Answer, 'turn' | 'source' | 'clipId'>)[] = []
+  const used = new Map<string, number>()
   for (const u of updates ?? []) {
     const q = survey.questions.find((q) => q.id === u?.questionId)
     if (!q || typeof u.evidence !== 'string') continue
     const evidence = u.evidence.trim()
     if (!evidence || !said.includes(norm(evidence))) continue
+    // Words said once back one field: a single "yes" can't answer every yes/no question (prompt injection).
+    const uses = (used.get(norm(evidence)) ?? 0) + 1
+    if (uses > said.split(norm(evidence)).length - 1) continue
     if (q.type !== 'yes_no' && onlyFiller(evidence)) continue
     // Free text keeps the respondent's own words. If the model paraphrased or translated them into the
     // value, store the quoted words instead and keep its version as the translation.
@@ -170,6 +174,7 @@ export function verifyUpdates(survey: Survey, transcript: string, updates: Extra
     const paraphrased = freeText && typeof u.value === 'string' && !said.includes(norm(u.value))
     const v = coerce(q, paraphrased ? evidence : u.value, u.code)
     if (!v) continue
+    used.set(norm(evidence), uses)
     const confidence = Math.min(1, Math.max(0, Number(u.confidence) || 0))
     const given = typeof u.translation === 'string' && u.translation.trim() ? u.translation.trim() : paraphrased ? String(u.value).trim() : ''
     const translation = freeText && given ? given.slice(0, 5000) : undefined

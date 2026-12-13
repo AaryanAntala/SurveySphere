@@ -8,19 +8,19 @@ Each cell: **word error rate / character error rate**, lower is better. Rates ar
 
 | Language | Sarvam Saaras v4 | Groq Whisper | Gemini |
 |---|---:|---:|---:|
-| Hindi | not run | 28.5% / 11.3% | 9.7% / 3.4% |
-| Tamil | not run | 49.6% / 13.7% | 36.0% / 18.9% |
-| Bengali | not run | 75.1% / 38.5% | 15.1% / 4.2% |
-| Telugu | not run | 69.5% / 30.4% | 18.1% / 7.7% |
-| Marathi | not run | 79.0% / 27.1% | 20.3% / 6.8% |
-| Kannada | not run | 62.9% / 18.9% | 14.7% / 3.5% |
-| Gujarati | not run | 64.7% / 41.6% | 13.0% / 3.2% |
-| Punjabi | not run | 77.9% / 36.0% | 26.8% / 15.1% |
-| **All** | **not run** | **62.4% / 26.6%** | **18.8% / 8.0%** |
+| Hindi | 16.1% / 13.6% | 28.5% / 11.3% | 9.7% / 3.4% |
+| Tamil | 40.1% / 24.5% | 49.6% / 13.7% | 36.0% / 18.9% |
+| Bengali | 25.2% / 14.7% (14/15) | 75.1% / 38.5% | 15.1% / 4.2% |
+| Telugu | 30.5% / 19.9% (14/15) | 69.5% / 30.4% | 18.1% / 7.7% |
+| Marathi | 26.6% / 17.4% | 79.0% / 27.1% | 20.3% / 6.8% |
+| Kannada | 23.2% / 15.3% | 62.9% / 18.9% | 14.7% / 3.5% |
+| Gujarati | 26.9% / 17.9% | 64.7% / 41.6% | 13.0% / 3.2% |
+| Punjabi | 19.0% / 16.2% | 77.9% / 36.0% | 26.8% / 15.1% |
+| **All** | **25.1% / 17.6% (118/120)** | **62.4% / 26.6%** | **18.8% / 8.0%** |
 
 **ElevenLabs Scribe skipped** on this run (`SKIP_STT`).
 
-**Sarvam Saaras v4 did not run:** its key was refused on the probe call (`sarvam failed: 402`). The app falls through to the next provider in that case, and so do the noise rows below.
+**Sarvam Saaras v4** was refused on this run (`sarvam failed: 402`, no credits), so the noise rows below use the next provider, Groq Whisper. Its column comes from a second run the same day, after the key was topped up, on the clean clips only (`SKIP_STT=elevenlabs,groq-whisper,gemini CLEAN_ONLY=1`), scored by the same script. Sarvam refused the 2 clips longer than 30 s (Bengali and Telugu id 1670, `sarvam failed: 400`): its speech-to-text API takes at most 30 s of audio.
 
 ## With noise (first-choice provider)
 
@@ -44,6 +44,6 @@ Household or street sounds mixed in at 10 dB and 3 dB signal-to-noise, with the 
 
 | Provider | Numbers kept | Too long | Median time per clip | Failed calls |
 |---|---:|---:|---:|---:|
-| Sarvam Saaras v4 | — | — | — | key refused |
+| Sarvam Saaras v4 | 19/22 | 2/118 | 0.7 s | 2 (over 30 s) |
 | Groq Whisper | 5/22 | 0/120 | 0.7 s | 0 |
 | Gemini | 15/22 | 2/120 | 2.0 s | 0 |

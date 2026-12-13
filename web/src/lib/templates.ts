@@ -135,6 +135,140 @@ export const TEMPLATES: Template[] = [
     ],
   },
   {
+    // MCP card: nhm.gov.in/New_Updates_2018/NHM_Components/Immunization/Guildelines_for_immunization/MCP_Card_English_version.pdf
+    id: 'anc_checkup',
+    title: { en: 'Pregnancy check-up (ANC)', hi: 'गर्भावस्था जाँच (ANC)' },
+    forWho: 'ASHA · ANM · health departments',
+    basis: 'Follows the pregnancy record of the MCP card (MoHFW–MWCD)',
+    questions: [
+      q('mother_name', 'text', "Pregnant woman's name", 'गर्भवती महिला का नाम'),
+      q('months_pregnant', 'int', 'How many months pregnant is she?', 'वह कितने महीने से गर्भवती है?', { min: 1, max: 10 }),
+      q('anc_visits', 'int', 'How many check-ups has she had in this pregnancy?', 'इस गर्भावस्था में कितनी बार जाँच हुई है?', { min: 0, max: 12 }),
+      q('td_injection', 'yes_no', 'Has she had the Td (tetanus) injection?', 'क्या टीडी (टिटनेस) का टीका लगा है?'),
+      q('ifa_tablets', 'yes_no', 'Is she taking iron (IFA) tablets every day?', 'क्या वह रोज़ आयरन (आईएफए) की गोली ले रही है?'),
+      q('hb_level', 'number', 'Last haemoglobin (Hb) reading, g/dL', 'पिछली हीमोग्लोबिन (Hb) जाँच, g/dL', { required: false, min: 3, max: 20 }),
+      q('danger_signs', 'multi_choice', 'Does she have any of these danger signs?', 'क्या इनमें से कोई खतरे का लक्षण है?', {
+        choices: [
+          c('bleeding', 'Bleeding', 'खून बहना', ['khoon', 'bleeding']),
+          c('headache_vision', 'Severe headache or blurred vision', 'तेज़ सिरदर्द या धुंधला दिखना', ['sir dard', 'dhundhla']),
+          c('swelling', 'Swelling of face or hands', 'चेहरे या हाथों पर सूजन', ['sujan']),
+          c('fever', 'High fever', 'तेज़ बुखार', ['bukhar']),
+          c('fits', 'Fits / convulsions', 'दौरे / झटके', ['daure']),
+          c('water_broke', 'Water broke without labour pain', 'बिना दर्द के पानी गिरना', ['paani gira']),
+          c('none', 'None', 'कोई नहीं', ['kuch nahi', 'theek hai']),
+        ],
+      }),
+      q('pmmvy_registered', 'yes_no', 'Is she registered for PMMVY / JSY benefits?', 'क्या पीएमएमवीवाई / जेएसवाई लाभ के लिए पंजीकरण हुआ है?'),
+      q('delivery_place', 'choice', 'Where does she plan to deliver?', 'प्रसव कहाँ कराने की योजना है?', {
+        choices: [
+          c('govt_hospital', 'Government hospital', 'सरकारी अस्पताल', ['sarkari aspatal', 'district hospital']),
+          c('phc_chc', 'PHC / CHC', 'पीएचसी / सीएचसी', ['PHC', 'CHC', 'swasthya kendra']),
+          c('private', 'Private hospital', 'प्राइवेट अस्पताल', ['private', 'nursing home']),
+          c('home', 'At home', 'घर पर', ['ghar']),
+          c('not_decided', 'Not decided', 'तय नहीं', ['pata nahi']),
+        ],
+      }),
+    ],
+  },
+  {
+    // Monthly growth monitoring (height and weight, 0-6 years) and take-home ration, as recorded in Poshan Tracker.
+    id: 'anganwadi_growth',
+    title: { en: 'Anganwadi child growth check', hi: 'आंगनवाड़ी बाल वृद्धि जाँच' },
+    forWho: 'Anganwadi workers · ICDS',
+    basis: 'Follows monthly growth monitoring in Poshan Tracker (MWCD)',
+    questions: [
+      q('child_name', 'text', "Child's name", 'बच्चे का नाम'),
+      q('age_months', 'int', 'How old is the child, in months?', 'बच्चे की उम्र कितने महीने है?', { min: 0, max: 72 }),
+      q('sex', 'choice', "Child's sex", 'बच्चे का लिंग', { choices: [c('girl', 'Girl', 'लड़की', ['beti', 'ladki']), c('boy', 'Boy', 'लड़का', ['beta', 'ladka'])] }),
+      q('weight_kg', 'number', 'Weight today (kg)', 'आज का वज़न (किलो)', { min: 1, max: 30 }),
+      q('height_cm', 'number', 'Height / length today (cm)', 'आज की लंबाई (सेमी)', { min: 40, max: 130 }),
+      q('thr_received', 'yes_no', 'Did the child get take-home ration this month?', 'क्या इस महीने बच्चे को टेक-होम राशन मिला?'),
+      q('vaccines_up_to_date', 'yes_no', 'Are the vaccinations on the card up to date?', 'क्या कार्ड के हिसाब से सारे टीके लगे हैं?'),
+      q('recent_illness', 'multi_choice', 'Was the child ill in the last two weeks?', 'क्या पिछले दो हफ़्तों में बच्चा बीमार हुआ?', {
+        choices: [
+          c('diarrhoea', 'Diarrhoea', 'दस्त', ['dast', 'loose motion']),
+          c('fever', 'Fever', 'बुखार', ['bukhar']),
+          c('cough', 'Cough or fast breathing', 'खाँसी या तेज़ साँस', ['khansi']),
+          c('none', 'Not ill', 'बीमार नहीं', ['theek tha', 'kuch nahi']),
+        ],
+      }),
+    ],
+  },
+  {
+    // JJM functionality assessment: a working tap (water in the last week), regular supply, 55 litres a person a day, quality.
+    id: 'jjm_tap_water',
+    title: { en: 'Household tap water check', hi: 'घरेलू नल जल जाँच' },
+    forWho: 'Water & sanitation NGOs · panchayats',
+    basis: 'Follows the Jal Jeevan Mission functionality assessment',
+    questions: [
+      q('respondent_name', 'text', "Respondent's name", 'उत्तरदाता का नाम'),
+      q('has_tap', 'yes_no', 'Does the house have its own tap connection?', 'क्या घर में अपना नल कनेक्शन है?'),
+      q('water_last_week', 'yes_no', 'Did water come from the tap in the last 7 days?', 'क्या पिछले 7 दिनों में नल से पानी आया?', { showIf: 'answers.has_tap == true' }),
+      q('days_per_week', 'int', 'On how many days a week does water come?', 'हफ़्ते में कितने दिन पानी आता है?', { min: 0, max: 7, showIf: 'answers.has_tap == true' }),
+      q('hours_per_day', 'number', 'For how many hours a day?', 'दिन में कितने घंटे?', { min: 0, max: 24, required: false, showIf: 'answers.has_tap == true' }),
+      q('enough_water', 'yes_no', "Is it enough for the whole family's drinking, cooking and washing?", 'क्या पूरे परिवार के पीने, खाना बनाने और नहाने-धोने के लिए काफ़ी है?'),
+      q('quality_problems', 'multi_choice', 'Any problem with the water?', 'पानी में कोई परेशानी?', {
+        choices: [
+          c('muddy', 'Muddy or coloured', 'गंदा या रंगीन', ['matmaila', 'ganda']),
+          c('smell', 'Bad smell or taste', 'बदबू या खराब स्वाद', ['badbu']),
+          c('salty', 'Salty or hard', 'खारा', ['khara']),
+          c('illness', 'People fell ill after drinking it', 'पीकर लोग बीमार हुए', ['bimar']),
+          c('none', 'No problem', 'कोई परेशानी नहीं', ['theek hai', 'kuch nahi']),
+        ],
+      }),
+      q('complaint', 'long_text', 'Anything the panchayat or water committee should fix?', 'पंचायत या जल समिति को क्या ठीक करना चाहिए?', { required: false }),
+    ],
+  },
+  {
+    // MGNREGA social audit: job card with the worker, days worked, work within 15 days of asking, wages within 15 days.
+    id: 'mgnrega_verification',
+    title: { en: 'MGNREGA worker verification', hi: 'मनरेगा मज़दूर सत्यापन' },
+    forWho: 'Social audit units · NGOs',
+    basis: 'Follows MGNREGA social audit checks of job cards and wages',
+    questions: [
+      q('worker_name', 'text', "Worker's name", 'मज़दूर का नाम'),
+      q('has_job_card', 'yes_no', 'Does the household have a job card?', 'क्या परिवार के पास जॉब कार्ड है?'),
+      q('card_with_family', 'yes_no', 'Is the job card with the family (not with the mate or sarpanch)?', 'क्या जॉब कार्ड परिवार के पास है (मेट या सरपंच के पास नहीं)?', { showIf: 'answers.has_job_card == true' }),
+      q('days_worked', 'int', 'How many days of work did the household get this year?', 'इस साल परिवार को कितने दिन काम मिला?', { min: 0, max: 365 }),
+      q('work_denied', 'yes_no', 'Did you ask for work and not get it within 15 days?', 'क्या काम माँगने पर 15 दिन में काम नहीं मिला?'),
+      q('wages_on_time', 'yes_no', 'Were wages paid within 15 days of the work?', 'क्या मज़दूरी काम के 15 दिन के अंदर मिली?'),
+      q('paid_into', 'choice', 'How were the wages paid?', 'मज़दूरी कैसे मिली?', {
+        choices: [
+          c('bank', 'Bank account', 'बैंक खाता', ['bank']),
+          c('post_office', 'Post office account', 'डाकघर खाता', ['post office', 'dakghar']),
+          c('cash', 'Cash', 'नकद', ['cash', 'haath mein']),
+          c('not_paid', 'Not paid yet', 'अभी तक नहीं मिली', ['nahi mili', 'baaki hai']),
+        ],
+      }),
+      q('grievance', 'long_text', 'Any complaint about the work or wages?', 'काम या मज़दूरी को लेकर कोई शिकायत?', { required: false }),
+    ],
+  },
+  {
+    // DAY-NRLM "Panchsutra": regular meetings, regular savings, regular inter-loaning, timely repayment, up-to-date books.
+    id: 'shg_panchsutra',
+    title: { en: 'Self-help group (SHG) check', hi: 'स्वयं सहायता समूह (SHG) जाँच' },
+    forWho: 'NRLM staff · livelihood NGOs',
+    basis: 'Follows the DAY-NRLM “Panchsutra” norms for SHGs',
+    questions: [
+      q('shg_name', 'text', 'Name of the group', 'समूह का नाम'),
+      q('members', 'int', 'How many members are in the group?', 'समूह में कितनी सदस्य हैं?', { min: 5, max: 20 }),
+      q('meeting_frequency', 'choice', 'How often does the group meet?', 'समूह की बैठक कितनी बार होती है?', {
+        choices: [
+          c('weekly', 'Every week', 'हर हफ़्ते', ['har hafte', 'saptahik']),
+          c('fortnightly', 'Every two weeks', 'हर दो हफ़्ते', ['pandrah din']),
+          c('monthly', 'Every month', 'हर महीने', ['mahine mein ek baar']),
+          c('irregular', 'Not regularly', 'नियमित नहीं', ['kabhi kabhi']),
+        ],
+      }),
+      q('monthly_saving_rs', 'number', 'How much does each member save a month (₹)?', 'हर सदस्य महीने में कितना बचाती है (₹)?', { min: 0, max: 5000 }),
+      q('internal_loans', 'yes_no', 'Has the group given loans to its members this year?', 'क्या इस साल समूह ने सदस्यों को कर्ज़ दिया?'),
+      q('repaid_on_time', 'yes_no', 'Are loans being repaid on time?', 'क्या कर्ज़ समय पर लौटाया जा रहा है?'),
+      q('books_up_to_date', 'yes_no', 'Are the group’s books and registers up to date?', 'क्या समूह की किताबें और रजिस्टर अपडेट हैं?'),
+      q('bank_loan', 'yes_no', 'Has the group received a bank loan or revolving fund?', 'क्या समूह को बैंक कर्ज़ या रिवॉल्विंग फंड मिला है?'),
+      q('livelihood', 'long_text', 'What do members mainly use the money for?', 'सदस्य पैसे का ज़्यादातर किस काम में इस्तेमाल करती हैं?', { required: false }),
+    ],
+  },
+  {
     id: 'research_interview',
     title: { en: 'Research interview with consent', hi: 'सहमति सहित शोध साक्षात्कार' },
     forWho: 'Professors · PhD scholars',

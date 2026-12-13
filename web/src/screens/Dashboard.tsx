@@ -107,6 +107,20 @@ export function Dashboard() {
     await navigator.clipboard?.writeText(url).catch(() => {})
     prompt('Link copied. Anyone with it can give an interview on this form:', url)
   }
+  // One click on desktop: copy the share link. ClipboardItem with a promise keeps Safari's click permission across the request.
+  const [copied, setCopied] = useState<string | null>(null)
+  const copyLink = async (f: FormSummary) => {
+    const url = api.shareForm(f.id).then((r) => `${location.origin}/s/${r.token}`)
+    try {
+      if (typeof ClipboardItem !== 'undefined') await navigator.clipboard.write([new ClipboardItem({ 'text/plain': url.then((u) => new Blob([u], { type: 'text/plain' })) })])
+      else await navigator.clipboard.writeText(await url)
+      setCopied(f.id)
+      setTimeout(() => setCopied((c) => (c === f.id ? null : c)), 2000)
+    } catch {
+      const u = await url.catch((e) => (alert(e.message), null))
+      if (u) prompt('Copy this link. Anyone with it can give an interview on this form:', u)
+    }
+  }
   const duplicate = async (f: FormSummary) => {
     const copy = await api.duplicateForm(f.id).catch((e) => (alert(e.message), null))
     if (copy) navigate(`/forms/${copy.id}/edit`)
@@ -194,8 +208,13 @@ export function Dashboard() {
                             <Icon name="mic" size={16} />
                             Interview
                           </Link>
-                          <Link to={`/forms/${f.id}/edit`} className="btn btn-quiet btn-sm hide-sm">
-                            Edit
+                          <button className="btn btn-quiet btn-sm fr-share fr-icon" onClick={() => copyLink(f)} aria-label={copied === f.id ? 'Link copied' : `Copy share link for ${title}`} title="Copy share link">
+                            <Icon name={copied === f.id ? 'check' : 'copy'} size={16} />
+                            <span className="fr-label" aria-live="polite">{copied === f.id ? 'Copied' : 'Share'}</span>
+                          </button>
+                          <Link to={`/forms/${f.id}/edit`} className="btn btn-quiet btn-sm fr-icon" aria-label={`Edit ${title}`} title="Edit form">
+                            <Icon name="pencil" size={16} />
+                            <span className="fr-label">Edit</span>
                           </Link>
                           <Menu
                             label={`Actions for ${title}`}
