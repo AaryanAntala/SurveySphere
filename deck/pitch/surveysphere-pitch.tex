@@ -12,7 +12,7 @@
 ]
 % macOS system fonts first; on Windows (e.g. Tectonic) Nirmala UI covers all three scripts.
 \IfFontExistsTF{Kohinoor Devanagari}{\newfontfamily\deva{Kohinoor Devanagari}}{\newfontfamily\deva{Nirmala UI}}
-\IfFontExistsTF{Kannada Sangam MN}{\newfontfamily\kann{Kannada Sangam MN}}{\newfontfamily\kann{Nirmala UI}}
+\IfFontExistsTF{Kannada Sangam MN}{\newfontfamily\kann{Kannada Sangam MN}}{\newfontfamily\kann{Nirmala UI}[Script=Kannada]}
 \IfFontExistsTF{Tamil Sangam MN}{\newfontfamily\tamil{Tamil Sangam MN}}{\newfontfamily\tamil{Nirmala UI}}
 \usepackage{tikz}
 \usetikzlibrary{positioning,calc}
@@ -244,13 +244,15 @@
     \draw[ink, line width=1.5pt, -stealth] (\ax+8,322) -- (\ax+34.67,322);
   }
   \node[t, text width=832pt, text=muted] at (64,244) {\fs{12.5}{17}It can also ask each question aloud in the respondent's language, in Sarvam AI Bulbul's native Indian voices.};
-  % Hindi, Hinglish, Kannada, Tamil text test set: eval/results.md. Real speech: eval/real/results.md (Google FLEURS read speech,
-  % 120 clips, 8 languages, Gemini 18.8% pooled word error rate on clean audio; Sarvam not run, key refused).
+  % Hindi, Hinglish, Kannada, Tamil text test set: eval/results.md. Real speech: eval/real/results.md, Sarvam column from PR #126
+  % (Google FLEURS read speech, 120 clips, 8 languages, clean audio): Sarvam Saaras v4 25.1% pooled word error rate (Hindi 16.1%),
+  % every number right in 19 of 22 clips with numbers, median 0.7 s a clip, 2 clips over its 30 s limit refused; Gemini 18.8%, 15/22;
+  % Groq Whisper 62.4%, 5/22. Foreign names Sarvam writes in English letters inflate its rate (268 of 2,472 words). Sarvam on noisy audio: not run.
   \node[t, text=soft] at (64,212) {\seclabel{Measured on synthetic test voices, Nov 2026; last card on real human speech, Dec 2026}};
   \numcard{64}{192}{193}{120}{0.3 s}{to turn a spoken answer into text}
   \numcard{277}{192}{193}{120}{2 s}{to fill the whole form once the interview ends}
   \numcard{490}{192}{193}{120}{98\%}{of fields right, even in heavy background noise}
-  \numcard{703}{192}{193}{120}{19\%}{of words transcribed wrong from real human speech in 8 Indian languages (Gemini)}
+  \numcard{703}{192}{193}{120}{19 of 22}{sentences with numbers got every number right, 8 Indian languages (Sarvam)}
 \end{slide}
 
 % =====================================================================================
@@ -425,7 +427,7 @@
   \foreach \cx/\h in {64/{Risk}, 290/{What we do, and the fallback}, 776/{Status}}
     \node[t, text=soft] at (\cx,384) {\seclabel{\h}};
   \foreach \r/\a/\b/\c in {
-      0/{Accuracy on real field audio}/{On real human speech in 8 languages, our best tested service got 19\% of words wrong; Sarvam, our first choice, is not scored yet. Unsure answers are re-asked.}/{Read speech only; field audio next},
+      0/{Accuracy on real field audio}/{Real speech, 8 languages: Sarvam (our first choice) got 25\% of words wrong (Gemini 19\%) but every number right in 19 of 22 sentences. Unsure answers are re-asked.}/{Read speech only; field audio next},
       1/{API cost}/{About ₹8 per 10-minute interview (est.), under our ₹11 price; every step has backups. Fallback: self-hosted Whisper, built-in rules and browser speech, ₹0 in API fees.}/{Built: ₹0 path, lower accuracy},
       2/{Consent and DPDP law}/{The consent line, read in her language, names the AI services her audio goes to; withdrawing deletes every clip. Stored on AWS Mumbai.}/{Unknown: no DPDP legal review yet},
       3/{Respondent says no to recording}/{Nothing records without consent. That interview is done on the team's usual typed form.}/{Open: a typed-only mode in the app},
@@ -494,7 +496,7 @@
       2/{Buyer}/{Agencies, NGOs and research teams that re-check 10--20\% of interviews; 1--2 lakh enumerators (one estimate).},
       3/{Cost and price}/{Sarvam AI, ElevenLabs and one Claude Haiku call: about ₹8 per 10-minute interview; we charge ₹11 (₹1.10 a minute).},
       4/{Interview check}/{Each interview gets OK or Back-check from its own recording, in plain code with no AI calls.},
-      5/{Proof}/{19\% of words wrong on real speech in 8 languages (Gemini); 98\% of fields right in heavy noise on synthetic audio.},
+      5/{Proof}/{Sarvam on real speech, 8 languages: every number right in 19 of 22 sentences, 25\% of words wrong (Gemini 19\%).},
       6/{Launch}/{Researchers, field workers and NGOs from day one, via direct outreach and social media; then government.},
       7/{Live demo}/{\href{https://13-235-169-251.sslip.io}{13-235-169-251.sslip.io}: log in as Aaryan, password demo123, or watch the demo interview at /demo.}} {
     \pgfmathsetmacro{\ry}{380 - \r*40}
