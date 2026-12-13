@@ -5,6 +5,7 @@ import { ThemeSwitch } from '../components/Sheets'
 import { api, type ApiErr } from '../lib/api'
 import { signedIn } from '../lib/auth'
 import { Link, navigate } from '../lib/router'
+import '../styles/landing.css'
 
 // The shared demo login (its starting forms are locked on the server: DEMO_USERNAME).
 const DEMO = { username: 'Aaryan', password: 'demo123' }
@@ -12,13 +13,11 @@ const DEMO = { username: 'Aaryan', password: 'demo123' }
 // The story and its animation load in their own chunk after the form: the login works before they arrive.
 const Story = lazy(() => import('./Landing'))
 
-// "Hello" in five Indian scripts; CSS cycles them (v2.css .greet).
-const GREETINGS = [
-  ['hi', 'नमस्ते'],
-  ['ta', 'வணக்கம்'],
-  ['bn', 'নমস্কার'],
-  ['te', 'నమస్కారం'],
-  ['kn', 'ನಮಸ್ಕಾರ'],
+// The problem and our answer, in as few words as an interviewer reads at a glance.
+const COMPARE = [
+  ['Translated on the spot', 'Asked and saved in their language'],
+  ['Typed answers, easy to fake', 'Every answer keeps its audio as proof'],
+  ['One home at a time', 'One link, many respondents'],
 ] as const
 
 export function Login({ mode }: { mode: 'login' | 'signup' }) {
@@ -56,26 +55,65 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
   }
 
   return (
-    <main className="landing">
-      <header className="land-hero">
-        <div className="auth-mark">
-          <Logo size={36} />
-          <span>SurveySphere</span>
+    <main className="lp">
+      <section className="lp-main">
+        <header className="lp-bar">
+          <span className="lp-brand">
+            <Logo size={32} />
+            SurveySphere
+          </span>
+          <nav className="lp-nav" aria-label="Without an account">
+            <Link to="/demo">Watch a demo</Link>
+            <Link to="/about">About</Link>
+          </nav>
+        </header>
+
+        <div className="lp-hero">
+          <div className="lp-copy">
+            <h1 className="lp-title">
+              Talk to the respondent.
+              <br />
+              The form fills itself.
+            </h1>
+            <p className="lp-lede">A voice-first survey app for field interviews, in any Indian language.</p>
+            <Link to="/demo" className="btn btn-quiet lp-demo">
+              <Icon name="play" size={16} />
+              Watch a 2-minute demo
+            </Link>
+          </div>
+          <div className="lp-stage">
+            <Suspense fallback={null}>
+              <Story />
+            </Suspense>
+          </div>
         </div>
-        <p className="greet">
-          {GREETINGS.map(([lang, word]) => (
-            <span key={lang} lang={lang}>
-              {word}
-            </span>
-          ))}
-        </p>
-        <h1 className="land-title">
-          <span>Talk to the respondent.</span> <span>The form fills itself.</span>
-        </h1>
-      </header>
-      <div className="land-side">
-        <form className="auth-card" onSubmit={submit} aria-labelledby="auth-title">
-          <h2 id="auth-title">{signup ? 'Create your account' : 'Log in'}</h2>
+
+        <table className="lp-compare">
+          <caption className="lp-sr">The problem with field surveys today, and how SurveySphere solves it</caption>
+          <thead>
+            <tr>
+              <th scope="col">The problem</th>
+              <th scope="col">Our solution</th>
+            </tr>
+          </thead>
+          <tbody>
+            {COMPARE.map(([was, now]) => (
+              <tr key={was}>
+                <td>{was}</td>
+                <td>
+                  <Icon name="check" size={18} />
+                  {now}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <aside className="lp-side">
+        <form className="lp-form" onSubmit={submit} aria-labelledby="auth-title">
+          <h2 id="auth-title">{signup ? 'Create your account' : 'Welcome back'}</h2>
+          <p className="lp-form-sub">{signup ? 'Make forms, run interviews, share links.' : 'Log in to run interviews and review answers.'}</p>
           <label className="field-label">
             Username
             <input
@@ -113,8 +151,11 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
           <button className="btn btn-primary btn-block" disabled={busy}>
             {busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}
           </button>
-          <button type="button" className="btn btn-quiet btn-block auth-demo-login" disabled={busy} onClick={() => go('login', DEMO.username, DEMO.password)}>
-            Log in with the demo account
+          <div className="lp-or" aria-hidden="true">
+            or
+          </div>
+          <button type="button" className="btn btn-quiet btn-block lp-demo-login" disabled={busy} onClick={() => go('login', DEMO.username, DEMO.password)}>
+            Try the demo account
           </button>
           <p className="auth-switch">
             {signup ? 'Already have an account? ' : 'New here? '}
@@ -123,30 +164,18 @@ export function Login({ mode }: { mode: 'login' | 'signup' }) {
             </Link>
           </p>
         </form>
-        <nav className="auth-links" aria-label="Without an account">
-          <Link to="/about" className="link">
-            What is SurveySphere?
-          </Link>
-        </nav>
-        {/* Settings and Profile need an account, so logged-out visitors pick the theme here. */}
-        <div className="auth-theme">
-          Theme
-          <ThemeSwitch />
-        </div>
-      </div>
-      <div className="land-lead">
-        <p>
-          A voice-first survey app for field interviews. Speak in any Indian language; every answer keeps the respondent’s own words and audio as proof.
-        </p>
-        <Link to="/demo" className="btn btn-quiet auth-cta">
-          <Icon name="play" size={18} />
-          Watch a demo interview
-        </Link>
-        <span className="hint">No account needed · plays in your browser</span>
-      </div>
-      <Suspense fallback={null}>
-        <Story />
-      </Suspense>
+        <footer className="lp-side-foot">
+          <p>
+            <Icon name="shield" size={16} />
+            Got a share link? Just open it. No account needed.
+          </p>
+          {/* Settings and Profile need an account, so logged-out visitors pick the theme here. */}
+          <div className="auth-theme">
+            Theme
+            <ThemeSwitch />
+          </div>
+        </footer>
+      </aside>
     </main>
   )
 }
