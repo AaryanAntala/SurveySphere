@@ -40,7 +40,6 @@ export function Start({
   const auth = useAuth()
   const user = auth.status === 'in' && auth.user.id !== 'guest' ? auth.user : null
   const prefs = user?.prefs ?? {}
-  const account = user?.username ?? ''
   const [language, setLanguage] = useState(() => prefs.language ?? localStorage.getItem('sb.lang') ?? form.language ?? 'hi')
   // The interviewer is whoever is logged in (by their display name), unless they type another name.
   const [interviewer, setInterviewer] = useState(() => prefs.displayName || user?.username || localStorage.getItem('sb.interviewer') || '')
